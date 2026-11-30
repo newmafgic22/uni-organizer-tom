@@ -34,7 +34,8 @@ function gleich(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** Login mit eigenem Passwort (APP_PASSWORT bei Vercel), ohne Mail und ohne Mail-Limit. */
+/** Login mit eigenem Passwort (APP_PASSWORT bei Vercel), ohne Mail und ohne Mail-Limit.
+ *  Nach einer Aenderung von APP_PASSWORT muss neu deployt werden, sonst gilt das alte Passwort weiter. */
 export async function passwortLogin(form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const passwort = String(form.get("passwort") ?? "");

@@ -6,11 +6,11 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Uni",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafafa",
-    theme_color: "#0ea5e9",
+    background_color: "#f6f7f9",
+    theme_color: "#6366f1",
     lang: "de",
     icons: [
-      { src: "/icon", sizes: "512x512", type: "image/png" },
+      { src: "/icon", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/apple-icon", sizes: "180x180", type: "image/png" },
     ],
   };

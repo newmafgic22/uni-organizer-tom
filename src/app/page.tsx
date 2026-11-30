@@ -10,6 +10,7 @@ import { KlausurHero, KlausurListe, type KlausurStand } from "@/components/Klaus
 import { anzeigeName, klausurFuer } from "@/lib/lernen";
 import { ladeWiederholen } from "@/lib/wiederholen";
 import { ladeLernplan } from "@/lib/lernplan";
+import { prognose, proTag, serie } from "@/lib/fortschritt";
 import { fmtTag, plusTage, tagKey, tagStart, wochenStart } from "@/lib/zeit";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,18 @@ export default async function Start() {
   const bisWoche = tagStart(plusTage(montag, 7));
   const bisKlausur = tagStart(plusTage(heute, 180));
   // Alles Unabhängige parallel laden (jede Abfrage ist ein Netzwerk-Roundtrip)
-  const [{ termine, fehler, anzahlQuellen }, { data: lk }, { data: kn }, { status: wiederholen, themen: fertigeThemen }, { data: lt }, { data: noten }] = await Promise.all([
+  const seit = new Date(Date.now() - 45 * 86_400_000).toISOString();
+  const [
+    { termine, fehler, anzahlQuellen },
+    { data: lk },
+    { data: kn },
+    { status: wiederholen, themen: fertigeThemen, antworten, infos },
+    { data: lt },
+    { data: noten },
+    { data: letzte },
+    { data: einst },
+    { data: lz },
+  ] = await Promise.all([
     ladeTermine(supabase, von, bisKlausur),
     // Lerntools (z. B. CoTutor), Tests und Übungen, die der Sync gefunden hat
     supabase
@@ -34,7 +46,14 @@ export default async function Start() {
     ladeWiederholen(supabase),
     supabase.from("lernthemen").select("course_id, status"),
     supabase.from("pruefungen").select("nummer, titel, note, ects, status, freigabe").not("note", "is", null),
+    // für Tagesziel und Serie: alle Antworten der letzten Wochen (nur Zeitpunkte)
+    supabase.from("antworten").select("created_at").gte("created_at", seit).limit(20000),
+    supabase.from("user_settings").select("tagesziel").maybeSingle(),
+    supabase.from("lernzeit").select("tag, course_id, sekunden"),
   ]);
+  const tagesziel = (einst as { tagesziel?: number } | null)?.tagesziel ?? 30;
+  const tage = proTag((letzte ?? []).map((a) => a.created_at));
+  const lernzeitHeute = (lz ?? []).filter((x) => x.tag === heute).reduce((s, x) => s + x.sekunden, 0);
   const lerntools: LinkEintrag[] = lk ?? [];
   const kursNamen = Object.fromEntries((kn ?? []).map((k) => [k.id, anzeigeName(k.name)]));
   const neuTools = lerntools.filter((l) => !l.gesehen).length;
@@ -60,6 +79,12 @@ export default async function Start() {
       themenFertig: themen.filter((t) => t.status === "fertig").length,
       fragen: fragen.length,
       sitzt: fragen.filter((x) => x.serie >= 1).length,
+      prognose: prognose(
+        infos.filter((t) => ids.has(themaKurs.get(t.id) ?? "")),
+        antworten.filter((a) => ids.has(themaKurs.get(a.thema_id) ?? "")),
+        k.start,
+      ),
+      lernzeit: (lz ?? []).filter((x) => ids.has(x.course_id)).reduce((s, x) => s + x.sekunden, 0),
     };
   });
   const schnitt = (noten ?? []).find((n) => /-K$/.test(n.nummer));
@@ -87,7 +112,7 @@ export default async function Start() {
           <div className="min-w-0 lg:col-span-2">
             <KlausurHero s={naechste} />
           </div>
-          <WiederholenKarte status={wiederholen} />
+          <WiederholenKarte status={wiederholen} heute={tage.get(heute) ?? 0} ziel={tagesziel} serie={serie(tage, tagesziel, heute)} lernzeit={lernzeitHeute} />
         </div>
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
           <section className="karte lg:col-span-2">

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { STATUS_TEXT, anzeigeName, kurzTitel, sehrKurzTitel } from "@/lib/lernen";
 import { titelAufraeumen } from "@/lib/einreihen";
 import { Ring } from "@/components/Ring";
+import { OfflineSpeichern } from "@/components/Offline";
 import { natSort } from "@/lib/material";
 import { ladeWiederholen } from "@/lib/wiederholen";
 import { fmtDatum } from "@/lib/zeit";
@@ -82,6 +83,15 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
 
           </div>
           <div className="flex flex-wrap gap-2">
+            <OfflineSpeichern
+              urls={[
+                "/",
+                "/lernen",
+                "/lernen/wiederholen",
+                "/lernen/wiederholen?neu=1",
+                ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
+              ]}
+            />
             {schwach > 0 && (
               <Link href="/lernen/wiederholen?schwach=1" className="knopf-2 !border-red-300 !text-red-600 dark:!border-red-500/40 dark:!text-red-400">
                 Schwächen üben ({schwach})

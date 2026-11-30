@@ -200,7 +200,7 @@ const KAPITEL: [RegExp, string][] = [
   [/^Money\b/, "Das monetäre System"],
   [/^M\s?and\s?Inf\b/, "Geldmengenwachstum und Inflation"],
   [/^Open\s?Econ\b/, "Offene Volkswirtschaft"],
-  [/^ASAD\b/, "AS-AD-Modell"],
+  [/^ASAD/, "AS-AD-Modell"],
   [/^Stabilisier\w*/, "Stabilisierungspolitik"],
 ];
 
@@ -251,6 +251,7 @@ function ersteAbschnitt(z: string | null | undefined): string | null {
  * Nummer aus dem Dateinamen, Name aus der Überschrift der Zusammenfassung (sonst aus dem Dateinamen).
  */
 export function schoenerTitel(titel: string, zusammenfassung?: string | null): string {
+  if (istSchoenerTitel(titel)) return titel;
   const nr = themaNummer(titel);
   let name = namAusZusammenfassung(zusammenfassung);
   if (!name) {

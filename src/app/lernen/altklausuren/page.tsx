@@ -1,0 +1,122 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Nav } from "@/components/Nav";
+import { Abfrage, type Karte } from "@/components/Abfrage";
+import { requireUser } from "@/lib/supabase/server";
+import { anzeigeName, type KatalogFrage } from "@/lib/lernen";
+import { kartenHtml } from "@/lib/karten";
+import { kurz, kursFarbe } from "@/lib/farben";
+
+export const dynamic = "force-dynamic";
+
+/** Altklausur-Trainer: alle Aufgaben aus Altklausuren eines Kurses, filterbar nach Vorlesung, mit Lösung und "Wo steht das?" */
+export default async function Altklausuren({ searchParams }: { searchParams: Promise<{ kurs?: string; v?: string; termin?: string }> }) {
+  const { kurs, v, termin } = await searchParams;
+  if (!kurs) notFound();
+  const { supabase } = await requireUser();
+  const [{ data: k }, { data: alt }] = await Promise.all([
+    supabase.from("courses").select("id, name").eq("id", kurs).maybeSingle(),
+    supabase.from("lernthemen").select("id, titel, status, katalog, klausur_am").eq("course_id", kurs).eq("art", "altklausur"),
+  ]);
+  if (!k) notFound();
+  const fertig = (alt ?? []).filter((t) => t.status === "fertig").sort((a, b) => b.titel.localeCompare(a.titel, "de", { numeric: true }));
+  const offen = (alt ?? []).length - fertig.length;
+
+  // Titel der zugeordneten Vorlesungen
+  const ids = [...new Set(fertig.flatMap((t) => ((t.katalog ?? []) as KatalogFrage[]).map((f) => f.stelle_thema).filter(Boolean)))] as string[];
+  const { data: vl } = ids.length ? await supabase.from("lernthemen").select("id, titel").in("id", ids) : { data: [] };
+  const vlTitel = new Map((vl ?? []).map((x) => [x.id, x.titel]));
+
+  const alle: Karte[] = fertig.flatMap((t) =>
+    ((t.katalog ?? []) as KatalogFrage[]).map((f, nr) => ({
+      ...f,
+      themaId: t.id,
+      nr,
+      thema: f.stelle_thema ? vlTitel.get(f.stelle_thema) : undefined,
+      quelle: f.quelle ?? t.titel.replace(/^Altklausur\s*/, ""),
+      stelleThemaId: f.stelle_thema,
+      kursId: kurs,
+    })),
+  );
+  // Wie oft kam welche Vorlesung dran?
+  const haeufig = new Map<string, number>();
+  for (const x of alle) if (x.stelleThemaId) haeufig.set(x.stelleThemaId, (haeufig.get(x.stelleThemaId) ?? 0) + 1);
+  const rangliste = [...haeufig].sort((a, b) => b[1] - a[1]);
+  const max = rangliste[0]?.[1] ?? 1;
+  const karten = alle.filter((x) => (!v || x.stelleThemaId === v) && (!termin || x.themaId === termin));
+  const farbe = kursFarbe(anzeigeName(k.name));
+  const link = (p: Record<string, string | undefined>) => {
+    const q = new URLSearchParams({ kurs, ...Object.fromEntries(Object.entries(p).filter(([, x]) => x)) } as Record<string, string>);
+    return `/lernen/altklausuren?${q}`;
+  };
+
+  return (
+    <>
+      <Nav />
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
+        <Link href="/lernen" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Lernen</Link>
+        <div>
+          <p className="flex items-center gap-2 text-sm font-medium text-zinc-500">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: farbe }} aria-hidden />
+            {kurz(anzeigeName(k.name))}
+          </p>
+          <h1 className="seitentitel">Altklausuren üben</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            {alle.length} echte Aufgaben aus {fertig.length} Altklausuren{offen ? ` · ${offen} weitere werden gerade aufbereitet` : ""}. Unter jeder Aufgabe zeigt „Wo steht das?“ die passende Stelle aus der Vorlesung.
+          </p>
+        </div>
+
+        {rangliste.length > 0 && (
+          <details className="karte group" open={!v && !termin}>
+            <summary className="flex cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
+              Was kommt am häufigsten dran?
+              <svg viewBox="0 0 20 20" className="h-5 w-5 text-zinc-400 transition-transform group-open:rotate-180" aria-hidden>
+                <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </summary>
+            <ul className="mt-3 flex flex-col gap-1.5 text-sm">
+              {rangliste.map(([id, n]) => (
+                <li key={id}>
+                  <Link href={link({ v: id })} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 rounded-lg px-2 py-1 hover:bg-zinc-50 dark:hover:bg-zinc-800 ${v === id ? "bg-accent-50 dark:bg-accent-500/10" : ""}`}>
+                    <span className="truncate">{vlTitel.get(id) ?? "?"}</span>
+                    <span className="tabular-nums text-zinc-500">{n}×</span>
+                    <span className="balken col-span-2 mt-1 h-1.5">
+                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(n / max) * 100}%`, background: farbe }} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Link href={link({})} className={`chip !py-1 ${!v && !termin ? "!bg-accent-600 !text-white" : ""}`}>
+            Alle ({alle.length})
+          </Link>
+          {v && <span className="chip !bg-accent-600 !py-1 !text-white">{vlTitel.get(v)} ({karten.length})</span>}
+          <form action="/lernen/altklausuren" className="ml-auto">
+            <input type="hidden" name="kurs" value={kurs} />
+            <select name="termin" defaultValue={termin ?? ""} className="eingabe !w-auto !py-1 text-sm" aria-label="Klausur auswählen">
+              <option value="">Alle Klausuren gemischt</option>
+              {fertig.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.titel}
+                </option>
+              ))}
+            </select>
+            <button className="knopf-2 ml-1 !py-1">Los</button>
+          </form>
+        </div>
+
+        {karten.length ? (
+          <Abfrage key={`${v}-${termin}`} kursId={kurs} karten={kartenHtml(karten)} />
+        ) : (
+          <div className="karte text-sm text-zinc-500">
+            {offen ? "Die Altklausuren werden gerade vom Lernlauf aufbereitet. Schau in ein paar Minuten wieder rein." : "Noch keine Altklausuren eingereiht."}
+          </div>
+        )}
+      </main>
+    </>
+  );
+}

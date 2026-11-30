@@ -95,7 +95,34 @@ body {
 .prosa table { border-collapse: collapse; margin: 0.75rem 0; font-size: 0.9rem; display: block; overflow-x: auto; }
 .prosa th, .prosa td { border: 1px solid rgb(127 127 127 / 0.25); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
 .prosa th { background: rgb(127 127 127 / 0.08); font-weight: 600; }
-.prosa blockquote { border-left: 3px solid var(--color-accent-400); background: rgb(99 102 241 / 0.06); padding: 0.4rem 0.75rem; border-radius: 0 0.5rem 0.5rem 0; color: inherit; }
+.prosa blockquote { border-left: 3px solid var(--color-accent-400); background: rgb(99 102 241 / 0.06); padding: 0.4rem 0.75rem; border-radius: 0 0.5rem 0.5rem 0; color: inherit; margin: 0.75rem 0; }
+.prosa blockquote > p { margin: 0.3rem 0; }
+.prosa h2, .prosa h3 { scroll-margin-top: 5.5rem; }
+.prosa .formel { overflow-x: auto; overflow-y: hidden; margin: 0.6rem 0; padding: 0.2rem 0; }
+.katex { font-size: 1.08em; }
+.katex-display { margin: 0.4rem 0 !important; }
+
+/* Farbige Kästen in Zusammenfassungen und Karten */
+.kasten { border-radius: 0.75rem; padding: 0.6rem 0.85rem; margin: 0.75rem 0; border: 1px solid transparent; border-left-width: 4px; }
+.kasten-fokus { background: rgb(99 102 241 / 0.08); border-color: rgb(99 102 241 / 0.18); border-left-color: var(--color-accent-500); }
+.kasten-warnung { background: rgb(245 158 11 / 0.1); border-color: rgb(245 158 11 / 0.22); border-left-color: #f59e0b; }
+.kasten-tipp { background: rgb(16 185 129 / 0.09); border-color: rgb(16 185 129 / 0.2); border-left-color: #10b981; }
+.kasten-definition { background: rgb(14 165 233 / 0.08); border-color: rgb(14 165 233 / 0.2); border-left-color: #0ea5e9; }
+.kasten-formel-kasten { background: rgb(139 92 246 / 0.08); border-color: rgb(139 92 246 / 0.2); border-left-color: #8b5cf6; }
+.prosa .kasten > :first-child { margin-top: 0; }
+.prosa .kasten > :last-child { margin-bottom: 0; }
+
+/* Bewegung: neue Karte gleitet rein, Bewertung blitzt kurz auf */
+@keyframes karte-rein { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes blatt-rein { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes antwort-rein { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.karte-rein { animation: karte-rein 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.blatt-rein { animation: blatt-rein 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.antwort-rein { animation: antwort-rein 0.2s ease-out both; }
+.karte { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .karte-rein, .blatt-rein, .antwort-rein { animation: none; }
+}
 
 @media print {
   header, nav, aside { display: none !important; }

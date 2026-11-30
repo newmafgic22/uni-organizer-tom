@@ -1,8 +1,43 @@
 import type { Termin } from "@/lib/ical";
 
 export type Option = { text: string; richtig: boolean; erklaerung?: string };
-export type KatalogFrage = { frage: string; antwort: string; afb: 1 | 2 | 3; optionen?: Option[] };
-export type Aufgabe = { aufgabe: string; loesung: string; afb: 1 | 2 | 3 };
+export type KatalogFrage = {
+  frage: string;
+  antwort: string;
+  afb: 1 | 2 | 3;
+  optionen?: Option[];
+  /** Überschrift der Zusammenfassung, wo das erklärt wird */
+  abschnitt?: string;
+  /** Rechenweg in Schritten und ein Tipp */
+  schritte?: string[];
+  tipp?: string;
+  /** Altklausur: Herkunft ("2019 T1, Aufgabe 4") und passende Vorlesung */
+  quelle?: string;
+  vorlesung?: string;
+  stelle_thema?: string;
+};
+export type Aufgabe = { aufgabe: string; loesung: string; afb: 1 | 2 | 3; schritte?: string[]; tipp?: string; abschnitt?: string };
+
+/** Übungsaufgabe als Karte: Rechenweg Schritt für Schritt (vom Lernlauf, sonst die Lösung absatzweise) */
+export function aufgabeAlsKarte(a: Aufgabe, nr: number) {
+  let schritte = a.schritte?.filter((x) => typeof x === "string" && x.trim());
+  let antwort = a.loesung;
+  if (!schritte?.length) {
+    const teile = a.loesung.split(/\n\s*\n|\n(?=\s*(?:\d+[.)]|[a-e]\)|Schritt|\(\w\)))/).map((x) => x.trim()).filter(Boolean);
+    schritte = teile.length >= 3 && teile.length <= 10 ? teile : undefined;
+    if (schritte) antwort = "";
+  }
+  return {
+    frage: a.aufgabe,
+    antwort,
+    afb: a.afb,
+    schritte: schritte,
+    tipp: a.tipp,
+    abschnitt: a.abschnitt,
+    nr,
+    art: "aufgabe" as const,
+  };
+}
 
 export const STATUS_TEXT: Record<string, string> = {
   wartet: "in der Warteschlange",
@@ -17,7 +52,7 @@ function woerter(s: string) {
     .replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
     .replace(/[^a-zäöüß0-9 ]+/g, " ")
     .split(/\s+/)
-    .filter((w) => w.length > 2 && !["der", "die", "das", "und", "für", "von", "vl", "hws", "fss"].includes(w));
+    .filter((w) => w.length > 2 && !["der", "die", "das", "und", "für", "von", "vl", "hws", "fss", "klausur"].includes(w));
 }
 
 /** Findet die nächste Klausur, deren Titel zum Kursnamen passt (mind. 2/3 der Kurs-Wörter). */
@@ -38,8 +73,20 @@ export function pruefeListe<T extends { afb: number }>(x: unknown, felder: strin
     .filter((e) => e && typeof e === "object" && felder.every((f) => typeof (e as Record<string, unknown>)[f] === "string"))
     .map((e) => {
       const afb = Number((e as Record<string, unknown>).afb);
-      const optionen = pruefeOptionen((e as Record<string, unknown>).optionen);
-      return { ...(e as object), afb: afb === 2 || afb === 3 ? afb : 1, optionen } as unknown as T;
+      const r = e as Record<string, unknown>;
+      const optionen = pruefeOptionen(r.optionen);
+      const schritte = Array.isArray(r.schritte) ? r.schritte.filter((x) => typeof x === "string" && x.trim()) : undefined;
+      const text = (k: string) => (typeof r[k] === "string" && (r[k] as string).trim() ? (r[k] as string) : undefined);
+      return {
+        ...(e as object),
+        afb: afb === 2 || afb === 3 ? afb : 1,
+        optionen,
+        schritte: schritte?.length ? schritte : undefined,
+        tipp: text("tipp"),
+        abschnitt: text("abschnitt"),
+        quelle: text("quelle"),
+        vorlesung: text("vorlesung"),
+      } as unknown as T;
     });
 }
 
@@ -127,3 +174,105 @@ export function anzeigeName(name: string): string {
     .trim();
   return praefix + (kern ? kern.charAt(0).toUpperCase() + kern.slice(1) : name.trim());
 }
+
+/** Umlaute in Dateinamen ("Einfuehrung" → "Einführung"), nur für bekannte Wortteile, damit "neue" oder "Quelle" heil bleiben. */
+export function umlaute(s: string) {
+  return s
+    .replace(/Uebung/g, "Übung")
+    .replace(/uebung/g, "übung")
+    .replace(/Einfuehrung/gi, "Einführung")
+    .replace(/Loesung/g, "Lösung")
+    .replace(/loesung/g, "lösung")
+    .replace(/Erlaeuterung/gi, "Erläuterung")
+    .replace(/Pruefung/g, "Prüfung")
+    .replace(/Uebersicht/g, "Übersicht")
+    .replace(/([a-z])aet\b/g, "$1ät")
+    .replace(/([a-z])aets/g, "$1äts");
+}
+
+/** Kürzel aus den VWL-Makro-Dateinamen (Mankiw-Kapitel) → verständlicher Name */
+const KAPITEL: [RegExp, string][] = [
+  [/^VGR\b/, "Volkswirtschaftliche Gesamtrechnung"],
+  [/^CPI\b/, "Verbraucherpreisindex"],
+  [/^Wachstum\b/, "Produktion und Wachstum"],
+  [/^S\s?and\s?I\b/, "Sparen und Investition"],
+  [/^UE\b/, "Arbeitslosigkeit"],
+  [/^Money\b/, "Das monetäre System"],
+  [/^M\s?and\s?Inf\b/, "Geldmengenwachstum und Inflation"],
+  [/^Open\s?Econ\b/, "Offene Volkswirtschaft"],
+  [/^ASAD\b/, "AS-AD-Modell"],
+  [/^Stabilisier\w*/, "Stabilisierungspolitik"],
+];
+
+/** Nummer des Themas in Kurzform: "VL 03 (Teil 1)", "Kapitel 23", "Foliensatz 0", "Übung 02", "Modul 4", "Woche 3", "07" */
+export function themaNummer(titel: string): string | null {
+  const t = umlaute(titel);
+  const teil = t.match(/\(Teil\s*(\d+)\)/i)?.[1];
+  const mit = (x: string) => (teil ? `${x} (Teil ${teil})` : x);
+  let m;
+  if ((m = t.match(/Vorlesung\s*0?(\d{1,2})\b/i))) return mit(`VL ${m[1].padStart(2, "0")}`);
+  if ((m = t.match(/Kapitel\s*(\d{1,2})/i))) return `Kapitel ${m[1]}`;
+  if ((m = t.match(/^Lec(\d{1,2})/i))) return `Foliensatz ${m[1]}`;
+  if ((m = t.match(/Übung\s*0?(\d{1,2})\b/))) return `Übung ${m[1].padStart(2, "0")}`;
+  if ((m = t.match(/^(Modul|Woche)\s*(\d{1,2})\b/i))) return `${m[1]} ${m[2]}`;
+  if ((m = t.match(/^GWP\s*0?(\d{1,2})\b/i))) return `VL ${m[1].padStart(2, "0")}`;
+  if ((m = t.match(/^(\d{1,2})\s/))) return `VL ${m[1].padStart(2, "0")}`;
+  return null;
+}
+
+/** Name aus der ersten Überschrift der Zusammenfassung ("# Analysis – Foliensatz 0: Aussagenlogik" → "Aussagenlogik") */
+export function namAusZusammenfassung(z: string | null | undefined): string | null {
+  const h = z?.match(/^#\s+(.+)$/m)?.[1];
+  if (!h || z!.indexOf(h) > 400) return null; // nur eine Überschrift ganz oben zählt
+  let s = h
+    .replace(/\s*\([^)]*\)\s*$/g, "")
+    .replace(/^(?:Analysis|GVWL|Bildungspsychologie)\s*[–:-]\s*/i, "")
+    .replace(/^(?:GVWL\s+)?(?:Vorlesung|VL|Kapitel|Foliensatz|Modul|Woche|Übung|GWP)\s*\d+[a-z]?(?:\s*\(Teil\s*\d+\))?\s*(?:[–:-]\s*|\s+(?=[A-ZÄÖÜ]))/i, "")
+    .replace(/^\d{1,2}\.?\s+/, "")
+    .replace(/^(?:Übung\s*&\s*Tutorium|Übung und Tutorium)\s*[–:-]\s*/i, "")
+    .replace(/\s*\([^)]*\)\s*$/g, "")
+    .trim();
+  if (!s || /^(?:Einführung)$/i.test(s) === false && s.length < 3) return null;
+  if (s.length > 70) s = s.slice(0, 70).replace(/\s+\S*$/, "") + " …";
+  return s;
+}
+
+/** Erste inhaltliche Zwischenüberschrift ("## 1. Folgen und Reihen" → "Folgen und Reihen") */
+function ersteAbschnitt(z: string | null | undefined): string | null {
+  for (const m of (z ?? "").matchAll(/^##\s+(.+)$/gm)) {
+    const h = m[1].replace(/^\d+(?:\.\d+)*\.?\s+/, "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    if (h && !/klausur|wichtigste|überblick|organisatorisch|einordnung|lernziele/i.test(h)) return h.length > 60 ? h.slice(0, 60).replace(/\s+\S*$/, "") + " …" : h;
+  }
+  return null;
+}
+
+/**
+ * Verständlicher Thementitel: "Kapitel 23 – Volkswirtschaftliche Gesamtrechnung", "Foliensatz 0 – Aussagenlogik", "VL 01 – Einführung".
+ * Nummer aus dem Dateinamen, Name aus der Überschrift der Zusammenfassung (sonst aus dem Dateinamen).
+ */
+export function schoenerTitel(titel: string, zusammenfassung?: string | null): string {
+  const nr = themaNummer(titel);
+  let name = namAusZusammenfassung(zusammenfassung);
+  if (!name) {
+    // Rest des Dateinamens ohne Nummer und Füllwörter
+    let rest = umlaute(kurzTitel(titel))
+      .replace(/^(?:GVWL\s+)?(?:Vorlesung|Kapitel|Modul|Woche|Übung)\s*\d+\s*/i, "")
+      .replace(/^\d{1,2}\s+/, "")
+      .replace(/^Lec\s?\d+\s*/i, "")
+      .replace(/\(Teil\s*\d+\)\s*/i, "")
+      .replace(/\s*Komplett\b|\s*\bUP\b/g, "")
+      .replace(/\s*Analysis(?:\s?(?:NEU|BWL))?\s?\d{2}$/i, "")
+      .replace(/^\s*[-–]\s*/, "")
+      .trim();
+    for (const [re, n] of KAPITEL) if (re.test(rest)) rest = n;
+    const fuellwoerter = rest.replace(/GWP|GVWL|HWS\s?\d*|Übung|Tutorium|Vorlesung|und|[&+\d\s-]/gi, "");
+    name = fuellwoerter ? rest : ersteAbschnitt(zusammenfassung);
+  }
+  if (nr && name && name.toLowerCase() !== nr.toLowerCase()) return `${nr} – ${name}`;
+  return nr ?? name ?? umlaute(kurzTitel(titel));
+}
+
+/** Titel sieht schon aufgeräumt aus (enthält kein Dateinamen-Kauderwelsch mehr) */
+export const istSchoenerTitel = (titel: string) =>
+  !/HWS\s?2|HSW\s?2|Komplett|Lec\d|\.pdf|Uebung|Einfuehrung|aamp;|Update/i.test(titel) &&
+  (/^(?:VL|Kapitel|Foliensatz|Übung|Modul|Woche) \d/.test(titel) || / – |: /.test(titel) || /^Einführung$/.test(titel));

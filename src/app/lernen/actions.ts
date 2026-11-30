@@ -6,6 +6,10 @@ import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
 import { klausurFuer } from "@/lib/lernen";
 import { lohntThema, themaTitel, themenAnlegen } from "@/lib/einreihen";
+import { findeStelle } from "@/lib/stelle";
+import { altklausurTermine } from "@/lib/altklausur";
+import { markdown } from "@/lib/markdown";
+import { schoenerTitel } from "@/lib/lernen";
 
 export async function themaAnlegen(form: FormData) {
   const { supabase, user } = await requireUser();
@@ -96,4 +100,54 @@ export async function antwortSpeichern(themaId: string, art: "katalog" | "aufgab
   const { error } = await supabase.from("antworten").insert({ user_id: user.id, thema_id: themaId, art, nr, afb, bewertung });
   if (error) console.error("Antwort nicht gespeichert:", error.message);
   return { ok: !error };
+}
+
+/** "Wo steht das?": passende Stelle der Zusammenfassung zu einer Frage (HTML des Abschnitts + Sprungmarke) */
+export async function stelleFinden(themaId: string, frage: string, antwort: string, abschnitt?: string) {
+  const { supabase } = await requireUser();
+  const { data: t } = await supabase.from("lernthemen").select("id, titel, zusammenfassung").eq("id", themaId).maybeSingle();
+  if (!t?.zusammenfassung) return null;
+  const a = findeStelle(t.zusammenfassung, frage, antwort, abschnitt);
+  const titel = schoenerTitel(t.titel, t.zusammenfassung);
+  if (!a) return { titel, link: `/lernen/${t.id}?tab=zusammenfassung`, html: null, abschnitt: null };
+  return {
+    titel,
+    abschnitt: a.titel,
+    link: `/lernen/${t.id}?tab=zusammenfassung#${a.id}`,
+    html: markdown(`${"#".repeat(a.ebene)} ${a.titel}\n${a.text}`).replace(/<h([23]) id="[^"]*">/, "<h$1>"),
+  };
+}
+
+/** "Frage ist falsch oder unklar" melden; der Lernlauf korrigiert die Frage. */
+export async function frageMelden(themaId: string, art: "katalog" | "aufgabe", nr: number, text: string) {
+  const { supabase, user } = await requireUser();
+  if (!user) return { ok: false };
+  const { error } = await supabase.from("meldungen").insert({ user_id: user.id, thema_id: themaId, art, nr, text: text.trim().slice(0, 1000) || null });
+  if (error) console.error("Meldung nicht gespeichert:", error.message);
+  return { ok: !error };
+}
+
+/** Lernzeit mitschreiben (wird von der Seite jede Minute aufgerufen, solange aktiv gelernt wird) */
+export async function lernzeitPlus(kursId: string, sekunden: number) {
+  const { supabase, user } = await requireUser();
+  if (!user || !kursId) return;
+  await supabase.rpc("lernzeit_plus", { p_kurs: kursId, p_sek: Math.round(sekunden) });
+}
+
+/** Alle Altklausuren eines Kurses einreihen: je Termin ein Lernthema (Aufgaben mit Lösung, nach Vorlesung sortiert). */
+export async function altklausurenEinreihen(form: FormData) {
+  const { supabase, user } = await requireUser();
+  if (!user) return;
+  const kursId = String(form.get("kurs_id"));
+  const { data: kurs } = await supabase.from("courses").select("id, name").eq("id", kursId).single();
+  if (!kurs) return;
+  const { data: mats } = await supabase.from("materials").select("id, ordner, dateiname").eq("course_id", kursId).limit(1000);
+  const termine = altklausurTermine(mats ?? []);
+  if (!termine.length) return;
+  const klausurAm = await klausurDatum(supabase, kurs.name);
+  await supabase.from("lernthemen").upsert(
+    termine.map((t) => ({ user_id: user.id, material_id: t.haupt.id, course_id: kursId, titel: t.titel, klausur_am: klausurAm, art: "altklausur" })),
+    { onConflict: "user_id,material_id", ignoreDuplicates: true },
+  );
+  revalidatePath("/", "layout");
 }

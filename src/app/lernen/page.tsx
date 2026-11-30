@@ -2,11 +2,14 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { requireUser } from "@/lib/supabase/server";
 import { STATUS_TEXT, anzeigeName, kurzTitel, sehrKurzTitel } from "@/lib/lernen";
+import { titelAufraeumen } from "@/lib/einreihen";
+import { Ring } from "@/components/Ring";
 import { natSort } from "@/lib/material";
 import { ladeWiederholen } from "@/lib/wiederholen";
 import { fmtDatum } from "@/lib/zeit";
 import { kurz, kursFarbe } from "@/lib/farben";
-import { sofortBearbeiten, nochmal } from "./actions";
+import { sofortBearbeiten, nochmal, altklausurenEinreihen } from "./actions";
+import { altklausurTermine } from "@/lib/altklausur";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +21,7 @@ type Zeile = {
   klausur_am: string | null;
   fehler: string | null;
   course_id: string;
+  art: string | null;
   courses: { name: string } | null;
 };
 
@@ -26,11 +30,26 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
   const { supabase } = await requireUser();
   const { data } = await supabase
     .from("lernthemen")
-    .select("id, titel, status, sofort, klausur_am, fehler, course_id, courses(name)")
+    .select("id, titel, status, sofort, klausur_am, fehler, course_id, art, material_id, courses(name)")
     .order("created_at");
   const themen = (data ?? []) as unknown as Zeile[];
+  // alte Dateinamen-Titel einmalig aufräumen
+  const neueTitel = await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
+  for (const t of themen) t.titel = neueTitel.get(t.id) ?? t.titel;
   // Lernstand je Thema: wie viele Fragen sitzen (zuletzt gewusst), wie viele geübt
-  const { status } = await ladeWiederholen(supabase);
+  const [{ status }, { data: kmats }] = await Promise.all([
+    ladeWiederholen(supabase),
+    // Altklausur-Dateien je Kurs (für "Altklausuren aufbereiten")
+    supabase.from("materials").select("id, course_id, ordner, dateiname").or("ordner.ilike.*klausur*,dateiname.ilike.*klausur*").limit(1000),
+  ]);
+  const altOffen = new Map<string, number>();
+  const themenMaterial = new Set(themen.map((t) => `${t.course_id}`));
+  for (const kid of new Set((kmats ?? []).map((m) => m.course_id))) {
+    if (!themenMaterial.has(kid)) continue; // nur Kurse, die schon Lernthemen haben
+    const belegt = new Set((data ?? []).filter((t) => (t as unknown as Zeile).course_id === kid).map((t) => (t as unknown as { material_id?: string }).material_id));
+    const n = altklausurTermine((kmats ?? []).filter((m) => m.course_id === kid)).filter((x) => !belegt.has(x.haupt.id)).length;
+    if (n) altOffen.set(kid, n);
+  }
   const stand: Record<string, { sitzt: number; geuebt: number; n: number }> = {};
   for (const x of status) {
     const q = (stand[x.thema_id] ??= { sitzt: 0, geuebt: 0, n: 0 });
@@ -100,17 +119,15 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
           return (
             <details key={kurs} open={i === 0} className="karte group !p-0 overflow-hidden">
               <summary className="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold text-white" style={{ background: farbe }} aria-hidden>
-                  {kurz(kurs).slice(0, 2)}
-                </span>
+                <Ring wert={p} farbe={farbe} groesse={46} dicke={5}>
+                  <span className="text-[11px]">{p}%</span>
+                </Ring>
                 <div className="min-w-0 flex-1">
                   <h2 className="font-semibold leading-snug" title={kurs}>{kurz(kurs)}</h2>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <span className="balken h-1.5 w-full max-w-48">
-                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${p}%`, background: farbe }} />
-                    </span>
-                    <span className="text-xs text-zinc-500 tabular-nums">{p} %</span>
-                  </div>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    {summe.n ? `${summe.s} von ${summe.n} Fragen sitzen` : `${fertig.length} Themen bereit`}
+                    {liste.some((t) => t.art === "altklausur") ? ` · ${liste.filter((t) => t.art === "altklausur").length} Altklausuren` : ""}
+                  </p>
                 </div>
                 {liste[0]?.klausur_am && (
                   <span className="hidden text-sm text-zinc-500 sm:block" title={`Klausur ${fmtDatum(new Date(liste[0].klausur_am))}`}>
@@ -130,60 +147,91 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     <Link href={`/lernen/probeklausur?kurs=${kid}`} className="knopf-2 !py-1.5">
                       Probeklausur
                     </Link>
+                    {liste.some((t) => t.art === "altklausur" && t.status === "fertig") && (
+                      <Link href={`/lernen/altklausuren?kurs=${kid}`} className="knopf-2 !py-1.5">
+                        Altklausuren üben
+                      </Link>
+                    )}
                     <Link href={`/lernen/kurs/${kid}/druck`} className="knopf-2 !py-1.5">
                       Lernzettel (PDF)
                     </Link>
                   </div>
                 )}
-                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {liste
-                    .sort((a, b) => natSort(a.titel, b.titel))
-                    .map((t) => {
-                      const q = stand[t.id];
-                      const tp = q?.n ? Math.round((q.sitzt / q.n) * 100) : 0;
-                      return (
-                        <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                          <Link href={`/lernen/${t.id}`} className="min-w-0 flex-1 truncate hover:text-accent-600 dark:hover:text-accent-400" title={t.titel}>
-                            <span className="font-medium">{kurz(sehrKurzTitel(t.titel))}</span>
-                            {kurzTitel(t.titel) !== sehrKurzTitel(t.titel) && (
-                              <span className="text-sm text-zinc-500"> · {kurzTitel(t.titel).slice(sehrKurzTitel(t.titel).length).replace(/^\s*[-–]\s*/, "")}</span>
-                            )}
-                          </Link>
-                          {t.status === "fertig" && q && (
-                            <span className="balken h-1.5 w-16 shrink-0 sm:w-24" title={`${q.sitzt} von ${q.n} Fragen sitzen`}>
-                              <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${tp}%`, background: farbe }} />
-                            </span>
-                          )}
-                          {t.status !== "fertig" && (
-                            <span
-                              className={`chip ${
-                                t.status === "fehler"
-                                  ? "!bg-red-100 !text-red-700 dark:!bg-red-500/15 dark:!text-red-300"
-                                  : t.status === "laeuft"
-                                    ? "!bg-accent-100 !text-accent-700 dark:!bg-accent-500/15 dark:!text-accent-300"
-                                    : ""
-                              }`}
-                              title={t.fehler ?? undefined}
-                            >
-                              {t.sofort && t.status === "wartet" ? "vorgezogen" : STATUS_TEXT[t.status]}
-                            </span>
-                          )}
-                          {t.status === "wartet" && !t.sofort && (
-                            <form action={sofortBearbeiten}>
-                              <input type="hidden" name="id" value={t.id} />
-                              <button className="text-xs font-medium text-accent-600 hover:underline dark:text-accent-400">als Nächstes</button>
-                            </form>
-                          )}
-                          {t.status === "fehler" && (
-                            <form action={nochmal}>
-                              <input type="hidden" name="id" value={t.id} />
-                              <button className="text-xs font-medium text-accent-600 hover:underline dark:text-accent-400">nochmal versuchen</button>
-                            </form>
-                          )}
-                        </li>
-                      );
-                    })}
-                </ul>
+                {altOffen.get(kid) ? (
+                  <form action={altklausurenEinreihen} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                    <input type="hidden" name="kurs_id" value={kid} />
+                    <span className="flex-1">{altOffen.get(kid)} Altklausuren gefunden. Claude kann sie als Übungsaufgaben mit Lösung aufbereiten.</span>
+                    <button className="knopf !py-1">Aufbereiten</button>
+                  </form>
+                ) : null}
+                {[
+                  ["Vorlesungen & Übungen", liste.filter((t) => t.art !== "altklausur")],
+                  ["Altklausuren", liste.filter((t) => t.art === "altklausur")],
+                ]
+                  .filter(([, l]) => (l as Zeile[]).length)
+                  .map(([gruppe, l], _i, alle) => (
+                    <div key={gruppe as string}>
+                      {alle.length > 1 && <p className="abschnitt pb-1 pt-3">{gruppe as string}</p>}
+                      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                        {(l as Zeile[])
+                          .sort((a, b) => natSort(a.titel, b.titel))
+                          .map((t) => {
+                            const q = stand[t.id];
+                            const tp = q?.n ? Math.round((q.sitzt / q.n) * 100) : 0;
+                            const schwachT = q ? q.geuebt - q.sitzt : 0;
+                            const punkt = !q?.geuebt
+                              ? ["bg-zinc-300 dark:bg-zinc-600", "noch nicht geübt"]
+                              : schwachT > q.sitzt
+                                ? ["bg-red-500", `${schwachT} Fragen noch schwach`]
+                                : tp >= 80
+                                  ? ["bg-emerald-500", "sitzt"]
+                                  : ["bg-amber-400", "in Arbeit"];
+                            return (
+                              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                                {t.status === "fertig" && <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${punkt[0]}`} title={punkt[1]} aria-label={punkt[1]} />}
+                                <Link href={`/lernen/${t.id}`} className="min-w-0 flex-1 truncate hover:text-accent-600 dark:hover:text-accent-400" title={t.titel}>
+                                  <span className="font-medium">{kurz(sehrKurzTitel(t.titel))}</span>
+                                  {kurzTitel(t.titel) !== sehrKurzTitel(t.titel) && (
+                                    <span className="text-sm text-zinc-500"> · {kurzTitel(t.titel).slice(sehrKurzTitel(t.titel).length).replace(/^\s*[-–]\s*/, "")}</span>
+                                  )}
+                                </Link>
+                                {t.status === "fertig" && q && (
+                                  <span className="balken h-1.5 w-16 shrink-0 sm:w-24" title={`${q.sitzt} von ${q.n} Fragen sitzen`}>
+                                    <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${tp}%`, background: farbe }} />
+                                  </span>
+                                )}
+                                {t.status !== "fertig" && (
+                                  <span
+                                    className={`chip ${
+                                      t.status === "fehler"
+                                        ? "!bg-red-100 !text-red-700 dark:!bg-red-500/15 dark:!text-red-300"
+                                        : t.status === "laeuft"
+                                          ? "!bg-accent-100 !text-accent-700 dark:!bg-accent-500/15 dark:!text-accent-300"
+                                          : ""
+                                    }`}
+                                    title={t.fehler ?? undefined}
+                                  >
+                                    {t.sofort && t.status === "wartet" ? "vorgezogen" : STATUS_TEXT[t.status]}
+                                  </span>
+                                )}
+                                {t.status === "wartet" && !t.sofort && (
+                                  <form action={sofortBearbeiten}>
+                                    <input type="hidden" name="id" value={t.id} />
+                                    <button className="text-xs font-medium text-accent-600 hover:underline dark:text-accent-400">als Nächstes</button>
+                                  </form>
+                                )}
+                                {t.status === "fehler" && (
+                                  <form action={nochmal}>
+                                    <input type="hidden" name="id" value={t.id} />
+                                    <button className="text-xs font-medium text-accent-600 hover:underline dark:text-accent-400">nochmal versuchen</button>
+                                  </form>
+                                )}
+                              </li>
+                            );
+                          })}
+                      </ul>
+                    </div>
+                  ))}
               </div>
             </details>
           );

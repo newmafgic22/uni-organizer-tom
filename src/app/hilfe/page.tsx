@@ -11,7 +11,10 @@ export default async function Hilfe({ searchParams }: { searchParams: Promise<{ 
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="seitentitel">Hilfe</h1>
-          <WillkommenOeffnen sofort={tour === "1"} />
+          <div className="flex flex-wrap gap-2">
+            <Link href="/neuigkeiten" className="knopf-2">✨ Was ist neu</Link>
+            <WillkommenOeffnen sofort={tour === "1"} />
+          </div>
         </div>
 
         <section className="flex flex-col gap-3">

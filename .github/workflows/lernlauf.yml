@@ -45,7 +45,10 @@ jobs:
         run: node lernlauf/run.mjs --pruefen
       - name: Claude Code installieren
         if: steps.queue.outputs.anzahl > 0
-        run: npm install -g @anthropic-ai/claude-code
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          # für Grafik-Vorschauen (SVG → PNG) und Folien-Ausschnitte (PDF → PNG)
+          sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin poppler-utils fonts-dejavu-core > /dev/null || echo "Hinweis: Grafik-Werkzeuge nicht installiert"
       - name: Lernmaterial erstellen
         id: lauf
         if: steps.queue.outputs.anzahl > 0

@@ -7,6 +7,7 @@ import { altklausurTermine, istLoesung, vorlesungFinden } from "@/lib/altklausur
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
+import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
 import { anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
 // Schnittstelle für den Lernlauf (GitHub Actions).
@@ -48,7 +49,8 @@ export async function POST(req: NextRequest) {
     const { count: meldungen } = await db.from("meldungen").select("id", { count: "exact", head: true }).eq("status", "offen");
     const gliederungen = (await offeneGliederungen(db).catch(() => [])).length;
     const glossar = await offeneGlossarThemen(db).then((x) => x.length).catch(() => 0);
-    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar });
+    const grafiken = await offeneGrafikThemen(db).then((x) => x.length).catch(() => 0);
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken });
   }
 
   if (body?.aktion === "holen") {
@@ -248,6 +250,112 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (body?.aktion === "grafik_holen") {
+    // nächstes fertiges Thema ohne Grafik-Lauf (strikte Klausur-Reihenfolge, Vorlesungen vor Altklausuren)
+    const offen = await offeneGrafikThemen(db).catch(() => []);
+    const erstes = offen[0];
+    if (!erstes) return NextResponse.json({ thema: null });
+    if (body.vor_themen) {
+      const { data: w } = await db.from("lernthemen").select("klausur_am").eq("status", "wartet").lt("versuche", 3).order("klausur_am", { ascending: true, nullsFirst: false }).limit(1);
+      const naechste = w?.[0]?.klausur_am;
+      if (naechste && (!erstes.klausur_am || erstes.klausur_am > naechste)) return NextResponse.json({ thema: null });
+    }
+    await db.from("lernthemen").update({ grafik_versuch: new Date().toISOString() }).eq("id", erstes.id);
+    const { data: t } = await db
+      .from("lernthemen")
+      .select("id, user_id, titel, art, zusammenfassung, katalog, aufgaben, material_id, courses(name, klausur_info)")
+      .eq("id", erstes.id)
+      .single();
+    if (!t) return NextResponse.json({ thema: null });
+    const { data: m } = await db.from("materials").select("inhalt, dateiname, storage_path, groesse").eq("id", t.material_id).maybeSingle();
+    let pdf_url: string | null = null;
+    if (m?.storage_path && /\.pdf$/i.test(m.dateiname ?? "") && (m.groesse ?? 0) < 25_000_000) {
+      const { data } = await db.storage.from("materialien").createSignedUrl(m.storage_path, 3600);
+      pdf_url = data?.signedUrl ?? null;
+    }
+    const { data: gl } = await db.from("glossar").select("begriff, faecher").eq("user_id", t.user_id);
+    const begriffe = (gl ?? []).filter((g) => ((g.faecher ?? []) as { fach: string }[]).some((f) => f.fach === erstes.fach)).map((g) => g.begriff);
+    const c = t.courses as unknown as { name: string; klausur_info: string | null } | null;
+    return NextResponse.json({
+      thema: {
+        id: t.id,
+        titel: schoenerTitel(t.titel, t.zusammenfassung),
+        art: t.art,
+        kurs: c?.name ?? "",
+        fach: erstes.fach,
+        klausur_info: c?.klausur_info ?? "",
+        zusammenfassung: t.zusammenfassung ?? "",
+        katalog: t.katalog ?? [],
+        aufgaben: t.aufgaben ?? [],
+        text: m?.inhalt ?? "",
+        dateiname: m?.dateiname ?? "",
+        pdf_url,
+        begriffe,
+      },
+    });
+  }
+
+  if (body?.aktion === "grafik_upload") {
+    // Upload-Links für Folien-Ausschnitte (Bucket "grafiken", Pfad <thema-id>/<datei>)
+    const id = String(body.id ?? "");
+    if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ fehler: "id ungültig" }, { status: 400 });
+    const dateien = (Array.isArray(body.dateien) ? body.dateien : []).map(String).filter((d: string) => /^[\w-]+\.png$/.test(d)).slice(0, 12);
+    const links: Record<string, string> = {};
+    for (const d of dateien) {
+      let r = await db.storage.from("grafiken").createSignedUploadUrl(`${id}/${d}`, { upsert: true });
+      if (r.error && /not found|bucket/i.test(r.error.message)) {
+        await db.storage.createBucket("grafiken", { public: false });
+        r = await db.storage.from("grafiken").createSignedUploadUrl(`${id}/${d}`, { upsert: true });
+      }
+      if (r.data?.signedUrl) links[d] = r.data.signedUrl;
+    }
+    return NextResponse.json({ links });
+  }
+
+  if (body?.aktion === "grafik_ergebnis") {
+    try {
+      const id = String(body.id);
+      const { data: t } = await db.from("lernthemen").select("zusammenfassung, katalog, aufgaben").eq("id", id).single();
+      if (!t) throw new Error("Thema fehlt");
+      let md = String(body.zusammenfassung ?? t.zusammenfassung ?? "");
+      // Beim Einfügen darf sich am Text nichts ändern (nur grafik-Blöcke dazu)
+      if (ohneGrafiken(md) !== ohneGrafiken(t.zusammenfassung)) throw new Error("Text der Zusammenfassung wurde verändert");
+      // ungültige Grafiken (oder Folien ohne hochgeladenes Bild dieses Themas) raus
+      let zahl = 0;
+      md = md.replace(/^```grafik[^\S\n]*\n([\s\S]*?)\n```[^\S\n]*$/gm, (roh, json: string) => {
+        const g = leseGrafik(json);
+        if (!g || (g.typ === "folie" && !g.bild.startsWith(`${id}/`))) return "";
+        zahl++;
+        return roh;
+      });
+      md = md.replace(/\n{3,}/g, "\n\n").trim() + "\n";
+      const setze = <T extends { grafik?: unknown }>(liste: T[], neu: unknown) => {
+        const out = liste.map((x) => {
+          const { grafik: _alt, ...rest } = x;
+          return rest as T;
+        });
+        for (const e of Array.isArray(neu) ? (neu as { nr: number; grafik: unknown }[]) : []) {
+          if (!Number.isInteger(e?.nr) || !out[e.nr] || pruefeGrafik(e.grafik).length) continue;
+          const g = e.grafik as { typ: string; bild?: string };
+          if (g.typ === "folie" && !String(g.bild ?? "").startsWith(`${id}/`)) continue;
+          out[e.nr] = { ...out[e.nr], grafik: e.grafik };
+          zahl++;
+        }
+        return out;
+      };
+      const aufgaben = setze((t.aufgaben ?? []) as Aufgabe[], body.aufgaben);
+      const katalog = setze((t.katalog ?? []) as KatalogFrage[], body.katalog);
+      const { error } = await db
+        .from("lernthemen")
+        .update({ zusammenfassung: md, aufgaben, katalog, grafik_at: new Date().toISOString(), grafik_info: { anzahl: zahl, pruefung: body.pruefung ?? null } })
+        .eq("id", id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, grafiken: zahl });
+    } catch (e) {
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
   if (body?.aktion === "meldungen_holen") {
     // ein Thema mit offenen Meldungen samt Fragen und Vorlesungstext
     await db.from("meldungen").update({ status: "offen" }).eq("status", "laeuft").lt("created_at", new Date(Date.now() - 3 * 3600_000).toISOString());
@@ -364,6 +472,32 @@ async function offeneGlossarThemen(db: ReturnType<typeof createAdminClient>) {
       klausur_am: t.klausur_am as string | null,
       fach: kurz(anzeigeName((t.courses as unknown as { name: string } | null)?.name ?? "")),
     }));
+}
+
+/**
+ * Fertige Themen ohne Grafik-Lauf, nach Klausurtermin (innerhalb eines Termins Vorlesungen vor Altklausuren).
+ * Nach einem Fehler frühestens 6 Stunden später wieder.
+ */
+async function offeneGrafikThemen(db: ReturnType<typeof createAdminClient>) {
+  const { data, error } = await db
+    .from("lernthemen")
+    .select("id, user_id, titel, art, klausur_am, grafik_versuch, courses(name)")
+    .eq("status", "fertig")
+    .is("grafik_at", null)
+    .order("klausur_am", { ascending: true, nullsFirst: false })
+    .order("titel", { ascending: true })
+    .limit(1000);
+  if (error) throw new Error(error.message); // Migration 0015 fehlt noch
+  const grenze = Date.now() - 6 * 3600_000;
+  return (data ?? [])
+    .filter((t) => !t.grafik_versuch || new Date(t.grafik_versuch).getTime() < grenze)
+    .map((t) => ({
+      id: t.id as string,
+      art: t.art as string,
+      klausur_am: t.klausur_am as string | null,
+      fach: kurz(anzeigeName((t.courses as unknown as { name: string } | null)?.name ?? "")),
+    }))
+    .sort((a, b) => (a.klausur_am ?? "9999").localeCompare(b.klausur_am ?? "9999") || Number(a.art === "altklausur") - Number(b.art === "altklausur"));
 }
 
 /** Fertige Vorlesungsthemen derselben Klausur (Vorlesung und Übungsgruppe sind oft eigene Kurse) */

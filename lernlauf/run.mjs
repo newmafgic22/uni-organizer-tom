@@ -2,7 +2,8 @@
 // Läuft in GitHub Actions und stößt sich selbst wieder an, solange etwas in der Warteschlange ist. Macht so viele Themen, bis das Abo-Limit erreicht ist.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const APP = process.env.APP_URL ?? "https://uni-organizer-tom-ufyt.vercel.app";
 const MAX_THEMEN = Number(process.env.MAX_THEMEN ?? 40);
@@ -28,6 +29,10 @@ const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.
 const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
 const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.meta.url), "utf8");
 const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.url), "utf8");
+const PROMPT_GRAFIKEN = readFileSync(new URL("./prompt-grafiken.md", import.meta.url), "utf8");
+const PROMPT_GRAFIKEN_PRUEFEN = readFileSync(new URL("./prompt-grafiken-pruefen.md", import.meta.url), "utf8");
+const GRAFIK_FORMAT = readFileSync(new URL("./grafik-format.md", import.meta.url), "utf8");
+const WERKZEUG = join(dirname(fileURLToPath(import.meta.url)), "grafik-werkzeug.mjs");
 
 async function oidc() {
   const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
@@ -48,10 +53,10 @@ async function app(body) {
   return j;
 }
 
-function claude(prompt, cwd, ergebnisDatei = "katalog.json") {
+function claude(prompt, cwd, ergebnisDatei = "katalog.json", werkzeuge = "Read,Write,Edit", maxTurns = "60") {
   const r = spawnSync(
     "claude",
-    ["-p", prompt, "--allowedTools", "Read,Write,Edit", "--max-turns", "60", "--output-format", "json"],
+    ["-p", prompt, "--allowedTools", werkzeuge, "--max-turns", maxTurns, "--output-format", "json"],
     { cwd, encoding: "utf8", timeout: 25 * 60_000, maxBuffer: 50 * 1024 * 1024 },
   );
   const out = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
@@ -164,6 +169,89 @@ async function glossar(vorThemen) {
 }
 await glossar(true);
 
+// Grafiken: je fertigem Thema eine Runde „erstellen“ und eine unabhängige Runde „prüfen“ (Korrektheit vor Menge).
+// vorThemen: nur Themen, deren Klausur nicht später ist als die des nächsten wartenden Themas.
+let grafikRunden = 0;
+async function grafiken(vorThemen) {
+  const { endfassung } = await import(WERKZEUG);
+  while (!limitErreicht && grafikRunden < 20 && Date.now() < ENDE) {
+    let thema;
+    try {
+      ({ thema } = await app({ aktion: "grafik_holen", vor_themen: vorThemen }));
+    } catch (e) {
+      console.log("App nicht erreichbar:", e.message);
+      return;
+    }
+    if (!thema) return;
+    grafikRunden++;
+    console.log(`\n🖼 Grafiken: ${thema.fach} – ${thema.titel}`);
+    const dir = join(process.cwd(), "arbeit", `grafik-${thema.id}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "FORMAT.md"), GRAFIK_FORMAT);
+    writeFileSync(join(dir, "grafik.mjs"), `import ${JSON.stringify(WERKZEUG)};\n`);
+    writeFileSync(join(dir, "zusammenfassung.md"), thema.zusammenfassung);
+    writeFileSync(join(dir, "material.txt"), thema.text || "(kein Text)");
+    writeFileSync(join(dir, "aufgaben.json"), JSON.stringify(thema.aufgaben ?? [], null, 1));
+    writeFileSync(join(dir, "katalog.json"), JSON.stringify(thema.katalog ?? [], null, 1));
+    writeFileSync(join(dir, "begriffe.txt"), (thema.begriffe ?? []).join("\n") || "(noch keine)");
+    writeFileSync(join(dir, "klausur.txt"), thema.klausur_info?.trim() || "Keine besonderen Infos zur Klausur bekannt.");
+    let folien = "";
+    if (thema.pdf_url) {
+      const r = await holeMitRetry(thema.pdf_url).catch(() => null);
+      if (r?.ok) {
+        writeFileSync(join(dir, "folien.pdf"), Buffer.from(await r.arrayBuffer()));
+        folien = `- \`folien.pdf\`: die Originalfolien (${thema.dateiname}); mit dem Read-Tool lesbar, Seiten mit \`node grafik.mjs seite N\` als Bild`;
+      }
+    }
+    const ersetzen = (p) =>
+      p.replaceAll("{{FACH}}", thema.fach).replaceAll("{{TITEL}}", thema.titel)
+        .replaceAll("{{FOLIEN}}", folien ? `\n${folien}` : "\n- (keine Folien-PDF: Typ `folie` geht bei diesem Thema nicht)")
+        .replaceAll("{{ALTKLAUSUR}}", thema.art === "altklausur" ? " – bei dieser Altklausur sind das die Klausuraufgaben mit Musterlösung; Zeichnungen dort sind besonders wichtig" : "");
+    const werkzeuge = "Read,Write,Edit,Bash(node grafik.mjs pruefen),Bash(node grafik.mjs seite:*)";
+    const melden = (urteil) => {
+      if (urteil.limit) {
+        console.log("Abo-Limit erreicht.");
+        if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+        limitErreicht = true;
+      }
+      return urteil.limit;
+    };
+    const a = claude(ersetzen(PROMPT_GRAFIKEN), dir, "__nie__", werkzeuge, "80");
+    if (melden(a)) return;
+    if (!a.ok) {
+      console.log("✗ Erstellen:", a.out.slice(-300));
+      continue;
+    }
+    const b = claude(ersetzen(PROMPT_GRAFIKEN_PRUEFEN), dir, "pruefung.json", werkzeuge, "60");
+    if (melden(b)) return;
+    if (!b.ok) {
+      console.log("✗ Prüfen:", b.out.slice(-300));
+      continue;
+    }
+    try {
+      const e = endfassung(dir, thema.id);
+      if (e.bilder.length) {
+        const { links } = await app({ aktion: "grafik_upload", id: thema.id, dateien: e.bilder });
+        for (const d of e.bilder) {
+          if (!links[d]) throw new Error(`kein Upload-Link für ${d}`);
+          const r = await holeMitRetry(links[d], { method: "PUT", headers: { "content-type": "image/png", "x-upsert": "true" }, body: readFileSync(join(dir, "bilder", d)) });
+          if (!r.ok) throw new Error(`Upload ${d}: HTTP ${r.status}`);
+        }
+      }
+      let pruefung = null;
+      try {
+        pruefung = leseJson(join(dir, "pruefung.json"));
+      } catch {}
+      const r = await app({ aktion: "grafik_ergebnis", id: thema.id, zusammenfassung: e.zusammenfassung, aufgaben: e.aufgaben, katalog: e.katalog, pruefung });
+      const entfernt = Array.isArray(pruefung) ? pruefung.filter((x) => x?.urteil === "entfernt").length : 0;
+      console.log(`✓ ${r.grafiken} Grafik(en)${entfernt ? `, ${entfernt} vom Prüfer entfernt` : ""}${e.entfernt ? `, ${e.entfernt} ungültig` : ""}`);
+    } catch (e) {
+      console.log("✗", e.message);
+    }
+  }
+}
+await grafiken(true);
+
 let erledigt = 0;
 while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
   let themen;
@@ -241,6 +329,7 @@ while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
 }
 // Fachbegriffe der übrigen Fächer (und der gerade fertig gewordenen Themen)
 await glossar(false);
+await grafiken(false);
 
 // Gemeldete Fragen korrigieren (nach den neuen Themen, solange Zeit und Limit reichen)
 let korrigiert = 0;
@@ -283,4 +372,4 @@ while (!limitErreicht && korrigiert < 20 && Date.now() < ENDE) {
     break;
   }
 }
-console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);
+console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${grafikRunden} Grafik-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);

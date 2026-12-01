@@ -74,9 +74,9 @@ export function Willkommen({ zeigen }: { zeigen: boolean }) {
   );
 }
 
-/** Knopf auf der Hilfe-Seite: Tour nochmal ansehen */
-export function WillkommenOeffnen() {
-  const [offen, setOffen] = useState(false);
+/** Knopf auf der Hilfe-Seite: Tour nochmal ansehen (/hilfe?tour=1 öffnet sie direkt) */
+export function WillkommenOeffnen({ sofort = false }: { sofort?: boolean }) {
+  const [offen, setOffen] = useState(sofort);
   return (
     <>
       <button onClick={() => setOffen(true)} className="knopf">Tour nochmal ansehen</button>

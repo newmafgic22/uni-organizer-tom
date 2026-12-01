@@ -97,6 +97,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                 ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
               ]}
             />
+            <Link href="/lernen/fakten" className="knopf-2">
+              Kurs-Fakten
+            </Link>
             {schwach > 0 && (
               <Link href="/lernen/wiederholen?schwach=1" className="knopf-2 !border-red-300 !text-red-600 dark:!border-red-500/40 dark:!text-red-400">
                 Schwächen üben ({schwach})

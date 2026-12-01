@@ -50,7 +50,17 @@ export function KlausurHero({ s }: { s?: KlausurStand }) {
             </span>
             <span className="text-lg text-zinc-500">{t === 1 ? "Tag" : "Tage"}</span>
           </div>
-          <div className="mt-2 text-xl leading-snug font-semibold" title={ohneKlausur(s.klausur.titel)}>{kurz(s.klausur.titel)}</div>
+          {s.kursId ? (
+            <Link
+              href={`/lernen/wiederholen?neu=1&kurs=${s.kursId}`}
+              className="mt-2 block text-xl leading-snug font-semibold underline-offset-4 hover:underline"
+              title={`${ohneKlausur(s.klausur.titel)}: Kurs üben`}
+            >
+              {kurz(s.klausur.titel)} <span className="text-base text-zinc-400" aria-hidden>→</span>
+            </Link>
+          ) : (
+            <div className="mt-2 text-xl leading-snug font-semibold" title={ohneKlausur(s.klausur.titel)}>{kurz(s.klausur.titel)}</div>
+          )}
           <div className="text-sm text-zinc-500">
             {fmtDatum(s.klausur.start)}
             {s.klausur.ganztags ? "" : `, ${fmtZeit(s.klausur.start)} Uhr`}

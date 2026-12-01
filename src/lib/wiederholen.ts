@@ -82,11 +82,9 @@ export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: st
     katalog_anzahl: number | null;
     course_id: string;
   }[];
-  const status = fragenStatus(
-    liste.map((t) => ({ id: t.id, fertig_at: t.fertig_at, klausur_am: t.klausur_am, anzahl: t.katalog_anzahl ?? 0 })),
-    antworten,
-  );
-  return { themen: liste, status };
+  const infos = liste.map((t) => ({ id: t.id, fertig_at: t.fertig_at, klausur_am: t.klausur_am, anzahl: t.katalog_anzahl ?? 0 }));
+  const status = fragenStatus(infos, antworten);
+  return { themen: liste, status, antworten, infos };
 }
 
 /** Supabase liefert höchstens 1000 Zeilen pro Abfrage → seitenweise laden */

@@ -3,7 +3,8 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
-import { autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
+import { altklausurTermine, istLoesung, vorlesungFinden } from "@/lib/altklausur";
+import { schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
 // Schnittstelle für den Lernlauf (GitHub Actions).
 // Anmeldung ohne gespeichertes Geheimnis: GitHub stellt jedem Lauf ein signiertes OIDC-Token aus.
@@ -40,7 +41,9 @@ export async function POST(req: NextRequest) {
   if (body?.aktion === "anzahl") {
     await klausurTermineAktualisieren(db).catch(() => {});
     const { count } = await db.from("lernthemen").select("id", { count: "exact", head: true }).eq("status", "wartet").lt("versuche", 3);
-    return NextResponse.json({ anzahl: count ?? 0 });
+    // gemeldete Fragen zählen mit, damit der Lernlauf auch dafür startet
+    const { count: meldungen } = await db.from("meldungen").select("id", { count: "exact", head: true }).eq("status", "offen");
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0), themen: count ?? 0, meldungen: meldungen ?? 0 });
   }
 
   if (body?.aktion === "holen") {
@@ -55,7 +58,7 @@ export async function POST(req: NextRequest) {
     const anzahl = Math.min(Math.max(Number(body.anzahl) || 1, 1), 5);
     let q = db
       .from("lernthemen")
-      .select("id, titel, material_id, course_id, versuche, courses(name, klausur_info)")
+      .select("id, titel, material_id, course_id, versuche, art, klausur_am, courses(name, klausur_info)")
       .eq("status", "wartet")
       .lt("versuche", 3)
       .order("sofort", { ascending: false })
@@ -76,9 +79,23 @@ export async function POST(req: NextRequest) {
         .update({ status: "laeuft", gestartet_at: new Date().toISOString(), versuche: t.versuche + 1, fehler: null })
         .eq("id", t.id);
       const c = t.courses as unknown as { name: string; klausur_info: string | null } | null;
+      if (t.art === "altklausur") {
+        aufgaben.push({
+          id: t.id,
+          art: "altklausur",
+          titel: t.titel,
+          kurs: c?.name ?? "",
+          klausur_info: c?.klausur_info ?? "",
+          dateiname: m?.dateiname,
+          text: m?.inhalt ?? "",
+          ...(await altklausurDateien(db, t.course_id, t.material_id, t.klausur_am)),
+        });
+        continue;
+      }
       const zusatz = await zusatzMaterial(db, t.course_id, t.material_id, m?.dateiname ?? "", m?.inhalt ?? "");
       aufgaben.push({
         id: t.id,
+        art: "vorlesung",
         titel: t.titel,
         kurs: c?.name ?? "",
         klausur_info: c?.klausur_info ?? "",
@@ -94,12 +111,28 @@ export async function POST(req: NextRequest) {
     try {
       const zusammenfassung = String(body.zusammenfassung ?? "").trim();
       if (zusammenfassung.length < 200) throw new Error("Zusammenfassung fehlt oder ist zu kurz");
-      const katalog = pruefeListe<KatalogFrage>(body.katalog, ["frage", "antwort"]);
-      const aufgaben = pruefeListe<Aufgabe>(body.aufgaben, ["aufgabe", "loesung"]);
-      if (katalog.length < 5) throw new Error("zu wenige Katalogfragen");
+      let katalog = pruefeListe<KatalogFrage>(body.katalog, ["frage", "antwort"]);
+      const aufgaben = pruefeListe<Aufgabe>(body.aufgaben ?? [], ["aufgabe", "loesung"]);
+      const { data: alt } = await db.from("lernthemen").select("titel, art, course_id, klausur_am").eq("id", String(body.id)).single();
+      const altklausur = alt?.art === "altklausur";
+      if (katalog.length < (altklausur ? 3 : 5)) throw new Error("zu wenige Katalogfragen");
+      if (altklausur) {
+        // jede Aufgabe der passenden Vorlesung zuordnen (für "Wo steht das?" und Üben nach Thema)
+        const themen = await vorlesungsThemen(db, alt.course_id, alt.klausur_am);
+        katalog = katalog.map((f) => ({ ...f, stelle_thema: vorlesungFinden(f.vorlesung, themen) }));
+      }
       const { error } = await db
         .from("lernthemen")
-        .update({ status: "fertig", zusammenfassung, katalog, aufgaben, fertig_at: new Date().toISOString(), sofort: false, fehler: null })
+        .update({
+          status: "fertig",
+          titel: altklausur ? alt.titel : schoenerTitel(alt?.titel ?? "", zusammenfassung),
+          zusammenfassung,
+          katalog,
+          aufgaben,
+          fertig_at: new Date().toISOString(),
+          sofort: false,
+          fehler: null,
+        })
         .eq("id", String(body.id));
       if (error) throw new Error(error.message);
       return NextResponse.json({ ok: true });
@@ -123,7 +156,82 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body?.aktion === "meldungen_holen") {
+    // ein Thema mit offenen Meldungen samt Fragen und Vorlesungstext
+    await db.from("meldungen").update({ status: "offen" }).eq("status", "laeuft").lt("created_at", new Date(Date.now() - 3 * 3600_000).toISOString());
+    const { data: m } = await db.from("meldungen").select("thema_id").eq("status", "offen").order("created_at").limit(1);
+    if (!m?.length) return NextResponse.json({ thema: null });
+    const themaId = m[0].thema_id;
+    const { data: liste } = await db.from("meldungen").select("id, art, nr, text").eq("thema_id", themaId).eq("status", "offen");
+    const { data: t } = await db.from("lernthemen").select("id, titel, art, katalog, aufgaben, zusammenfassung, material_id, courses(name, klausur_info)").eq("id", themaId).single();
+    if (!t) {
+      await db.from("meldungen").update({ status: "abgelehnt", antwort: "Thema gibt es nicht mehr" }).eq("thema_id", themaId);
+      return NextResponse.json({ thema: null });
+    }
+    await db.from("meldungen").update({ status: "laeuft" }).in("id", (liste ?? []).map((x) => x.id));
+    const { data: mat } = await db.from("materials").select("inhalt").eq("id", t.material_id).single();
+    const c = t.courses as unknown as { name: string; klausur_info: string | null } | null;
+    return NextResponse.json({
+      thema: { id: t.id, titel: t.titel, kurs: c?.name ?? "", katalog: t.katalog, aufgaben: t.aufgaben, zusammenfassung: t.zusammenfassung, text: mat?.inhalt ?? "", meldungen: liste ?? [] },
+    });
+  }
+
+  if (body?.aktion === "meldungen_ergebnis") {
+    try {
+      const id = String(body.id);
+      const { data: t } = await db.from("lernthemen").select("katalog, aufgaben").eq("id", id).single();
+      if (!t) throw new Error("Thema fehlt");
+      const katalog = pruefeListe<KatalogFrage>(body.katalog, ["frage", "antwort"]);
+      const aufgaben = pruefeListe<Aufgabe>(body.aufgaben ?? [], ["aufgabe", "loesung"]);
+      // gleiche Anzahl und Reihenfolge, sonst passen die gespeicherten Antworten nicht mehr
+      if (katalog.length !== (t.katalog ?? []).length || aufgaben.length !== (t.aufgaben ?? []).length) throw new Error("Anzahl der Fragen hat sich geändert");
+      const alt = (t.katalog ?? []) as KatalogFrage[];
+      const mitZuordnung = katalog.map((f, i) => ({ ...f, stelle_thema: alt[i]?.stelle_thema, vorlesung: f.vorlesung ?? alt[i]?.vorlesung, quelle: f.quelle ?? alt[i]?.quelle }));
+      await db.from("lernthemen").update({ katalog: mitZuordnung, aufgaben }).eq("id", id);
+      const antworten = Array.isArray(body.antworten) ? (body.antworten as { id: string; status?: string; antwort?: string }[]) : [];
+      for (const a of antworten)
+        await db
+          .from("meldungen")
+          .update({ status: a.status === "abgelehnt" ? "abgelehnt" : "erledigt", antwort: String(a.antwort ?? "").slice(0, 1000), erledigt_at: new Date().toISOString() })
+          .eq("id", a.id)
+          .eq("thema_id", id);
+      await db.from("meldungen").update({ status: "erledigt", erledigt_at: new Date().toISOString() }).eq("thema_id", id).eq("status", "laeuft");
+      return NextResponse.json({ ok: true });
+    } catch (e) {
+      await db
+        .from("meldungen")
+        .update({ status: "abgelehnt", antwort: `Korrektur fehlgeschlagen: ${e instanceof Error ? e.message : e}`.slice(0, 500) })
+        .eq("thema_id", String(body.id))
+        .eq("status", "laeuft");
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
   return NextResponse.json({ fehler: "unbekannte aktion" }, { status: 400 });
+}
+
+/** Fertige Vorlesungsthemen derselben Klausur (Vorlesung und Übungsgruppe sind oft eigene Kurse) */
+async function vorlesungsThemen(db: ReturnType<typeof createAdminClient>, kursId: string, klausurAm: string | null) {
+  let q = db.from("lernthemen").select("id, titel").eq("status", "fertig").eq("art", "vorlesung");
+  q = klausurAm ? q.or(`course_id.eq.${kursId},klausur_am.eq.${klausurAm}`) : q.eq("course_id", kursId);
+  const { data } = await q;
+  return (data ?? []) as { id: string; titel: string }[];
+}
+
+/** Altklausur als PDF (eingescannt bzw. Screenshots aus ILIAS) samt Lösung und der Liste der Vorlesungen zum Zuordnen */
+async function altklausurDateien(db: ReturnType<typeof createAdminClient>, kursId: string, materialId: string, klausurAm: string | null) {
+  const { data: mats } = await db.from("materials").select("id, ordner, dateiname, storage_path, groesse").eq("course_id", kursId).limit(1000);
+  const termin = altklausurTermine(mats ?? []).find((x) => x.haupt.id === materialId);
+  const dateien = termin ? [termin.haupt, ...termin.partner] : (mats ?? []).filter((x) => x.id === materialId);
+  const pdfs: { dateiname: string; rolle: string; pdf_url: string }[] = [];
+  for (const d of dateien) {
+    const m = (mats ?? []).find((x) => x.id === d.id);
+    if (!m?.storage_path || (m.groesse ?? 0) > 30_000_000) continue;
+    const { data } = await db.storage.from("materialien").createSignedUrl(m.storage_path, 3600);
+    if (data?.signedUrl) pdfs.push({ dateiname: m.dateiname, rolle: istLoesung(m.dateiname) ? "loesung" : "klausur", pdf_url: data.signedUrl });
+  }
+  const vorlesungen = (await vorlesungsThemen(db, kursId, klausurAm)).map((t) => t.titel).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+  return { pdfs, vorlesungen };
 }
 
 const MAX_ZUSATZ = 120_000;
@@ -152,7 +260,7 @@ async function zusatzMaterial(
   const eindeutig = (d: string) => autoren.filter((a) => a === autorJahr(d)?.autor).length === 1;
   const passend = (alle ?? []).filter((x) => {
     if (x.id === materialId || !/\.pdf$|\.txt$|\.pptx$/i.test(x.dateiname)) return false;
-    if (altklausur(x)) return !!x.hat_text;
+    if (altklausur(x)) return !!x.hat_text && (x.groesse ?? 0) > 0;
     if (istHauptdatei(x.dateiname)) return false;
     return (nr !== null && vorlesungsNr(x.dateiname) === nr) || wirdZitiert(x.dateiname, vorlesung, eindeutig(x.dateiname));
   });

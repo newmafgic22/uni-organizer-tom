@@ -24,6 +24,8 @@ async function holeMitRetry(url, opt = {}, versuche = 5) {
 }
 const MODUS = process.env.MODUS ?? "alle";
 const PROMPT = readFileSync(new URL("./prompt.md", import.meta.url), "utf8");
+const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.meta.url), "utf8");
+const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
 
 async function oidc() {
   const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
@@ -55,7 +57,7 @@ function claude(prompt, cwd) {
   try {
     info = JSON.parse(r.stdout);
   } catch {}
-  const limit = /usage limit|rate limit|limit reached|reset at|credit balance|429/i.test(out) && !existsSync(join(cwd, "katalog.json"));
+  const limit = /usage limit|rate limit|limit reached|reset at|credit balance|429/i.test(out) && !existsSync(join(cwd, "katalog.json")) && !existsSync(join(cwd, "antworten.json"));
   return { ok: r.status === 0 && !info.is_error, limit, out: out.slice(-1500), kosten: info.total_cost_usd };
 }
 
@@ -91,8 +93,23 @@ while (erledigt < MAX_THEMEN && Date.now() < ENDE) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "material.txt"), t.text);
   writeFileSync(join(dir, "klausur.txt"), t.klausur_info?.trim() || "Keine besonderen Infos zur Klausur bekannt.");
+  let prompt;
+  if (t.art === "altklausur") {
+    const dateien = [];
+    for (const [i, p] of (t.pdfs ?? []).entries()) {
+      const r = await holeMitRetry(p.pdf_url).catch(() => null);
+      if (!r?.ok) continue;
+      const datei = `${p.rolle}_${i + 1}.pdf`;
+      writeFileSync(join(dir, datei), Buffer.from(await r.arrayBuffer()));
+      dateien.push(`- \`${datei}\` (${p.rolle === "loesung" ? "Lösung/Musterlösung" : "Klausur"}): ${p.dateiname}`);
+    }
+    writeFileSync(join(dir, "vorlesungen.txt"), (t.vorlesungen ?? []).join("\n") || "(keine Liste)");
+    prompt = PROMPT_ALTKLAUSUR.replaceAll("{{KURS}}", t.kurs)
+      .replaceAll("{{TITEL}}", t.titel)
+      .replaceAll("{{DATEIEN}}", dateien.length ? dateien.join("\n") : "- (keine PDFs, nur material.txt)");
+  }
   const zusatz = [];
-  for (const [i, z] of (t.zusatz ?? []).entries()) {
+  for (const [i, z] of (prompt ? [] : (t.zusatz ?? [])).entries()) {
     const art = z.art === "altklausur" ? "Altklausur" : "Literatur zur Vorlesung";
     if (z.pdf_url) {
       const r = await holeMitRetry(z.pdf_url).catch(() => null);
@@ -106,7 +123,7 @@ while (erledigt < MAX_THEMEN && Date.now() < ENDE) {
       zusatz.push(`- \`${datei}\` (${art}): ${z.dateiname}`);
     }
   }
-  const prompt = PROMPT.replaceAll("{{KURS}}", t.kurs)
+  prompt ??= PROMPT.replaceAll("{{KURS}}", t.kurs)
     .replaceAll("{{TITEL}}", t.titel)
     .replaceAll("{{ZUSATZ}}", zusatz.length ? zusatz.join("\n") : "- (keine)");
   const c = claude(prompt, dir);
@@ -123,7 +140,7 @@ while (erledigt < MAX_THEMEN && Date.now() < ENDE) {
       id: t.id,
       zusammenfassung: readFileSync(join(dir, "zusammenfassung.md"), "utf8"),
       katalog: leseJson(join(dir, "katalog.json")),
-      aufgaben: leseJson(join(dir, "aufgaben.json")),
+      aufgaben: existsSync(join(dir, "aufgaben.json")) ? leseJson(join(dir, "aufgaben.json")) : [],
     });
     erledigt++;
     console.log(`✓ fertig${c.kosten ? ` (entspricht ${c.kosten.toFixed(2)} $ API-Preis)` : ""}`);
@@ -132,4 +149,45 @@ while (erledigt < MAX_THEMEN && Date.now() < ENDE) {
     await app({ aktion: "fehler", id: t.id, meldung: e.message }).catch((x) => console.log("  Fehler konnte nicht gemeldet werden:", x.message));
   }
 }
-console.log(`\n${erledigt} Thema/Themen erledigt.`);
+// Gemeldete Fragen korrigieren (nach den neuen Themen, solange Zeit und Limit reichen)
+let korrigiert = 0;
+while (korrigiert < 20 && Date.now() < ENDE) {
+  let thema;
+  try {
+    ({ thema } = await app({ aktion: "meldungen_holen" }));
+  } catch (e) {
+    console.log("App nicht erreichbar:", e.message);
+    break;
+  }
+  if (!thema) break;
+  console.log(`\n⚑ Korrektur: ${thema.kurs} – ${thema.titel} (${thema.meldungen.length} Meldung(en))`);
+  const dir = join(process.cwd(), "arbeit", `korrektur-${thema.id}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "katalog.json"), JSON.stringify(thema.katalog ?? [], null, 2));
+  writeFileSync(join(dir, "aufgaben.json"), JSON.stringify(thema.aufgaben ?? [], null, 2));
+  writeFileSync(join(dir, "zusammenfassung.md"), thema.zusammenfassung ?? "");
+  writeFileSync(join(dir, "material.txt"), thema.text ?? "");
+  writeFileSync(join(dir, "meldungen.json"), JSON.stringify(thema.meldungen, null, 2));
+  const c = claude(PROMPT_KORREKTUR.replaceAll("{{KURS}}", thema.kurs).replaceAll("{{TITEL}}", thema.titel), dir);
+  if (c.limit) {
+    console.log("Abo-Limit erreicht.");
+    if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+    break;
+  }
+  try {
+    if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
+    await app({
+      aktion: "meldungen_ergebnis",
+      id: thema.id,
+      katalog: leseJson(join(dir, "katalog.json")),
+      aufgaben: leseJson(join(dir, "aufgaben.json")),
+      antworten: existsSync(join(dir, "antworten.json")) ? leseJson(join(dir, "antworten.json")) : [],
+    });
+    korrigiert++;
+    console.log("✓ korrigiert");
+  } catch (e) {
+    console.log("✗", e.message);
+    break;
+  }
+}
+console.log(`\n${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);

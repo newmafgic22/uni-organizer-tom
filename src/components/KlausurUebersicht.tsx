@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Termin } from "@/lib/ical";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { fmtDatum, fmtZeit } from "@/lib/zeit";
+import { dauer, type Prognose } from "@/lib/fortschritt";
 
 export type KlausurStand = {
   klausur: Termin;
@@ -10,6 +11,9 @@ export type KlausurStand = {
   themenGesamt: number;
   sitzt: number;
   fragen: number;
+  prognose?: Prognose | null;
+  /** Lernzeit für diese Klausur in Sekunden (gesamt) */
+  lernzeit?: number;
 };
 
 function tageBis(d: Date) {
@@ -65,6 +69,7 @@ export function KlausurHero({ s }: { s?: KlausurStand }) {
         )}
       </div>
       <Fortschritt s={s} p={p} farbe={farbe} gross />
+      {s.prognose && <PrognoseZeile s={s} farbe={farbe} />}
     </section>
   );
 }
@@ -123,6 +128,28 @@ function Fortschritt({ s, p, farbe, gross = false }: { s: KlausurStand; p: numbe
           <span className="font-semibold tabular-nums text-zinc-700 dark:text-zinc-300">{p} %</span>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Prognose (Beta): Hochrechnung bis zur Klausur bei gleichem Tempo */
+function PrognoseZeile({ s, farbe }: { s: KlausurStand; farbe: string }) {
+  const p = s.prognose!;
+  const gut = p.erwartet >= 80;
+  return (
+    <div className="mt-4 rounded-xl bg-zinc-50 px-3 py-2.5 text-sm dark:bg-zinc-800/60">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="chip !bg-accent-100 !px-1.5 !py-0 text-[10px] !text-accent-700 dark:!bg-accent-500/20 dark:!text-accent-300">BETA</span>
+        <span className="font-medium">Prognose zur Klausur:</span>
+        <span className="font-semibold tabular-nums" style={{ color: gut ? "#10b981" : farbe }}>
+          ~{p.erwartet} % sitzen
+        </span>
+        {s.lernzeit ? <span className="text-zinc-500">· {dauer(s.lernzeit)} gelernt</span> : null}
+      </div>
+      <p className="mt-1 text-xs text-zinc-500">
+        {p.tempo > 0 ? `Dein Tempo: ${String(p.tempo).replace(".", ",")} neue sitzende Fragen pro Tag (letzte 7 Tage). ` : "Noch kein Tempo messbar. "}
+        {gut ? "Damit bist du auf Kurs für 80 %." : p.proTagFuer80 > 0 ? `Für 80 % brauchst du ab jetzt etwa ${p.proTagFuer80} Fragen pro Tag, die sitzen.` : ""}
+      </p>
     </div>
   );
 }

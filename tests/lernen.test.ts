@@ -98,3 +98,19 @@ test("anzeigeName macht Kursnamen verständlich", () => {
   assert.equal(anzeigeName("Klausur CC 303 Quantitative Methoden VL"), "Klausur Quantitative Methoden");
   assert.equal(anzeigeName("Fachbereich Wirtschaftspädagogik"), "Fachbereich Wirtschaftspädagogik");
 });
+
+test("von Hand eingetragene Klausur passt zur Portal2-Klausur ohne 'Klausur' im Titel", () => {
+  assert.equal(klausurFuer("Klausur Analysis", [k("Analysis", "2026-12-17T15:00:00Z")])?.titel, "Analysis");
+});
+
+import { schoenerTitel, istSchoenerTitel } from "../src/lib/lernen.ts";
+
+test("verständliche Thementitel", () => {
+  assert.equal(schoenerTitel("GvwlHws2026Kapitel23VGRKomplett", "> **Klausurfokus:** x"), "Kapitel 23 – Volkswirtschaftliche Gesamtrechnung");
+  assert.equal(schoenerTitel("Lec0Analysis22", "# Analysis – Foliensatz 0: Aussagenlogik"), "Foliensatz 0 – Aussagenlogik");
+  assert.equal(schoenerTitel("GVWL Vorlesung 07 (Update  06.10.)", "# 7. Oligopol und strategische Interaktion"), "VL 07 – Oligopol und strategische Interaktion");
+  assert.equal(schoenerTitel("01 Bildungspsychologie HWS2026 Einfuehrung", "# 01 Einführung in die Bildungspsychologie (Prof. Münzer, HWS 2026)"), "VL 01 – Einführung in die Bildungspsychologie");
+  assert.equal(istSchoenerTitel("Kapitel 23 – Volkswirtschaftliche Gesamtrechnung"), true);
+  assert.equal(istSchoenerTitel("GvwlHws2026Kapitel23VGRKomplett"), false);
+  assert.equal(istSchoenerTitel("Foliensatz 2"), true);
+});

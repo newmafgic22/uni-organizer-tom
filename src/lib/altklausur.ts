@@ -1,0 +1,71 @@
+// Altklausuren: Klausur- und Lösungsdateien eines Termins zusammenfassen, als Lernthema einreihen
+// und die Aufgaben später den Vorlesungen zuordnen ("Wo steht das?", Üben nach Thema).
+
+export type Datei = { id: string; ordner: string | null; dateiname: string; hat_text?: boolean | null };
+
+/** Ist das eine Altklausur (oder ihre Lösung)? Probeklausuren zählen mit, Infoblätter zur Klausur nicht. */
+export const istAltklausur = (m: { ordner: string | null; dateiname: string }) =>
+  /klausur|exam|altklaus/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
+  /\.pdf$/i.test(m.dateiname) &&
+  !/deckblatt|zul[aä]ssig|taschenrechner|informationen zur klausur|hinweis|anmeldung|\.zip$/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
+  !/^uebung|^übung/i.test(m.dateiname);
+
+const LOESUNG = /[_ -]?(?:musterl(?:oe|ö)sung(?:en)?|l(?:oe|ö)sung(?:en)?|solution)s?\b/i;
+
+/** Schlüssel eines Klausurtermins: "Klausur_GVWL_2019_T1_A.pdf" und "…_T1_Musterloesung.pdf" → "klausur_gvwl_2019_t1" */
+export function terminSchluessel(dateiname: string) {
+  return dateiname
+    .replace(/\.pdf$/i, "")
+    .replace(LOESUNG, "")
+    .replace(/[_ -](?:A|Aufgaben|Fragen)$/i, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
+
+export const istLoesung = (dateiname: string) => LOESUNG.test(dateiname.replace(/\.pdf$/i, ""));
+
+export type Termin = { schluessel: string; titel: string; haupt: Datei; partner: Datei[] };
+
+/** Gruppiert Altklausur-Dateien nach Termin. Hauptdatei ist die Lösung (enthält meist auch die Aufgaben), sonst die Klausur. */
+export function altklausurTermine(dateien: Datei[]): Termin[] {
+  const gruppen = new Map<string, Datei[]>();
+  for (const d of dateien.filter(istAltklausur)) {
+    const k = terminSchluessel(d.dateiname);
+    gruppen.set(k, [...(gruppen.get(k) ?? []), d]);
+  }
+  return [...gruppen.entries()]
+    .map(([schluessel, l]) => {
+      const sortiert = [...l].sort((a, b) => Number(istLoesung(b.dateiname)) - Number(istLoesung(a.dateiname)));
+      return { schluessel, titel: altklausurTitel(sortiert[0].dateiname), haupt: sortiert[0], partner: sortiert.slice(1) };
+    })
+    .sort((a, b) => b.titel.localeCompare(a.titel, "de", { numeric: true }));
+}
+
+/** "Klausur_GVWL_2019_T1_Musterloesung.pdf" → "Altklausur 2019 T1", "FiMa_2024_2_Loesung.pdf" → "Altklausur 2024 (2)" */
+export function altklausurTitel(dateiname: string) {
+  const s = dateiname.replace(/\.pdf$/i, "");
+  const jahr = s.match(/(?:19|20)\d{2}/)?.[0];
+  const t = s.match(/[_ -](T\d)(?![a-z0-9])/i)?.[1]?.toUpperCase();
+  const nr = !t ? s.match(/(?:19|20)\d{2}[_ -](\d)(?!\d)/)?.[1] : undefined;
+  if (/probe/i.test(s)) return "Probeklausur";
+  if (jahr) return `Altklausur ${jahr}${t ? ` ${t}` : nr ? ` (${nr})` : ""}`;
+  return `Altklausur ${s.replace(/[_]+/g, " ").replace(LOESUNG, "").replace(/^Klausur\s*/i, "").trim()}`.slice(0, 60);
+}
+
+/**
+ * Ordnet eine Aufgabe der passenden Vorlesung zu (für "Wo steht das?" und Üben nach Thema).
+ * Der Lernlauf nennt einen Titel aus der Liste; hier wird er tolerant wiedergefunden (exakt, Nummer, Teilstring).
+ */
+export function vorlesungFinden(name: string | undefined, themen: { id: string; titel: string }[]) {
+  if (!name) return undefined;
+  const n = name.toLowerCase().trim();
+  const exakt = themen.find((t) => t.titel.toLowerCase().trim() === n);
+  if (exakt) return exakt.id;
+  const nr = n.match(/^((?:vl|kapitel|foliensatz|übung|modul|woche)\s*\d+(?:\s*\(teil\s*\d\))?)/)?.[1];
+  if (nr) {
+    const t = themen.find((x) => x.titel.toLowerCase().startsWith(nr));
+    if (t) return t.id;
+  }
+  return themen.find((t) => t.titel.toLowerCase().includes(n) || n.includes(t.titel.toLowerCase()))?.id;
+}

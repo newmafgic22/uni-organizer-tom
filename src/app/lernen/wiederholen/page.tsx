@@ -4,6 +4,7 @@ import { Abfrage, type Karte } from "@/components/Abfrage";
 import { requireUser } from "@/lib/supabase/server";
 import { kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import { ladeWiederholen, sitzung } from "@/lib/wiederholen";
+import { kartenHtml } from "@/lib/karten";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function Wiederholen({ searchParams }: { searchParams: Prom
   const karten: Karte[] = auswahl.map((s) => {
     const t = nachId.get(s.thema_id)!;
     const f = (t.katalog as KatalogFrage[])[s.nr];
-    return { ...f, themaId: t.id, nr: s.nr, thema: kurzTitel(t.titel) };
+    return { ...f, themaId: t.id, nr: s.nr, thema: kurzTitel(t.titel), kursId: t.course_id, stelleThemaId: f.stelle_thema };
   });
   const faellig = status.filter((s) => s.faellig).length;
   const neue = status.filter((s) => s.neu).length;
@@ -42,7 +43,7 @@ export default async function Wiederholen({ searchParams }: { searchParams: Prom
         </div>
         {karten.length ? (
           <Abfrage
-            karten={karten}
+            karten={kartenHtml(karten)}
             ende={
               <div className="flex flex-wrap gap-2">
                 <a href={`/lernen/wiederholen?neu=${neu ?? ""}${kurs ? `&kurs=${kurs}` : ""}`} className="knopf !py-1.5">

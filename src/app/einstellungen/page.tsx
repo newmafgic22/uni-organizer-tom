@@ -4,7 +4,7 @@ import { Kopieren } from "@/components/Kopieren";
 import { ladeQuellen } from "@/lib/daten";
 import { requireUser } from "@/lib/supabase/server";
 import { abmelden } from "@/app/login/actions";
-import { feedNeu, quelleHinzufuegen, quelleLoeschen, syncNeu } from "./actions";
+import { feedNeu, quelleHinzufuegen, quelleLoeschen, syncNeu, tageszielSpeichern } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +20,24 @@ export default async function Einstellungen() {
   const host = h.get("host");
   const feed = settings ? `https://${host}/api/feed/${settings.feed_token}` : "";
 
+  const { data: zielZeile } = await supabase.from("user_settings").select("tagesziel").maybeSingle();
+  const tagesziel = (zielZeile as { tagesziel?: number } | null)?.tagesziel ?? 30;
   const input = "eingabe";
   return (
     <>
       <Nav />
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
         <h1 className="seitentitel">Einstellungen</h1>
+
+        <section className="karte flex flex-col gap-3">
+          <h2 className="font-semibold">Tagesziel</h2>
+          <p className="text-sm text-zinc-500">Wie viele Fragen willst du pro Tag beantworten? Schaffst du das mehrere Tage hintereinander, wächst deine 🔥 Serie.</p>
+          <form action={tageszielSpeichern} className="flex flex-wrap items-center gap-2">
+            <input name="tagesziel" type="number" min={5} max={500} step={5} defaultValue={tagesziel} className={`${input} !w-28`} aria-label="Fragen pro Tag" />
+            <span className="text-sm text-zinc-500">Fragen pro Tag</span>
+            <button className="knopf">Speichern</button>
+          </form>
+        </section>
 
         <section className="karte flex flex-col gap-3">
           <h2 className="font-semibold">Kalender-Quellen</h2>

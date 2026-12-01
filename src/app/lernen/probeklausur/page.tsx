@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { anzeigeName, klausurFuer, kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import type { Termin } from "@/lib/ical";
 import { probeAuswahl } from "@/lib/probeklausur";
+import { kartenHtml } from "@/lib/karten";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
   const dauer = anm ? Math.round((Date.parse(anm.ende) - Date.parse(anm.beginn)) / 60000) : 0;
   const info = (dauer > 0 ? `${dauer} Minuten. ` : "") + (k.klausur_info ?? "");
   const { karten, minuten, mcBevorzugt } = probeAuswahl(themen, info, Number(n) || 30);
-  const liste: Karte[] = karten.map((x) => ({ ...x.frage, themaId: x.themaId, nr: x.nr, thema: x.thema }));
+  const liste: Karte[] = kartenHtml(karten.map((x) => ({ ...x.frage, themaId: x.themaId, nr: x.nr, thema: x.thema, kursId: k.id, stelleThemaId: x.frage.stelle_thema })));
 
   return (
     <>

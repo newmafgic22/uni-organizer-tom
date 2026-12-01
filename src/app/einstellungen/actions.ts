@@ -38,3 +38,11 @@ export async function syncNeu() {
   await supabase.from("user_settings").update({ sync_token: crypto.randomUUID() }).eq("user_id", user.id);
   revalidatePath("/einstellungen");
 }
+
+export async function tageszielSpeichern(form: FormData) {
+  const { supabase, user } = await requireUser();
+  if (!user) return;
+  const ziel = Math.min(Math.max(Math.round(Number(form.get("tagesziel")) || 30), 5), 500);
+  await supabase.from("user_settings").update({ tagesziel: ziel }).eq("user_id", user.id);
+  revalidatePath("/", "layout");
+}

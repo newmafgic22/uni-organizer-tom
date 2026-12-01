@@ -1,28 +1,49 @@
 "use client";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { antwortSpeichern } from "@/app/lernen/actions";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { antwortSpeichern, lernzeitPlus } from "@/app/lernen/actions";
+import { StelleKnopf, MeldenKnopf } from "@/components/FrageWerkzeuge";
+import { ausstehendSenden, merkeAusstehend } from "@/lib/offline";
+import { Ring } from "@/components/Ring";
+
+export type Option = { text: string; richtig: boolean; erklaerung?: string; html?: string; erklaerungHtml?: string };
 
 export type Karte = {
   frage: string;
   antwort: string;
   afb: number;
-  optionen?: { text: string; richtig: boolean; erklaerung?: string }[];
+  optionen?: Option[];
+  /** Rechenweg in Schritten (sonst wird die Antwort zeilenweise aufgedeckt, wenn sie mehrere Zeilen hat) */
+  schritte?: string[];
+  tipp?: string;
+  /** Überschrift der Zusammenfassung, in der das erklärt wird (vom Lernlauf) */
+  abschnitt?: string;
+  /** Herkunft, z. B. "Altklausur 2019 T1, Aufgabe 4" */
+  quelle?: string;
   /** beim Wiederholen über mehrere Themen: Herkunft der Karte */
   themaId?: string;
   nr?: number;
   thema?: string;
+  kursId?: string;
+  /** Thema, dessen Zusammenfassung das erklärt (bei Altklausuren die passende Vorlesung) */
+  stelleThemaId?: string;
+  art?: "katalog" | "aufgabe";
+  /** vom Server fertig gesetztes HTML (Formeln, Fettdruck) */
+  h?: { frage: string; antwort: string; schritte?: string[]; tipp?: string };
 };
 
 const AFB = ["", "AFB I", "AFB II", "AFB III"];
+type Bewertung = "richtig" | "teilweise" | "falsch";
 
 export function Abfrage({
   themaId,
+  kursId,
   karten,
   ende,
   zeitMin,
   bestehen,
 }: {
   themaId?: string;
+  kursId?: string;
   karten: Karte[];
   ende?: ReactNode;
   /** Probeklausur: Zeitlimit in Minuten */
@@ -38,23 +59,57 @@ export function Abfrage({
   const [mischen, setMischen] = useState(true);
   const [seed, setSeed] = useState(0);
   useEffect(() => setSeed(Math.floor(Math.random() * 2 ** 31) + 1), []);
+  const [nurIdx, setNurIdx] = useState<number[] | null>(null);
   const [pos, setPos] = useState(0);
   const [offen, setOffen] = useState(false);
-  const [ergebnis, setErgebnis] = useState<Record<number, string>>({});
+  const [schritt, setSchritt] = useState(0);
+  const [tippOffen, setTippOffen] = useState(false);
+  const [ergebnis, setErgebnis] = useState<Record<number, Bewertung>>({});
   const [nurMc, setNurMc] = useState(false);
   const [gewaehlt, setGewaehlt] = useState<number[]>([]);
-  const [nichtGespeichert, setNichtGespeichert] = useState(0);
+  const [offline, setOffline] = useState(0);
+  const [zug, setZug] = useState(0);
   const mcAnzahl = karten.filter((x) => x.optionen).length;
 
   const liste = useMemo(() => {
     const zufall = zufallsZahlen(seed);
     const l = karten
       .map((k, i) => ({ ...k, nr: k.nr ?? i, idx: i, optionen: k.optionen && seed ? mische(k.optionen, zufall) : k.optionen }))
-      .filter((k) => (!filter || k.afb === filter) && (!nurMc || k.optionen));
+      .filter((k) => (!filter || k.afb === filter) && (!nurMc || k.optionen) && (!nurIdx || nurIdx.includes(k.idx)));
     return mischen && seed ? mische(l, zufall) : l;
-  }, [karten, filter, mischen, nurMc, seed]);
+  }, [karten, filter, mischen, nurMc, seed, nurIdx]);
   const k = liste[pos];
   const fertig = pos >= liste.length;
+
+  // Schritte: eigene Schritte vom Lernlauf, sonst bei mehrzeiligen Rechenwegen zeilenweise aufdecken
+  const schritte = useMemo(() => {
+    if (!k || k.optionen) return [] as string[];
+    if (k.h?.schritte?.length) return k.h.schritte;
+    return [];
+  }, [k]);
+
+  // ---- Lernzeit: Zeit zwischen zwei Bewertungen (max. 2 Minuten) zählt für den Kurs der Karte ----
+  const letzte = useRef(Date.now());
+  const zeitProKurs = useRef(new Map<string, number>());
+  const zeitSenden = useCallback(() => {
+    for (const [kurs, sek] of zeitProKurs.current) if (sek >= 5) lernzeitPlus(kurs, Math.min(sek, 600)).catch(() => {});
+    zeitProKurs.current.clear();
+  }, []);
+  useEffect(() => {
+    const id = setInterval(zeitSenden, 60_000);
+    const weg = () => document.visibilityState === "hidden" && zeitSenden();
+    document.addEventListener("visibilitychange", weg);
+    return () => (clearInterval(id), document.removeEventListener("visibilitychange", weg), zeitSenden());
+  }, [zeitSenden]);
+
+  // Antworten, die offline nicht ankamen, nachreichen
+  useEffect(() => {
+    const los = () => ausstehendSenden((t, a, n, afb, b) => antwortSpeichern(t, a, n, afb, b)).then((rest) => setOffline(rest));
+    los();
+    window.addEventListener("online", los);
+    return () => window.removeEventListener("online", los);
+  }, []);
+
   useEffect(() => {
     if (!probe || fertig) return;
     const id = setInterval(() => {
@@ -64,49 +119,145 @@ export function Abfrage({
     }, 1000);
     return () => clearInterval(id);
   }, [probe, fertig, zeitMin, startZeit, liste.length]);
-  const punkte = liste.reduce((s, x) => s + (ergebnis[x.idx] === "richtig" ? 1 : ergebnis[x.idx] === "teilweise" ? 0.5 : 0), 0);
+
+  const werte = liste.map((x) => ergebnis[x.idx]).filter(Boolean) as Bewertung[];
+  const punkte = werte.reduce((s, w) => s + (w === "richtig" ? 1 : w === "teilweise" ? 0.5 : 0), 0);
   const prozent = liste.length ? Math.round((punkte / liste.length) * 100) : 0;
   const proThema = new Map<string, { p: number; n: number }>();
   for (const x of liste) {
-    if (!x.thema) continue;
+    if (!x.thema || !ergebnis[x.idx]) continue;
     const t = proThema.get(x.thema) ?? { p: 0, n: 0 };
     t.n++;
     t.p += ergebnis[x.idx] === "richtig" ? 1 : ergebnis[x.idx] === "teilweise" ? 0.5 : 0;
     proThema.set(x.thema, t);
   }
-  const werte = Object.values(ergebnis);
+  const falsche = liste.filter((x) => ergebnis[x.idx] && ergebnis[x.idx] !== "richtig");
 
-  function bewerten(b: string) {
-    if (!k) return;
-    setErgebnis((e) => ({ ...e, [k.idx]: b }));
-    const tid = k.themaId ?? themaId;
-    if (tid)
-      antwortSpeichern(tid, "katalog", k.nr, k.afb, b)
-        .then((r) => !r?.ok && setNichtGespeichert((n) => n + 1))
-        .catch(() => setNichtGespeichert((n) => n + 1));
+  const neueRunde = useCallback((idx: number[] | null = null) => {
+    setNurIdx(idx);
+    setPos(0);
+    setErgebnis({});
     setOffen(false);
     setGewaehlt([]);
-    setPos((p) => p + 1);
-  }
+    setSchritt(0);
+    setTippOffen(false);
+    setSeed(Math.floor(Math.random() * 2 ** 31) + 1);
+  }, []);
 
-  /** MC automatisch bewerten: alles richtig angekreuzt → gewusst, mehr Treffer als Fehler → teilweise */
-  function mcBewertung() {
+  const bewerten = useCallback(
+    (b: Bewertung) => {
+      if (!k) return;
+      setErgebnis((e) => ({ ...e, [k.idx]: b }));
+      const kurs = k.kursId ?? kursId;
+      if (kurs) {
+        const sek = Math.min((Date.now() - letzte.current) / 1000, 120);
+        zeitProKurs.current.set(kurs, (zeitProKurs.current.get(kurs) ?? 0) + sek);
+      }
+      letzte.current = Date.now();
+      const tid = k.themaId ?? themaId;
+      const art = k.art ?? "katalog";
+      if (tid)
+        antwortSpeichern(tid, art, k.nr, k.afb, b)
+          .then((r) => {
+            if (!r?.ok) throw new Error();
+          })
+          .catch(() => {
+            merkeAusstehend({ themaId: tid, art, nr: k.nr, afb: k.afb, bewertung: b });
+            setOffline((n) => n + 1);
+          });
+      setOffen(false);
+      setGewaehlt([]);
+      setSchritt(0);
+      setTippOffen(false);
+      setZug(0);
+      setPos((p) => p + 1);
+    },
+    [k, kursId, themaId],
+  );
+
+  /** MC automatisch bewerten: alles richtig angekreuzt → gewusst, ein Fehler → teilweise */
+  const mcBewertung = useCallback((): Bewertung => {
     if (!k?.optionen) return "falsch";
     let fehler = 0;
     k.optionen.forEach((o, i) => {
       if (o.richtig !== gewaehlt.includes(i)) fehler++;
     });
     return fehler === 0 ? "richtig" : fehler === 1 ? "teilweise" : "falsch";
-  }
+  }, [k, gewaehlt]);
 
-  const knopf = (aktiv: boolean) =>
+  const aufdecken = useCallback(() => {
+    if (!offen && schritte.length && schritt < schritte.length) setSchritt((s) => s + 1);
+    else setOffen(true);
+  }, [offen, schritte.length, schritt]);
+
+  // ---- Tastatur: Leertaste/Enter = aufdecken bzw. weiter, 1/2/3 = bewerten, bei MC vorher 1–4 bzw. A–D ankreuzen ----
+  useEffect(() => {
+    if (fertig) return;
+    const taste = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const ziel = e.target as HTMLElement;
+      if (ziel?.closest("input, textarea, select, [contenteditable]")) return;
+      if (document.querySelector("[data-blatt-offen]")) return;
+      const key = e.key.toLowerCase();
+      if (k?.optionen && !offen) {
+        const i = "1234abcd".indexOf(key) % 4;
+        if (i >= 0 && "1234abcd".includes(key) && i < k.optionen.length) {
+          e.preventDefault();
+          setGewaehlt((g) => (g.includes(i) ? g.filter((x) => x !== i) : [...g, i]));
+          return;
+        }
+      }
+      if (key === " " || key === "enter") {
+        e.preventDefault();
+        if (k?.optionen && offen) bewerten(mcBewertung());
+        else if (!offen) {
+          if (k?.optionen) setOffen(true);
+          else aufdecken();
+        }
+        return;
+      }
+      if (offen && !k?.optionen) {
+        const b = ({ "1": "falsch", arrowleft: "falsch", "2": "teilweise", arrowdown: "teilweise", "3": "richtig", arrowright: "richtig" } as Record<string, Bewertung>)[key];
+        if (b) {
+          e.preventDefault();
+          bewerten(b);
+        }
+      }
+    };
+    window.addEventListener("keydown", taste);
+    return () => window.removeEventListener("keydown", taste);
+  }, [fertig, k, offen, bewerten, mcBewertung, aufdecken]);
+
+  // ---- Wischen (iPad/iPhone): nach dem Aufdecken rechts = gewusst, links = nicht gewusst ----
+  const wisch = useRef<{ x: number; y: number } | null>(null);
+  const darfWischen = offen && !!k && !k.optionen;
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!darfWischen || e.pointerType === "mouse") return;
+    wisch.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!wisch.current) return;
+    const dx = e.clientX - wisch.current.x;
+    if (Math.abs(dx) > Math.abs(e.clientY - wisch.current.y)) setZug(dx);
+  };
+  const onPointerUp = () => {
+    if (!wisch.current) return;
+    wisch.current = null;
+    if (zug > 90) bewerten("richtig");
+    else if (zug < -90) bewerten("falsch");
+    else setZug(0);
+  };
+
+  const chip = (aktiv: boolean) =>
     `rounded-full px-3 py-1 text-sm font-medium transition-colors ${aktiv ? "bg-accent-600 text-white dark:bg-accent-500" : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"}`;
+  const anzahl = { richtig: werte.filter((w) => w === "richtig").length, teilweise: werte.filter((w) => w === "teilweise").length, falsch: werte.filter((w) => w === "falsch").length };
+  const n = Math.max(liste.length, 1);
 
   return (
     <div className="flex flex-col gap-3">
-      {nichtGespeichert > 0 && (
+      {offline > 0 && (
         <p className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-          {nichtGespeichert} Antwort(en) konnten nicht gespeichert werden (Internet weg?). Einfach weitermachen, die Frage kommt dann später nochmal.
+          Offline: {offline} Antwort(en) sind auf diesem Gerät gespeichert und werden nachgereicht, sobald du wieder Internet hast.
         </p>
       )}
       {probe && !fertig && (
@@ -116,76 +267,77 @@ export function Abfrage({
       )}
       <div className={`flex flex-wrap gap-2 ${probe ? "hidden" : ""}`}>
         {[0, 1, 2, 3].map((f) => (
-          <button key={f} className={knopf(filter === f)} onClick={() => (setFilter(f), setPos(0), setOffen(false), setGewaehlt([]))}>
+          <button key={f} className={chip(filter === f)} onClick={() => (setFilter(f), neueRunde(nurIdx))}>
             {f ? AFB[f] : "Alle"} ({f ? karten.filter((x) => x.afb === f).length : karten.length})
           </button>
         ))}
-        <button className={knopf(mischen)} onClick={() => (setMischen(!mischen), setSeed(Math.floor(Math.random() * 2 ** 31) + 1), setPos(0), setOffen(false), setGewaehlt([]))}>
+        <button className={chip(mischen)} onClick={() => (setMischen(!mischen), neueRunde(nurIdx))}>
           Mischen
         </button>
-        {mcAnzahl > 0 && (
-          <button className={knopf(nurMc)} onClick={() => (setNurMc(!nurMc), setPos(0), setOffen(false), setGewaehlt([]))}>
+        {mcAnzahl > 0 && mcAnzahl < karten.length && (
+          <button className={chip(nurMc)} onClick={() => (setNurMc(!nurMc), neueRunde(nurIdx))}>
             Nur Multiple Choice ({mcAnzahl})
           </button>
         )}
       </div>
 
-      {fertig ? (
-        <div className="karte flex flex-col items-start gap-3">
-          {probe ? (
-            <>
-              <p className="text-lg font-semibold">
-                {prozent} % · {bestehen !== undefined ? (prozent >= bestehen ? "✅ bestanden" : "❌ noch nicht bestanden") : ""}
-              </p>
-              <p className="text-sm text-zinc-500">
-                {punkte} von {liste.length} Punkten (teilweise = halber Punkt){bestehen !== undefined ? `, bestanden ab ${bestehen} %` : ""}.
-                {Object.keys(ergebnis).length < liste.length ? ` ${liste.length - Object.keys(ergebnis).length} Fragen nicht mehr geschafft.` : ""}
-              </p>
-              {proThema.size > 0 && (
-                <ul className="w-full text-sm">
-                  {[...proThema]
-                    .sort((a, b) => a[1].p / a[1].n - b[1].p / b[1].n)
-                    .map(([t, x]) => (
-                      <li key={t} className="flex justify-between gap-2 border-b border-zinc-200 py-1 dark:border-zinc-800">
-                        <span className="truncate">{t}</span>
-                        <span className={`tabular-nums ${x.p / x.n < 0.5 ? "text-red-600" : "text-emerald-600"}`}>
-                          {Math.round((x.p / x.n) * 100)} %
-                        </span>
-                      </li>
-                    ))}
-                </ul>
-              )}
-            </>
-          ) : (
-            <p className="text-xl font-semibold">Durch! 🎉</p>
-          )}
-          <p className="text-sm">
-            {werte.filter((w) => w === "richtig").length} gewusst · {werte.filter((w) => w === "teilweise").length} teilweise ·{" "}
-            {werte.filter((w) => w === "falsch").length} nicht gewusst
-          </p>
-          {ende ?? (
-            <button className={knopf(true)} onClick={() => (setPos(0), setErgebnis({}), setSeed(Math.floor(Math.random() * 2 ** 31) + 1))}>
-              Nochmal
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="karte flex flex-col gap-4">
-          <div>
-            <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
-              <span className="font-medium tabular-nums">
-                Frage {pos + 1} von {liste.length}
-              </span>
-              <span className="flex min-w-0 items-center gap-1.5">
-                {k.thema && <span className="truncate">{k.thema}</span>}
-                <span className="chip">{AFB[k.afb]}</span>
-              </span>
-            </div>
-            <span className="balken mt-2 h-1">
-              <span className="absolute inset-y-0 left-0 rounded-full bg-accent-500 transition-all" style={{ width: `${(pos / liste.length) * 100}%` }} />
-            </span>
+      {/* Fortschritt: farbige Abschnitte für gewusst / teilweise / nicht gewusst */}
+      {!fertig && liste.length > 0 && (
+        <div className="flex items-center gap-3">
+          <div className="relative flex h-2 flex-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden>
+            <span className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${(anzahl.richtig / n) * 100}%` }} />
+            <span className="h-full bg-amber-400 transition-all duration-300" style={{ width: `${(anzahl.teilweise / n) * 100}%` }} />
+            <span className="h-full bg-red-500 transition-all duration-300" style={{ width: `${(anzahl.falsch / n) * 100}%` }} />
           </div>
-          <p className="text-lg leading-snug font-semibold whitespace-pre-line sm:text-xl">{k.frage}</p>
+          <span className="shrink-0 text-sm font-medium tabular-nums text-zinc-500">
+            {Math.min(pos + 1, liste.length)} / {liste.length}
+          </span>
+        </div>
+      )}
+
+      {fertig ? (
+        <Auswertung
+          probe={probe}
+          prozent={prozent}
+          punkte={punkte}
+          gesamt={liste.length}
+          beantwortet={werte.length}
+          bestehen={bestehen}
+          anzahl={anzahl}
+          proThema={proThema}
+          falsche={falsche}
+          ende={ende}
+          nochmal={() => neueRunde(null)}
+          nurFalsche={() => neueRunde(falsche.map((x) => x.idx))}
+        />
+      ) : liste.length === 0 ? (
+        <p className="karte text-sm text-zinc-500">Keine Fragen für diesen Filter.</p>
+      ) : (
+        <div
+          key={`${pos}-${seed}`}
+          className={`karte karte-rein relative flex touch-pan-y select-text flex-col gap-4 !p-5 sm:!p-7`}
+          style={zug ? { transform: `translateX(${zug}px) rotate(${zug / 40}deg)`, transition: "none" } : undefined}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          {zug !== 0 && (
+            <span
+              className={`pointer-events-none absolute top-4 rounded-lg px-2 py-1 text-sm font-bold ${zug > 0 ? "right-4 bg-emerald-500 text-white" : "left-4 bg-red-500 text-white"}`}
+              style={{ opacity: Math.min(Math.abs(zug) / 90, 1) }}
+            >
+              {zug > 0 ? "✓ Gewusst" : "✗ Nicht gewusst"}
+            </span>
+          )}
+          <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
+            <span className="flex min-w-0 items-center gap-1.5">
+              {k.quelle && <span className="chip !bg-amber-100 !text-amber-800 dark:!bg-amber-500/15 dark:!text-amber-300">{k.quelle}</span>}
+              {k.thema && <span className="truncate">{k.thema}</span>}
+            </span>
+            <span className="chip shrink-0">{AFB[k.afb]}</span>
+          </div>
+          <div className="text-lg font-semibold leading-snug sm:text-xl [&_.katex]:text-[1.05em]" dangerouslySetInnerHTML={{ __html: k.h?.frage ?? esc(k.frage) }} />
           {k.optionen && (
             <div className="flex flex-col gap-2">
               {!offen && <p className="text-xs text-zinc-500">Alle richtigen Aussagen ankreuzen (eine oder mehrere).</p>}
@@ -208,57 +360,200 @@ export function Abfrage({
                     className={`flex gap-3 rounded-xl border-2 p-3 text-left transition-colors ${farbe}`}
                   >
                     <span
-                      className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 text-xs font-bold text-white ${
-                        an ? (offen && !o.richtig ? "border-red-500 bg-red-500" : "border-accent-500 bg-accent-500") : "border-zinc-300 dark:border-zinc-600"
+                      className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 text-[10px] font-bold ${
+                        an ? (offen && !o.richtig ? "border-red-500 bg-red-500 text-white" : "border-accent-500 bg-accent-500 text-white") : "border-zinc-300 text-zinc-400 dark:border-zinc-600"
                       }`}
                       aria-hidden
                     >
-                      {an ? "✓" : ""}
+                      {an ? "✓" : <span className="hidden lg:inline">{i + 1}</span>}
                     </span>
                     <span className="min-w-0">
-                      <span className="font-medium">{o.text}</span>
-                      {offen && o.erklaerung && <span className="mt-1 block text-sm text-zinc-600 dark:text-zinc-400">{o.erklaerung}</span>}
+                      <span className="font-medium" dangerouslySetInnerHTML={{ __html: o.html ?? esc(o.text) }} />
+                      {offen && (o.erklaerungHtml || o.erklaerung) && (
+                        <span className="mt-1 block text-sm text-zinc-600 dark:text-zinc-400" dangerouslySetInnerHTML={{ __html: o.erklaerungHtml ?? esc(o.erklaerung!) }} />
+                      )}
                     </span>
                   </button>
                 );
               })}
             </div>
           )}
+
+          {/* Tipp und Rechenweg Schritt für Schritt */}
+          {!k.optionen && !offen && (tippOffen || schritt > 0) && (
+            <div className="flex flex-col gap-2">
+              {tippOffen && k.h?.tipp && (
+                <p className="kasten kasten-tipp !m-0" dangerouslySetInnerHTML={{ __html: `💡 ${k.h.tipp}` }} />
+              )}
+              {schritte.slice(0, schritt).map((s, i) => (
+                <div key={i} className="karte-rein flex gap-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-100 text-xs font-bold text-accent-700 dark:bg-accent-500/20 dark:text-accent-300">{i + 1}</span>
+                  <div className="min-w-0 leading-relaxed" dangerouslySetInnerHTML={{ __html: s }} />
+                </div>
+              ))}
+            </div>
+          )}
+
           {offen && k.optionen ? (
             <div className="flex flex-col items-start gap-2">
-              <p className="text-sm font-medium">
+              <p className={`text-sm font-semibold ${{ richtig: "text-emerald-600", teilweise: "text-amber-600", falsch: "text-red-600" }[mcBewertung()]}`}>
                 {{ richtig: "✓ Alles richtig!", teilweise: "~ Fast, eine Aussage falsch eingeschätzt", falsch: "✗ Noch nicht" }[mcBewertung()]}
               </p>
-              <p className="whitespace-pre-line rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed dark:bg-zinc-800/60">{k.antwort}</p>
+              <div className="w-full rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? esc(k.antwort) }} />
               <button className="knopf w-full sm:w-auto" onClick={() => bewerten(mcBewertung())}>
-                Weiter →
+                Weiter → <Taste>Leertaste</Taste>
               </button>
             </div>
           ) : offen ? (
             <>
-              <p className="whitespace-pre-line rounded-xl border-l-4 border-accent-400 bg-zinc-50 p-4 leading-relaxed dark:bg-zinc-800/60">{k.antwort}</p>
+              {schritte.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  {schritte.map((s, i) => (
+                    <div key={i} className="flex gap-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-100 text-xs font-bold text-accent-700 dark:bg-accent-500/20 dark:text-accent-300">{i + 1}</span>
+                      <div className="min-w-0 leading-relaxed" dangerouslySetInnerHTML={{ __html: s }} />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {k.antwort.trim() && <div className="antwort-rein rounded-xl border-l-4 border-accent-400 bg-zinc-50 p-4 leading-relaxed dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? esc(k.antwort) }} />}
               <div className="grid grid-cols-3 gap-2">
-                <button className="rounded-xl bg-red-50 px-2 py-3 text-sm font-semibold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 active:scale-[0.98] dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30" onClick={() => bewerten("falsch")}>
-                  ✗ Nicht gewusst
+                <button className="rounded-xl bg-red-50 px-2 py-3 text-sm font-semibold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 active:scale-[0.97] dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30" onClick={() => bewerten("falsch")}>
+                  ✗ Nicht gewusst <Taste>1</Taste>
                 </button>
-                <button className="rounded-xl bg-amber-50 px-2 py-3 text-sm font-semibold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100 active:scale-[0.98] dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30" onClick={() => bewerten("teilweise")}>
-                  ~ Teilweise
+                <button className="rounded-xl bg-amber-50 px-2 py-3 text-sm font-semibold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100 active:scale-[0.97] dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30" onClick={() => bewerten("teilweise")}>
+                  ~ Teilweise <Taste>2</Taste>
                 </button>
-                <button className="rounded-xl bg-emerald-50 px-2 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:scale-[0.98] dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30" onClick={() => bewerten("richtig")}>
-                  ✓ Gewusst
+                <button className="rounded-xl bg-emerald-50 px-2 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:scale-[0.97] dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30" onClick={() => bewerten("richtig")}>
+                  ✓ Gewusst <Taste>3</Taste>
                 </button>
               </div>
+              <p className="text-center text-xs text-zinc-400 lg:hidden">Tipp: nach rechts wischen = gewusst, nach links = nicht gewusst</p>
             </>
           ) : (
-            <button className="knopf w-full !py-3 sm:w-auto sm:self-start sm:!py-2" onClick={() => setOffen(true)}>
-              {k.optionen ? "Prüfen" : "Antwort zeigen"}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {!k.optionen && k.h?.tipp && !tippOffen && (
+                <button className="knopf-2 !py-2.5 sm:!py-2" onClick={() => setTippOffen(true)}>
+                  💡 Tipp
+                </button>
+              )}
+              {!k.optionen && schritte.length > 0 && schritt < schritte.length && (
+                <button className="knopf-2 !py-2.5 sm:!py-2" onClick={() => setSchritt((s) => s + 1)}>
+                  {schritt === 0 ? "Ersten Schritt zeigen" : "Nächster Schritt"} ({schritt}/{schritte.length})
+                </button>
+              )}
+              <button className="knopf flex-1 !py-3 sm:flex-none sm:!py-2" onClick={() => setOffen(true)}>
+                {k.optionen ? "Prüfen" : schritte.length ? "Ganze Lösung" : "Antwort zeigen"} <Taste>Leertaste</Taste>
+              </button>
+            </div>
           )}
+
+          <div className="-mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
+            {(k.stelleThemaId ?? k.themaId ?? themaId) && (
+              <StelleKnopf themaId={(k.stelleThemaId ?? k.themaId ?? themaId)!} frage={k.frage} antwort={k.antwort} abschnitt={k.abschnitt} />
+            )}
+            {(k.themaId ?? themaId) && <MeldenKnopf themaId={(k.themaId ?? themaId)!} art={k.art ?? "katalog"} nr={k.nr} />}
+          </div>
         </div>
+      )}
+      {!fertig && liste.length > 0 && (
+        <p className="hidden text-center text-xs text-zinc-400 lg:block">
+          Tastatur: <Taste>Leertaste</Taste> aufdecken · <Taste>1</Taste> <Taste>2</Taste> <Taste>3</Taste> bewerten{mcAnzahl ? <> · bei MC <Taste>1</Taste>–<Taste>4</Taste> ankreuzen</> : null}
+        </p>
       )}
     </div>
   );
 }
+
+function Taste({ children }: { children: ReactNode }) {
+  return <kbd className="ml-1 hidden rounded border border-current/25 px-1 py-px font-sans text-[10px] font-medium opacity-60 lg:inline">{children}</kbd>;
+}
+
+function Auswertung(p: {
+  probe: boolean;
+  prozent: number;
+  punkte: number;
+  gesamt: number;
+  beantwortet: number;
+  bestehen?: number;
+  anzahl: { richtig: number; teilweise: number; falsch: number };
+  proThema: Map<string, { p: number; n: number }>;
+  falsche: Karte[];
+  ende?: ReactNode;
+  nochmal: () => void;
+  nurFalsche: () => void;
+}) {
+  const quote = p.beantwortet ? Math.round(((p.anzahl.richtig + p.anzahl.teilweise / 2) / p.beantwortet) * 100) : 0;
+  const wert = p.probe ? p.prozent : quote;
+  const farbe = wert >= 75 ? "#10b981" : wert >= 50 ? "#f59e0b" : "#ef4444";
+  const spruch = wert >= 90 ? "Stark! Das sitzt. 🎉" : wert >= 70 ? "Gut gemacht! 💪" : wert >= 50 ? "Solide, da geht noch was." : "Dranbleiben, Wiederholung macht's. 🔁";
+  return (
+    <div className="karte karte-rein flex flex-col gap-5 !p-5 sm:!p-7">
+      <div className="flex items-center gap-5">
+        <Ring wert={wert} farbe={farbe} />
+        <div className="min-w-0">
+          <p className="text-xl font-semibold">
+            {p.probe ? (p.bestehen !== undefined ? (p.prozent >= p.bestehen ? "✅ Bestanden" : "❌ Noch nicht bestanden") : "Probeklausur fertig") : spruch}
+          </p>
+          <p className="mt-1 text-sm text-zinc-500">
+            {p.probe
+              ? `${p.punkte} von ${p.gesamt} Punkten (teilweise = halber Punkt)${p.bestehen !== undefined ? `, bestanden ab ${p.bestehen} %` : ""}.${p.beantwortet < p.gesamt ? ` ${p.gesamt - p.beantwortet} Fragen nicht mehr geschafft.` : ""}`
+              : `${p.beantwortet} Fragen beantwortet`}
+          </p>
+          <p className="mt-2 flex flex-wrap gap-2 text-sm">
+            <span className="chip !bg-emerald-100 !text-emerald-800 dark:!bg-emerald-500/15 dark:!text-emerald-300">✓ {p.anzahl.richtig}</span>
+            <span className="chip !bg-amber-100 !text-amber-800 dark:!bg-amber-500/15 dark:!text-amber-300">~ {p.anzahl.teilweise}</span>
+            <span className="chip !bg-red-100 !text-red-800 dark:!bg-red-500/15 dark:!text-red-300">✗ {p.anzahl.falsch}</span>
+          </p>
+        </div>
+      </div>
+      {p.proThema.size > 1 && (
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Nach Thema (schwächste zuerst)</p>
+          <ul className="w-full text-sm">
+            {[...p.proThema]
+              .sort((a, b) => a[1].p / a[1].n - b[1].p / b[1].n)
+              .map(([t, x]) => (
+                <li key={t} className="flex items-center justify-between gap-3 border-b border-zinc-100 py-1.5 last:border-0 dark:border-zinc-800">
+                  <span className="truncate">{t}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="balken h-1.5 w-16">
+                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(x.p / x.n) * 100}%`, background: x.p / x.n < 0.5 ? "#ef4444" : x.p / x.n < 0.75 ? "#f59e0b" : "#10b981" }} />
+                    </span>
+                    <span className="w-10 text-right tabular-nums text-zinc-500">{Math.round((x.p / x.n) * 100)} %</span>
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+      {p.falsche.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium text-zinc-600 dark:text-zinc-300">Nicht (ganz) gewusst: {p.falsche.length} Fragen</summary>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {p.falsche.map((x) => (
+              <li key={x.nr + (x.themaId ?? "")} className="rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: x.h?.frage ?? esc(x.frage) }} />
+            ))}
+          </ul>
+        </details>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {p.falsche.length > 0 && !p.probe && (
+          <button className="knopf" onClick={p.nurFalsche}>
+            Nur die {p.falsche.length} falschen nochmal
+          </button>
+        )}
+        {p.ende ?? (
+          <button className={p.falsche.length ? "knopf-2" : "knopf"} onClick={p.nochmal}>
+            Alles nochmal
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const esc = (s: string) => (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
 
 /** Kleiner Zufallsgenerator mit Startwert (mulberry32), damit die Reihenfolge innerhalb einer Runde stabil bleibt. */
 function zufallsZahlen(seed: number) {

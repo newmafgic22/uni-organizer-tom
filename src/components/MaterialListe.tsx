@@ -8,10 +8,13 @@ export function MaterialListe({
   dateien,
   kursNamen,
   themen = {},
+  nurLesen = false,
 }: {
   dateien: Material[];
   kursNamen?: Record<string, string>;
   themen?: Record<string, ThemaKurz>;
+  /** Mitglieder (z. B. Fynn) können kein Lernmaterial anstoßen */
+  nurLesen?: boolean;
 }) {
   const gruppen = new Map<string, Material[]>();
   for (const d of dateien) {
@@ -36,7 +39,7 @@ export function MaterialListe({
                   <a href={`/api/datei/${d.id}`} target="_blank" className="min-w-0 flex-1 break-words hover:text-accent-600 dark:hover:text-accent-400">
                     {d.dateiname.replace(/ \(Lernmodul\)\.txt$/, " (Lernmodul)")}
                   </a>
-                  <LernKnopf d={d} t={themen[d.id]} />
+                  <LernKnopf d={d} t={themen[d.id]} nurLesen={nurLesen} />
                   <span className="whitespace-nowrap text-xs text-zinc-500">{fmtGroesse(d.groesse)}</span>
                   <a href={`/api/datei/${d.id}?download`} className="text-xs text-accent-600" title="Herunterladen">
                     ⬇
@@ -50,7 +53,7 @@ export function MaterialListe({
   );
 }
 
-function LernKnopf({ d, t }: { d: Material; t?: ThemaKurz }) {
+function LernKnopf({ d, t, nurLesen }: { d: Material; t?: ThemaKurz; nurLesen?: boolean }) {
   if (t) {
     const text = t.status === "fertig" ? "🧠 Lernen" : t.status === "fehler" ? "⚠ Fehler" : "⏳ in Arbeit";
     return (
@@ -59,7 +62,7 @@ function LernKnopf({ d, t }: { d: Material; t?: ThemaKurz }) {
       </Link>
     );
   }
-  if (!d.hat_text) return null;
+  if (!d.hat_text || nurLesen) return null;
   return (
     <form action={themaAnlegen}>
       <input type="hidden" name="material_id" value={d.id} />

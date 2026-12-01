@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
+import { istMitglied } from "@/lib/allowed";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
 import { klausurFuer } from "@/lib/lernen";
@@ -13,7 +14,7 @@ import { schoenerTitel } from "@/lib/lernen";
 
 export async function themaAnlegen(form: FormData) {
   const { supabase, user } = await requireUser();
-  if (!user) return;
+  if (!user || istMitglied(user)) return; // Mitglieder lesen nur mit, die Warteschlange gehört dem Besitzer
   const materialId = String(form.get("material_id"));
   const { data: m } = await supabase
     .from("materials")
@@ -46,7 +47,7 @@ async function klausurDatum(supabase: Awaited<ReturnType<typeof requireUser>>["s
 /** Alle Vorlesungen eines Kurses einreihen und neue Vorlesungen künftig automatisch einreihen. */
 export async function alleEinreihen(form: FormData) {
   const { supabase, user } = await requireUser();
-  if (!user) return;
+  if (!user || istMitglied(user)) return; // Mitglieder lesen nur mit, die Warteschlange gehört dem Besitzer
   const kursId = String(form.get("kurs_id"));
   const { data: kurs } = await supabase.from("courses").select("id, name").eq("id", kursId).single();
   if (!kurs) return;
@@ -57,13 +58,15 @@ export async function alleEinreihen(form: FormData) {
 }
 
 export async function autoAus(form: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!user || istMitglied(user)) return;
   await supabase.from("courses").update({ auto_einreihen: false }).eq("id", String(form.get("kurs_id")));
   revalidatePath("/", "layout");
 }
 
 export async function klausurInfoSpeichern(form: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!user || istMitglied(user)) return;
   const info = String(form.get("klausur_info") ?? "").trim().slice(0, 4000);
   const datum = String(form.get("klausur_datum") ?? "");
   await supabase
@@ -74,7 +77,8 @@ export async function klausurInfoSpeichern(form: FormData) {
 }
 
 export async function sofortBearbeiten(form: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!user || istMitglied(user)) return;
   const { count } = await supabase.from("lernthemen").select("id", { count: "exact", head: true }).eq("sofort", true).eq("status", "wartet");
   if ((count ?? 0) >= 2) redirect("/lernen?hinweis=sofort-voll");
   await supabase.from("lernthemen").update({ sofort: true }).eq("id", String(form.get("id"))).eq("status", "wartet");
@@ -82,13 +86,15 @@ export async function sofortBearbeiten(form: FormData) {
 }
 
 export async function nochmal(form: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!user || istMitglied(user)) return;
   await supabase.from("lernthemen").update({ status: "wartet", versuche: 0, fehler: null }).eq("id", String(form.get("id")));
   revalidatePath("/lernen");
 }
 
 export async function themaLoeschen(form: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!user || istMitglied(user)) return;
   await supabase.from("lernthemen").delete().eq("id", String(form.get("id")));
   revalidatePath("/", "layout");
   redirect("/lernen");
@@ -137,7 +143,7 @@ export async function lernzeitPlus(kursId: string, sekunden: number) {
 /** Alle Altklausuren eines Kurses einreihen: je Termin ein Lernthema (Aufgaben mit Lösung, nach Vorlesung sortiert). */
 export async function altklausurenEinreihen(form: FormData) {
   const { supabase, user } = await requireUser();
-  if (!user) return;
+  if (!user || istMitglied(user)) return; // Mitglieder lesen nur mit, die Warteschlange gehört dem Besitzer
   const kursId = String(form.get("kurs_id"));
   const { data: kurs } = await supabase.from("courses").select("id, name").eq("id", kursId).single();
   if (!kurs) return;

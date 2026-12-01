@@ -62,7 +62,8 @@ export function sitzung(status: Status[], mitNeuen: boolean, max = 40) {
 type Db = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Lädt fertige Themen + Antworten und berechnet den Wiederhol-Status aller Katalogfragen. */
-export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: string, mitKatalog = false) {
+/** userId (nur Admin-Kontext): wessen Antworten; datenId: wessen Lernthemen (bei Mitgliedern der Besitzer). */
+export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: string, mitKatalog = false, datenId = userId) {
   // Ohne Katalog reicht die Anzahl der Fragen (spart viele Daten auf Start- und Lernseite)
   let q = supabase
     .from("lernthemen")
@@ -70,7 +71,7 @@ export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: st
     .eq("status", "fertig")
     .order("titel");
   if (kursId) q = q.eq("course_id", kursId);
-  if (userId) q = q.eq("user_id", userId);
+  if (datenId) q = q.eq("user_id", datenId);
   // Themen und Antworten parallel laden
   const [{ data: themen }, antworten] = await Promise.all([q, ladeAntworten(supabase, userId)]);
   const liste = (themen ?? []) as {

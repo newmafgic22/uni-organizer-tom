@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { Abfrage } from "@/components/Abfrage";
 import { requireUser } from "@/lib/supabase/server";
+import { istMitglied } from "@/lib/allowed";
 import { abschnitte, markdown } from "@/lib/markdown";
 import { STATUS_TEXT, anzeigeName, aufgabeAlsKarte, schoenerTitel, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
@@ -27,7 +28,7 @@ export default async function Thema({
 }) {
   const { id } = await params;
   const { tab = "zusammenfassung" } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { data: t } = await supabase
     .from("lernthemen")
     .select("id, titel, status, fehler, zusammenfassung, katalog, aufgaben, material_id, course_id, art, courses(name)")
@@ -113,10 +114,12 @@ export default async function Thema({
             {tab === "aufgaben" && <Abfrage themaId={t.id} kursId={t.course_id} karten={kartenHtml(aufgaben.map(aufgabeAlsKarte))} />}
           </>
         )}
-        <form action={themaLoeschen} className="mt-6">
-          <input type="hidden" name="id" value={t.id} />
-          <button className="text-xs text-zinc-400 underline">Thema entfernen</button>
-        </form>
+        {!istMitglied(user) && (
+          <form action={themaLoeschen} className="mt-6">
+            <input type="hidden" name="id" value={t.id} />
+            <button className="text-xs text-zinc-400 underline">Thema entfernen</button>
+          </form>
+        )}
       </main>
     </>
   );

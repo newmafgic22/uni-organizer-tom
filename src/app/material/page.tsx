@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { MaterialListe, Suche } from "@/components/MaterialListe";
 import { requireUser } from "@/lib/supabase/server";
+import { istMitglied } from "@/lib/allowed";
 import { natSort, type Material } from "@/lib/material";
 import { anzeigeName } from "@/lib/lernen";
 import { fmtDatum, fmtZeit } from "@/lib/zeit";
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 
 export default async function MaterialSeite({ searchParams }: { searchParams: Promise<{ q?: string; alle?: string }> }) {
   const { q = "", alle } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  const mitglied = istMitglied(user);
   const { data: kurse } = await supabase.from("courses").select("id, name, ausgeblendet, zuletzt_sync");
   const { data: zahlen } = await supabase.from("materials").select("course_id");
   const anzahl: Record<string, number> = {};
@@ -53,7 +55,7 @@ export default async function MaterialSeite({ searchParams }: { searchParams: Pr
             <p className="text-sm text-zinc-500">
               {treffer.length} Treffer für „{q}“ · <Link href="/material" className="underline">zurück</Link>
             </p>
-            <MaterialListe dateien={treffer} kursNamen={kursNamen} themen={themen} />
+            <MaterialListe dateien={treffer} kursNamen={kursNamen} themen={themen} nurLesen={mitglied} />
           </>
         ) : (
           <>
@@ -74,7 +76,7 @@ export default async function MaterialSeite({ searchParams }: { searchParams: Pr
                       {anzahl[k.id] ?? 0} Dateien{zusatz(k.name)}
                     </span>
                   </Link>
-                  <Sichtbarkeit id={k.id} aus={k.ausgeblendet} />
+                  {!mitglied && <Sichtbarkeit id={k.id} aus={k.ausgeblendet} />}
                 </li>
               ))}
             </ul>
@@ -88,7 +90,7 @@ export default async function MaterialSeite({ searchParams }: { searchParams: Pr
                         {anzeigeName(k.name)}
                         <span className="text-xs text-zinc-500">{zusatz(k.name)}</span>
                       </Link>
-                      <Sichtbarkeit id={k.id} aus={k.ausgeblendet} />
+                      {!mitglied && <Sichtbarkeit id={k.id} aus={k.ausgeblendet} />}
                     </li>
                   ))}
                 </ul>

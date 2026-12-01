@@ -5,6 +5,8 @@ import { LerntoolKacheln, type LinkEintrag } from "@/components/LinkListe";
 import { istKlausur } from "@/lib/ical";
 import { ladeTermine } from "@/lib/daten";
 import { requireUser } from "@/lib/supabase/server";
+import { vorname } from "@/lib/allowed";
+import { Willkommen } from "@/components/Willkommen";
 import { WiederholenKarte } from "@/components/WiederholenKarte";
 import { KlausurHero, KlausurListe, type KlausurStand } from "@/components/KlausurUebersicht";
 import { anzeigeName, klausurFuer } from "@/lib/lernen";
@@ -16,7 +18,7 @@ import { fmtTag, plusTage, tagKey, tagStart, wochenStart } from "@/lib/zeit";
 export const dynamic = "force-dynamic";
 
 export default async function Start() {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const heute = tagKey(new Date());
   const montag = wochenStart();
   const von = tagStart(heute);
@@ -48,10 +50,12 @@ export default async function Start() {
     supabase.from("pruefungen").select("nummer, titel, note, ects, status, freigabe").not("note", "is", null),
     // für Tagesziel und Serie: alle Antworten der letzten Wochen (nur Zeitpunkte)
     supabase.from("antworten").select("created_at").gte("created_at", seit).limit(20000),
-    supabase.from("user_settings").select("tagesziel").maybeSingle(),
+    supabase.from("user_settings").select("tagesziel, hilfe_gesehen").maybeSingle(),
     supabase.from("lernzeit").select("tag, course_id, sekunden"),
   ]);
   const tagesziel = (einst as { tagesziel?: number } | null)?.tagesziel ?? 30;
+  // Willkommens-Tour beim ersten Öffnen (z. B. neuer Account)
+  const tourZeigen = !(einst as { hilfe_gesehen?: boolean } | null)?.hilfe_gesehen;
   const tage = proTag((letzte ?? []).map((a) => a.created_at));
   const lernzeitHeute = (lz ?? []).filter((x) => x.tag === heute).reduce((s, x) => s + x.sekunden, 0);
   const lerntools: LinkEintrag[] = lk ?? [];
@@ -100,8 +104,9 @@ export default async function Start() {
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
         <header className="mb-1">
           <p className="text-sm font-medium text-zinc-500">{fmtTag(heute)}</p>
-          <h1 className="seitentitel">{gruss}, Tom</h1>
+          <h1 className="seitentitel">{gruss}, {vorname(user)}</h1>
         </header>
+        <Willkommen zeigen={tourZeigen} />
         {anzahlQuellen === 0 && (
           <div className="karte">
             Noch keine Kalender verbunden. <Link className="text-accent-600 underline" href="/einstellungen">Jetzt ILIAS- und Portal2-Link eintragen</Link>

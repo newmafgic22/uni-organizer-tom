@@ -108,12 +108,12 @@ function freierSlot(tag: string, dauer: number, belegt: Termin[], plan: Termin[]
 type Db = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Lernplan aus den Lernthemen (alle Kurse mit Klausurtermin) und den Terminen berechnen. */
-export async function ladeLernplan(db: Db, termine: Termin[], userId?: string, jetzt = new Date(), vorhanden?: Status[]) {
+export async function ladeLernplan(db: Db, termine: Termin[], userId?: string, jetzt = new Date(), vorhanden?: Status[], datenId = userId) {
   let q = db.from("lernthemen").select("id, titel, course_id, status, courses(name)").neq("status", "fehler");
-  if (userId) q = q.eq("user_id", userId);
+  if (datenId) q = q.eq("user_id", datenId);
   const { data } = await q;
-  // Themen, deren Katalog schon zur Hälfte geübt ist, gelten als durchgearbeitet
-  const status = vorhanden ?? (await ladeWiederholen(db, undefined, userId)).status;
+  // Themen, deren Katalog schon zur Hälfte geübt ist, gelten als durchgearbeitet (nach eigenen Antworten)
+  const status = vorhanden ?? (await ladeWiederholen(db, undefined, userId, false, datenId)).status;
   const proThema = new Map<string, { n: number; geuebt: number }>();
   for (const s of status) {
     const x = proThema.get(s.thema_id) ?? { n: 0, geuebt: 0 };

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { requireUser } from "@/lib/supabase/server";
+import { istMitglied } from "@/lib/allowed";
 import { STATUS_TEXT, anzeigeName, kurzTitel, sehrKurzTitel } from "@/lib/lernen";
 import { titelAufraeumen } from "@/lib/einreihen";
 import { Ring } from "@/components/Ring";
@@ -28,14 +29,15 @@ type Zeile = {
 
 export default async function Lernen({ searchParams }: { searchParams: Promise<{ hinweis?: string }> }) {
   const { hinweis } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  const mitglied = istMitglied(user);
   const { data } = await supabase
     .from("lernthemen")
     .select("id, titel, status, sofort, klausur_am, fehler, course_id, art, material_id, courses(name)")
     .order("created_at");
   const themen = (data ?? []) as unknown as Zeile[];
   // alte Dateinamen-Titel einmalig aufräumen
-  const neueTitel = await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
+  const neueTitel = mitglied ? new Map<string, string>() : await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
   for (const t of themen) t.titel = neueTitel.get(t.id) ?? t.titel;
   // Lernstand je Thema: wie viele Fragen sitzen (zuletzt gewusst), wie viele geübt
   const [{ status }, { data: kmats }] = await Promise.all([
@@ -167,7 +169,7 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     </Link>
                   </div>
                 )}
-                {altOffen.get(kid) ? (
+                {altOffen.get(kid) && !mitglied ? (
                   <form action={altklausurenEinreihen} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
                     <input type="hidden" name="kurs_id" value={kid} />
                     <span className="flex-1">{altOffen.get(kid)} Altklausuren gefunden. Claude kann sie als Übungsaufgaben mit Lösung aufbereiten.</span>
@@ -224,13 +226,13 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                                     {t.sofort && t.status === "wartet" ? "vorgezogen" : STATUS_TEXT[t.status]}
                                   </span>
                                 )}
-                                {t.status === "wartet" && !t.sofort && (
+                                {t.status === "wartet" && !t.sofort && !mitglied && (
                                   <form action={sofortBearbeiten}>
                                     <input type="hidden" name="id" value={t.id} />
                                     <button className="text-xs font-medium text-accent-600 hover:underline dark:text-accent-400">als Nächstes</button>
                                   </form>
                                 )}
-                                {t.status === "fehler" && (
+                                {t.status === "fehler" && !mitglied && (
                                   <form action={nochmal}>
                                     <input type="hidden" name="id" value={t.id} />
                                     <button className="text-xs font-medium text-accent-600 hover:underline dark:text-accent-400">nochmal versuchen</button>

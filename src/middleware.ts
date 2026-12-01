@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAllowedEmail } from "@/lib/allowed";
+import { istFreigegeben } from "@/lib/allowed";
 
 const PUBLIC = ["/login", "/auth", "/api/feed", "/api/sync", "/api/lernlauf", "/manifest.webmanifest", "/icon", "/apple-icon", "/startbild", "/sw.js"];
 
@@ -29,7 +29,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   // Eingeloggt, aber nicht freigegeben: abmelden
-  if (data.user && !isAllowedEmail(data.user.email) && !path.startsWith("/api/feed") && !path.startsWith("/api/sync") && !path.startsWith("/api/lernlauf")) {
+  if (data.user && !istFreigegeben(data.user) && !path.startsWith("/api/feed") && !path.startsWith("/api/sync") && !path.startsWith("/api/lernlauf")) {
     await supabase.auth.signOut();
     const url = request.nextUrl.clone();
     url.pathname = "/login";

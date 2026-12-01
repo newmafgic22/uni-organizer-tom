@@ -4,6 +4,7 @@ import { Nav } from "@/components/Nav";
 import { MaterialListe, Suche } from "@/components/MaterialListe";
 import { LerntoolKacheln, WeitereLinks, type LinkEintrag } from "@/components/LinkListe";
 import { requireUser } from "@/lib/supabase/server";
+import { istMitglied } from "@/lib/allowed";
 import { alleEinreihen, autoAus, klausurInfoSpeichern } from "@/app/lernen/actions";
 import { lohntThema } from "@/lib/einreihen";
 import { anzeigeName } from "@/lib/lernen";
@@ -19,7 +20,8 @@ export default async function KursMaterial({
 }) {
   const { id } = await params;
   const { q = "" } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  const mitglied = istMitglied(user);
   const { data: kurs } = await supabase.from("courses").select("id, name, klausur_info, klausur_datum, auto_einreihen").eq("id", id).maybeSingle();
   if (!kurs) notFound();
   let abfrage = supabase.from("materials").select("id, course_id, ordner, dateiname, groesse, updated_at, hat_text").eq("course_id", id);
@@ -40,6 +42,14 @@ export default async function KursMaterial({
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
         <Link href="/material" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Alle Kurse</Link>
         <h1 className="seitentitel">{anzeigeName(kurs.name)}</h1>
+        {mitglied ? (
+          kurs.klausur_info && (
+            <details className="karte">
+              <summary className="cursor-pointer text-sm font-medium">Infos zur Klausur</summary>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-600 dark:text-zinc-300">{kurs.klausur_info}</p>
+            </details>
+          )
+        ) : (
         <div className="karte flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             {offen > 0 || !kurs.auto_einreihen ? (
@@ -85,6 +95,7 @@ export default async function KursMaterial({
             </form>
           </details>
         </div>
+        )}
         {!q.trim() && links.length > 0 && (
           <section className="karte flex flex-col gap-3">
             <h2 className="abschnitt">Lerntools &amp; Links</h2>
@@ -94,7 +105,7 @@ export default async function KursMaterial({
         )}
         <Suche q={q} ziel={`/material/${id}`} />
         {q.trim() && <p className="text-sm text-zinc-500">{data?.length ?? 0} Treffer für „{q}“</p>}
-        <MaterialListe dateien={data ?? []} themen={themen} />
+        <MaterialListe dateien={data ?? []} themen={themen} nurLesen={mitglied} />
       </main>
     </>
   );

@@ -14,13 +14,15 @@ export async function ladeQuellen(supabase: SupabaseClient, userId?: string) {
   return (data ?? []) as QuelleZeile[];
 }
 
-export async function ladeTermine(supabase: SupabaseClient, von: Date, bis: Date, userId?: string) {
+/** userId: wessen Kalender-Quellen (privat); datenId: wessen Kurse/Prüfungen (bei Mitgliedern der Besitzer).
+ *  Beide nur im Admin-Kontext (Feed, Sync, Lernlauf) nötig, sonst regelt das die Datenbank (RLS). */
+export async function ladeTermine(supabase: SupabaseClient, von: Date, bis: Date, userId?: string, datenId = userId) {
   const quellen = await ladeQuellen(supabase, userId);
   const entschl = quellen.map((q) => ({ name: q.name, kind: q.kind, url: decrypt(q.url_encrypted) }));
   const [r, manuell, angemeldet] = await Promise.all([
     holeAlle(entschl, von, bis),
-    ladeManuelleKlausuren(supabase, userId),
-    ladeAngemeldetePruefungen(supabase, userId),
+    ladeManuelleKlausuren(supabase, datenId),
+    ladeAngemeldetePruefungen(supabase, datenId),
   ]);
   // Reihenfolge: Portal2-Kalender, dann Prüfungsanmeldungen aus Portal2 (Sync), dann von Hand eingetragene Termine
   const portal = r.termine.filter(istKlausur);
@@ -56,7 +58,8 @@ async function ladeManuelleKlausuren(supabase: SupabaseClient, userId?: string):
 
 /** Prüfungsanmeldungen, die das Sync-Skript aus Portal2 gelesen hat (mit Uhrzeit, Raum und Prüfungsform). */
 async function ladeAngemeldetePruefungen(supabase: SupabaseClient, userId?: string): Promise<Termin[]> {
-  let q = supabase.from("pruefungen").select("nummer, titel, beginn, ende, raum, form").eq("angemeldet", true).not("beginn", "is", null);
+  // Eingeloggt: Sicht "pruefungstermine" (nur Termine, ohne Noten; Mitglieder sehen die des Besitzers)
+  let q = supabase.from(userId ? "pruefungen" : "pruefungstermine").select("nummer, titel, beginn, ende, raum, form").eq("angemeldet", true).not("beginn", "is", null);
   if (userId) q = q.eq("user_id", userId);
   const { data, error } = await q;
   if (error) return []; // Tabelle fehlt noch o. Ä.: ohne Anmeldungen weitermachen

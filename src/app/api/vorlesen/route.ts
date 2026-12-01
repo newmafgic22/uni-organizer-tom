@@ -8,7 +8,7 @@ import { istKiStimme } from "@/lib/kiStimmen";
 
 const BUCKET = "vorlesen";
 const KEY = process.env.AZURE_SPEECH_KEY;
-const REGION = process.env.AZURE_SPEECH_REGION || "westeurope";
+const REGION = process.env.AZURE_SPEECH_REGION || "germanywestcentral";
 
 const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 

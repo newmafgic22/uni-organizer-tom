@@ -1,7 +1,7 @@
 // KI-Stimmen (Microsoft Azure Speech, Gratis-Tarif F0). Audio wird pro Absatz einmal erzeugt und in Supabase Storage gespeichert.
 export const KI_STIMMEN = [
-  { id: "de-DE-SeraphinaMultilingualNeural", name: "Seraphina" },
   { id: "de-DE-KatjaNeural", name: "Katja" },
+  { id: "de-DE-SeraphinaMultilingualNeural", name: "Seraphina" },
   { id: "de-DE-ConradNeural", name: "Conrad" },
   { id: "de-DE-FlorianMultilingualNeural", name: "Florian" },
 ] as const;

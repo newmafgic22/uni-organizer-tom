@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-01d",
+    datum: "2026-12-01",
+    titel: "Vorlesen mit KI-Stimme",
+    punkte: [
+      "🎙️ Vorlesen klingt jetzt natürlich: KI-Stimmen Katja, Seraphina, Conrad und Florian, in jedem Browser gleich (auch Firefox).",
+      "🗣️ Abkürzungen wie MC, VWL oder BIP werden ausgeschrieben, Absätze laufen flüssig ohne Abhacken.",
+      "⏩ Tempo 0,75× bis 2× wie gehabt. Unter „Stimme“ kannst du wechseln, die Gerätestimme gibt es weiter als Reserve.",
+    ],
+  },
+  {
     id: "2026-12-01c",
     datum: "2026-12-01",
     titel: "Zusammenfassungen vorlesen lassen",

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { inStuecke, texZuSprache, textZuSprache, ueberschriftZuSprache } from "../src/lib/sprechtext.ts";
 import { markdown } from "../src/lib/markdown.ts";
+import { istEnglisch, nachSprache } from "../src/lib/sprachen.ts";
 
 test("Formeln werden ausgesprochen", () => {
   assert.equal(texZuSprache("\\frac{a}{b}"), "a durch b");
@@ -50,4 +51,14 @@ test("Herkunft, Gleichheitszeichen, Schrägstrich, MC", () => {
     textZuSprache("Gewinn = Umsatz − Kosten; x = 5"),
     "Gewinn, ist gleich, Umsatz minus Kosten. x gleich 5",
   );
+});
+
+test("Englische Stellen werden erkannt", () => {
+  assert.deepEqual(nachSprache("„There is no such thing as a free lunch“ heißt: Alles hat Kosten."), [
+    { text: "„There is no such thing as a free lunch“", en: true },
+    { text: " heißt: Alles hat Kosten.", en: false },
+  ]);
+  assert.equal(istEnglisch("The price of a good is determined by supply and demand."), true);
+  assert.equal(istEnglisch("Das Modell von Hayek und die Rolle der EZB in der Krise."), false);
+  assert.equal(istEnglisch("Opportunitätskosten, ist gleich, Wert der besten Alternative."), false);
 });

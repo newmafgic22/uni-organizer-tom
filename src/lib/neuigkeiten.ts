@@ -13,6 +13,15 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-02a",
+    datum: "2026-12-02",
+    titel: "Vorlesen kann Englisch",
+    punkte: [
+      "🇬🇧 Englische Sätze und Zitate (z. B. „There is no such thing as a free lunch“) werden jetzt erkannt und englisch vorgelesen.",
+      "🎙️ Bei Katja übernimmt dafür kurz Seraphina, bei Conrad Florian. Seraphina und Florian sprechen beide Sprachen selbst.",
+    ],
+  },
+  {
     id: "2026-12-01g",
     datum: "2026-12-01",
     titel: "Fachbegriffe wie bei Wikipedia",

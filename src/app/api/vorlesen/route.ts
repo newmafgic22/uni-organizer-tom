@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient, requireUser } from "@/lib/supabase/server";
 import { istKiStimme } from "@/lib/kiStimmen";
+import { nachSprache } from "@/lib/sprachen";
 
 // Vorlesen mit KI-Stimme: Text → MP3 über Azure Speech (Ressource "uni-organizer-sprache", F0, Germany West Central). Jeder Absatz wird nur einmal erzeugt und dann aus Supabase Storage geladen,
 // damit das Gratis-Kontingent (0,5 Mio. Zeichen/Monat) reicht.
@@ -24,7 +25,7 @@ function mp3(daten: ArrayBuffer | Uint8Array) {
 }
 
 /** Erhöhen, wenn sich die Aussprache ändert (alte MP3s im Cache werden dann nicht mehr benutzt) */
-const AUSSPRACHE_VERSION = "2:";
+const AUSSPRACHE_VERSION = "3:";
 
 /** Englische Fachbegriffe per Lautschrift (deutsche Stimmen sprechen sie sonst deutsch aus) */
 const LAUTSCHRIFT: [RegExp, string][] = [
@@ -34,6 +35,24 @@ const LAUTSCHRIFT: [RegExp, string][] = [
 function mitAussprache(t: string) {
   for (const [re, ipa] of LAUTSCHRIFT) t = t.replace(re, (w) => `<phoneme alphabet="ipa" ph="${ipa}">${w}</phoneme>`);
   return t;
+}
+
+/** Englische Stellen: mehrsprachige Stimmen wechseln selbst ins Englische, Katja/Conrad geben an Seraphina/Florian ab */
+const ENGLISCH_STIMME: Record<string, string> = {
+  "de-DE-KatjaNeural": "de-DE-SeraphinaMultilingualNeural",
+  "de-DE-ConradNeural": "de-DE-FlorianMultilingualNeural",
+};
+
+function ssmlInhalt(text: string, stimme: string, mitExtras: boolean) {
+  const teile = mitExtras ? nachSprache(text) : [{ text, en: false }];
+  return teile
+    .filter((t) => t.text.trim())
+    .map((t) =>
+      t.en
+        ? `<voice name="${ENGLISCH_STIMME[stimme] ?? stimme}"><lang xml:lang="en-US">${xml(t.text)}</lang></voice>`
+        : `<voice name="${stimme}"><lang xml:lang="de-DE">${mitExtras ? mitAussprache(xml(t.text)) : xml(t.text)}</lang></voice>`,
+    )
+    .join("");
 }
 
 export async function POST(req: Request) {
@@ -62,11 +81,11 @@ export async function POST(req: Request) {
       },
       body:
         `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="de-DE">` +
-        `<voice name="${stimme}"><lang xml:lang="de-DE">${inhalt}</lang></voice></speak>`,
+        `${inhalt}</speak>`,
     });
-  let antwort = await anfrage(mitAussprache(xml(text)));
-  // Falls Azure die Lautschrift ablehnt: ohne nochmal
-  if (antwort.status === 400) antwort = await anfrage(xml(text));
+  let antwort = await anfrage(ssmlInhalt(text, stimme, true));
+  // Falls Azure Lautschrift oder Sprachwechsel ablehnt: schlicht nochmal
+  if (antwort.status === 400) antwort = await anfrage(ssmlInhalt(text, stimme, false));
   if (!antwort.ok) {
     // 429 = Gratis-Limit (pro Minute oder Monat) erreicht → Browser nimmt die Gerätestimme
     return NextResponse.json({ fehler: `Azure ${antwort.status}` }, { status: antwort.status === 429 ? 429 : 502 });

@@ -9,15 +9,30 @@ import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { ladeStand } from "@/lib/fachStand";
 import { markdown } from "@/lib/markdown";
 import { kurz, kursFarbe } from "@/lib/farben";
+import { steckbriefFuer } from "@/lib/steckbrief";
+import { Steckbrief, type PruefungInfo } from "@/components/Steckbrief";
 
 export const dynamic = "force-dynamic";
 
 export default async function FachSeite({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireUser();
-  const [faecher, prozent] = await Promise.all([ladeFaecher(supabase), ladeStand(supabase)]);
+  const { supabase, user } = await requireUser();
+  const [faecher, prozent, termine, eigene] = await Promise.all([
+    ladeFaecher(supabase),
+    ladeStand(supabase),
+    // Klausurtermine aus Portal2 (Mitglieder sehen die des Besitzers), eigener Versuch nur aus den eigenen Anmeldungen
+    supabase.from("pruefungstermine").select("titel, beginn, ende, raum, form").eq("angemeldet", true),
+    supabase.from("pruefungen").select("titel, versuch").eq("user_id", user?.id ?? "").eq("angemeldet", true),
+  ]);
   const fach = fachVon(faecher, id);
   if (!fach) notFound();
+  const steckbrief = steckbriefFuer(fach.name);
+  let pruefung: PruefungInfo | null = null;
+  if (steckbrief) {
+    const t = ((termine.data ?? []) as { titel: string; beginn: string | null; ende: string | null; raum: string | null; form: string | null }[]).find((p) => steckbrief.portal2.test(p.titel));
+    const e = ((eigene.data ?? []) as { titel: string; versuch: number | null }[]).find((p) => steckbrief.portal2.test(p.titel));
+    if (t) pruefung = { ...t, versuch: e?.versuch ?? null };
+  }
   const farbe = kursFarbe(fach.name);
   const alle = [...fach.kapitel.flatMap((k) => k.liste), ...fach.rest];
 
@@ -38,6 +53,7 @@ export default async function FachSeite({ params }: { params: Promise<{ id: stri
             </p>
           </div>
         </div>
+        {steckbrief && <Steckbrief s={steckbrief} pruefung={pruefung} themen={alle.length} prozent={prozent(alle)} />}
         {(fach.einleitung || fach.kapitel.length > 0) && (
           <div>
             <Vorlesen label="Überblick vorlesen" />

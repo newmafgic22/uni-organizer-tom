@@ -32,3 +32,15 @@ grant select on public.pruefungstermine to authenticated;
 -- Willkommens-Tour: einmal pro Account; bestehende Accounts (Tom) haben sie schon "gesehen"
 alter table public.user_settings add column if not exists hilfe_gesehen boolean not null default false;
 update public.user_settings set hilfe_gesehen = true;
+
+-- Einladungslinks: /einladung/<token> legt den Account an, das Passwort wählt die eingeladene Person selbst.
+create table if not exists public.einladungen (
+  token uuid primary key default gen_random_uuid(),
+  email text not null,
+  besitzer uuid not null references auth.users(id) on delete cascade,
+  vorname text,
+  created_at timestamptz not null default now(),
+  eingeloest_at timestamptz
+);
+alter table public.einladungen enable row level security; -- keine Regeln: nur der Server (service_role) liest sie
+grant all on public.einladungen to service_role;

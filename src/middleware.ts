@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { istFreigegeben } from "@/lib/allowed";
 
-const PUBLIC = ["/login", "/auth", "/api/feed", "/api/sync", "/api/lernlauf", "/manifest.webmanifest", "/icon", "/apple-icon", "/startbild", "/sw.js"];
+const PUBLIC = ["/login", "/auth", "/einladung", "/api/feed", "/api/sync", "/api/lernlauf", "/manifest.webmanifest", "/icon", "/apple-icon", "/startbild", "/sw.js"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-01f",
+    datum: "2026-12-01",
+    titel: "Vorlesen spricht sauberer",
+    punkte: [
+      "🗣️ „MC-Fragen“ klingt jetzt wie „Multiple Choice“ auf Englisch.",
+      "📖 Kürzel wie griech., lat., engl., evtl. oder mind. werden ausgeschrieben, „=“ wird zu „gleich“ und „Gesetz/Regel“ zu „Gesetz oder Regel“.",
+      "💬 Wenn dir noch etwas komisch vorkommt, sag Bescheid, dann wird es nachgebessert.",
+    ],
+  },
+  {
     id: "2026-12-01e",
     datum: "2026-12-01",
     titel: "Vorlesen mit KI-Stimme",

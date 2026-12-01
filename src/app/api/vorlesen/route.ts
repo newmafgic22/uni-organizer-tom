@@ -23,6 +23,19 @@ function mp3(daten: ArrayBuffer | Uint8Array) {
   });
 }
 
+/** Erhöhen, wenn sich die Aussprache ändert (alte MP3s im Cache werden dann nicht mehr benutzt) */
+const AUSSPRACHE_VERSION = "2:";
+
+/** Englische Fachbegriffe per Lautschrift (deutsche Stimmen sprechen sie sonst deutsch aus) */
+const LAUTSCHRIFT: [RegExp, string][] = [
+  [/Multiple-Choice/g, "ˈmaltɪpəl ˈtʃɔʏs"],
+];
+
+function mitAussprache(t: string) {
+  for (const [re, ipa] of LAUTSCHRIFT) t = t.replace(re, (w) => `<phoneme alphabet="ipa" ph="${ipa}">${w}</phoneme>`);
+  return t;
+}
+
 export async function POST(req: Request) {
   const { user } = await requireUser();
   if (!user) return NextResponse.json({ fehler: "nicht angemeldet" }, { status: 401 });
@@ -33,24 +46,27 @@ export async function POST(req: Request) {
     return NextResponse.json({ fehler: "ungültig" }, { status: 400 });
   }
 
-  const pfad = `${stimme}/${createHash("sha256").update(text).digest("hex").slice(0, 40)}.mp3`;
+  const pfad = `${stimme}/${createHash("sha256").update(AUSSPRACHE_VERSION + text).digest("hex").slice(0, 40)}.mp3`;
   const admin = createAdminClient();
   const gespeichert = await admin.storage.from(BUCKET).download(pfad);
   if (gespeichert.data) return mp3(new Uint8Array(await gespeichert.data.arrayBuffer()));
 
-  const ssml =
-    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="de-DE">` +
-    `<voice name="${stimme}"><lang xml:lang="de-DE">${xml(text)}</lang></voice></speak>`;
-  const antwort = await fetch(`https://${REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-    method: "POST",
-    headers: {
-      "Ocp-Apim-Subscription-Key": KEY,
-      "Content-Type": "application/ssml+xml",
-      "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
-      "User-Agent": "uni-organizer",
-    },
-    body: ssml,
-  });
+  const anfrage = (inhalt: string) =>
+    fetch(`https://${REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+      method: "POST",
+      headers: {
+        "Ocp-Apim-Subscription-Key": KEY,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+        "User-Agent": "uni-organizer",
+      },
+      body:
+        `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="de-DE">` +
+        `<voice name="${stimme}"><lang xml:lang="de-DE">${inhalt}</lang></voice></speak>`,
+    });
+  let antwort = await anfrage(mitAussprache(xml(text)));
+  // Falls Azure die Lautschrift ablehnt: ohne nochmal
+  if (antwort.status === 400) antwort = await anfrage(xml(text));
   if (!antwort.ok) {
     // 429 = Gratis-Limit (pro Minute oder Monat) erreicht → Browser nimmt die Gerätestimme
     return NextResponse.json({ fehler: `Azure ${antwort.status}` }, { status: antwort.status === 429 ? 429 : 502 });

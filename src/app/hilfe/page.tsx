@@ -3,14 +3,15 @@ import { Nav } from "@/components/Nav";
 import { FAQ, TOUR } from "@/lib/hilfe";
 import { WillkommenOeffnen } from "@/components/Willkommen";
 
-export default function Hilfe() {
+export default async function Hilfe({ searchParams }: { searchParams: Promise<{ tour?: string }> }) {
+  const { tour } = await searchParams;
   return (
     <>
       <Nav />
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="seitentitel">Hilfe</h1>
-          <WillkommenOeffnen />
+          <WillkommenOeffnen sofort={tour === "1"} />
         </div>
 
         <section className="flex flex-col gap-3">

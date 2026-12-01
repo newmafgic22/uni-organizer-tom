@@ -1,4 +1,5 @@
 import { textHtml } from "@/lib/markdown";
+import { grafikHtml, leseGrafik } from "@/lib/grafik";
 import type { Karte } from "@/components/Abfrage";
 import type { Verlinker } from "@/lib/glossar";
 
@@ -15,6 +16,8 @@ export function kartenHtml<T extends Karte>(karten: T[], begriffe?: Verlinker): 
       antwort: textHtml(k.antwort, begriffe),
       schritte: k.schritte?.map((s) => textHtml(s, begriffe)),
       tipp: k.tipp ? textHtml(k.tipp) : undefined,
+      grafik: k.grafik ? grafikHtml(leseGrafik(JSON.stringify(k.grafik))) : undefined,
     },
+    grafik: undefined, // nur als fertiges HTML zum Browser
   }));
 }

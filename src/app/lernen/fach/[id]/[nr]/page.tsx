@@ -9,6 +9,7 @@ import { ladeStand } from "@/lib/fachStand";
 import { abschnitte, markdown, textHtml } from "@/lib/markdown";
 import { kursFarbe } from "@/lib/farben";
 import { ladeVerlinker } from "@/lib/glossarDaten";
+import { grafikHtml, grafikenIn } from "@/lib/grafik";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,8 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
   const k = fach?.kapitel[nr - 1];
   if (!fach || !k) notFound();
   const farbe = kursFarbe(fach.name);
+  // die wichtigsten Grafiken der Themen dieses Kapitels (vom Grafik-Lauf mit "wichtig" markiert)
+  const grafiken = k.liste.flatMap((t) => grafikenIn(t.zusammenfassung).filter((g) => g.wichtig).map((g) => ({ g, t }))).slice(0, 6);
 
   return (
     <>
@@ -86,6 +89,19 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             {(k.ueberblick || k.kurz) && (
               <article data-vorlesen className="prosa karte !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(k.ueberblick ?? k.kurz ?? "", begriffe) }} />
+            )}
+            {grafiken.length > 0 && (
+              <section data-vorlesen className="prosa karte !p-5 sm:!p-7">
+                <h2 className="!mt-0">Die wichtigsten Grafiken</h2>
+                {grafiken.map(({ g, t }, i) => (
+                  <div key={i}>
+                    <div dangerouslySetInnerHTML={{ __html: grafikHtml(g) }} />
+                    <p data-vorlesen-aus className="!-mt-2 text-center text-xs">
+                      <Link href={`/lernen/${t.id}`} className="text-accent-600 hover:underline dark:text-accent-400">aus „{t.titel}“ →</Link>
+                    </p>
+                  </div>
+                ))}
+              </section>
             )}
             <h2 className="abschnitt pt-2">Themen in diesem Kapitel</h2>
             {k.liste.map((t, i) => {

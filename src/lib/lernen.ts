@@ -15,8 +15,10 @@ export type KatalogFrage = {
   quelle?: string;
   vorlesung?: string;
   stelle_thema?: string;
+  /** Grafik zur Antwort/Lösung (vom Grafik-Lauf, siehe src/lib/grafik.ts) */
+  grafik?: unknown;
 };
-export type Aufgabe = { aufgabe: string; loesung: string; afb: 1 | 2 | 3; schritte?: string[]; tipp?: string; abschnitt?: string };
+export type Aufgabe = { aufgabe: string; loesung: string; afb: 1 | 2 | 3; schritte?: string[]; tipp?: string; abschnitt?: string; grafik?: unknown };
 
 /** Übungsaufgabe als Karte: Rechenweg Schritt für Schritt (vom Lernlauf, sonst die Lösung absatzweise) */
 export function aufgabeAlsKarte(a: Aufgabe, nr: number) {
@@ -34,6 +36,7 @@ export function aufgabeAlsKarte(a: Aufgabe, nr: number) {
     schritte: schritte,
     tipp: a.tipp,
     abschnitt: a.abschnitt,
+    grafik: a.grafik,
     nr,
     art: "aufgabe" as const,
   };

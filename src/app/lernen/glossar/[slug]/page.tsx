@@ -8,6 +8,7 @@ import { markdown, textHtml } from "@/lib/markdown";
 import { kursFarbe } from "@/lib/farben";
 import { anzeigeName, schoenerTitel } from "@/lib/lernen";
 import type { FachTag } from "@/lib/glossar";
+import { grafikHtml, grafikenIn, grafikenZuBegriff } from "@/lib/grafik";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,14 @@ export default async function BegriffSeite({ params }: { params: Promise<{ slug:
     .filter((t) => [e.begriff, ...((e.synonyme ?? []) as string[])].some((n) => (t.zusammenfassung ?? "").toLowerCase().includes(n.toLowerCase())))
     .map((t) => ({ id: t.id, titel: schoenerTitel(t.titel, t.zusammenfassung), fach: t.courses ? anzeigeName(t.courses.name) : "" }))
     .sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
+
+  // Grafiken aus den Themen, die diesen Begriff veranschaulichen (Feld "begriffe" der Grafik)
+  const namen = [e.begriff, ...((e.synonyme ?? []) as string[])];
+  const gesehen = new Set<string>();
+  const grafiken = ((ts ?? []) as unknown as { id: string; zusammenfassung: string | null }[])
+    .flatMap((t) => grafikenZuBegriff(grafikenIn(t.zusammenfassung), namen).map((g) => ({ g, themaId: t.id })))
+    .filter(({ g }) => !gesehen.has(g.titel) && !!gesehen.add(g.titel))
+    .slice(0, 4);
 
   // Verwandte Begriffe: die in Kurzfassung und Erklärung verlinkt sind
   const verwandt = [...new Set([...`${kurz}${definition}`.matchAll(/data-begriff="([^"]+)"/g)].map((m) => m[1]))].slice(0, 12);
@@ -83,6 +92,20 @@ export default async function BegriffSeite({ params }: { params: Promise<{ slug:
             </>
           )}
         </article>
+
+        {grafiken.length > 0 && (
+          <section data-vorlesen className="prosa karte !p-5 sm:!p-7">
+            <h2 className="!mt-0">{grafiken.length === 1 ? "Grafik" : "Grafiken"}</h2>
+            {grafiken.map(({ g, themaId }) => (
+              <div key={g.titel}>
+                <div dangerouslySetInnerHTML={{ __html: grafikHtml(g) }} />
+                <p data-vorlesen-aus className="!-mt-2 text-center text-xs">
+                  <Link href={`/lernen/${themaId}`} className="text-accent-600 hover:underline dark:text-accent-400">Zum Thema →</Link>
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
 
         {(vs ?? []).length > 0 && (
           <section className="karte flex flex-col gap-2">

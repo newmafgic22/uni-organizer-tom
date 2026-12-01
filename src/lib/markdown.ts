@@ -1,6 +1,7 @@
 import { Marked, type TokenizerAndRendererExtension } from "marked";
 import katex from "katex";
 import { verlinken, type Verlinker } from "./glossar.ts";
+import { grafikHtml, leseGrafik } from "./grafik.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const attr = (s: string) => esc(s).replace(/"/g, "&quot;");
@@ -65,6 +66,11 @@ function neu(ids?: Map<string, number>) {
     renderer: {
       // Rohes HTML im Text wird nur angezeigt, nicht ausgeführt.
       html: ({ text }) => esc(text),
+      // ```grafik-Block: JSON-Beschreibung → SVG-Abbildung (src/lib/grafik.ts)
+      code({ text, lang }) {
+        if ((lang ?? "").trim() === "grafik") return grafikHtml(leseGrafik(text));
+        return `<pre><code>${esc(text)}</code></pre>\n`;
+      },
       heading({ tokens, depth }) {
         const inhalt = this.parser.parseInline(tokens);
         if (!ids || depth > 3) return `<h${depth}>${inhalt}</h${depth}>\n`;

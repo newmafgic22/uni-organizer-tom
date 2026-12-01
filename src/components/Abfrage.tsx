@@ -28,7 +28,9 @@ export type Karte = {
   stelleThemaId?: string;
   art?: "katalog" | "aufgabe";
   /** vom Server fertig gesetztes HTML (Formeln, Fettdruck) */
-  h?: { frage: string; antwort: string; schritte?: string[]; tipp?: string };
+  h?: { frage: string; antwort: string; schritte?: string[]; tipp?: string; grafik?: string };
+  /** Grafik zur Lösung (z. B. Marktdiagramm), siehe src/lib/grafik.ts */
+  grafik?: unknown;
 };
 
 const AFB = ["", "AFB I", "AFB II", "AFB III"];
@@ -400,6 +402,7 @@ export function Abfrage({
                 {{ richtig: "✓ Alles richtig!", teilweise: "~ Fast, eine Aussage falsch eingeschätzt", falsch: "✗ Noch nicht" }[mcBewertung()]}
               </p>
               <div className="w-full rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? esc(k.antwort) }} />
+              {k.h?.grafik && <div className="antwort-rein w-full" dangerouslySetInnerHTML={{ __html: k.h.grafik }} />}
               <button className="knopf w-full sm:w-auto" onClick={() => bewerten(mcBewertung())}>
                 Weiter → <Taste>Leertaste</Taste>
               </button>
@@ -417,6 +420,7 @@ export function Abfrage({
                 </div>
               )}
               {k.antwort.trim() && <div className="antwort-rein rounded-xl border-l-4 border-accent-400 bg-zinc-50 p-4 leading-relaxed dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? esc(k.antwort) }} />}
+              {k.h?.grafik && <div className="antwort-rein" dangerouslySetInnerHTML={{ __html: k.h.grafik }} />}
               <div className="grid grid-cols-3 gap-2">
                 <button className="rounded-xl bg-red-50 px-2 py-3 text-sm font-semibold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 active:scale-[0.97] dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30" onClick={() => bewerten("falsch")}>
                   ✗ Nicht gewusst <Taste>1</Taste>

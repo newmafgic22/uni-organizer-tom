@@ -16,10 +16,12 @@ test("Formeln werden ausgesprochen", () => {
 });
 
 test("Text wird gesäubert", () => {
-  assert.equal(textZuSprache("💡 Tipp: Preis ↑ → Menge ↓"), "Tipp: Preis steigt, führt zu, Menge sinkt");
+  assert.equal(textZuSprache("💡 Tipp: Preis ↑ → Menge ↓"), "Tipp: Preis steigt führt zu Menge sinkt");
   assert.equal(textZuSprache("z. B. Kosten bzw. Preise"), "zum Beispiel Kosten beziehungsweise Preise");
   assert.equal(textZuSprache("elastisch > 1"), "elastisch größer als 1");
   assert.equal(texZuSprache("\\frac{\\Delta Q / Q}{\\Delta P / P}"), "Delta Q durch Q, geteilt durch Delta P durch P");
+  assert.equal(textZuSprache("MC-Fragen zur VWL: BIP und EZB, siehe Kap. 3"), "Multiple Choice-Fragen zur Volkswirtschaftslehre: Bruttoinlandsprodukt und Europäische Zentralbank, siehe Kapitel 3");
+  assert.equal(textZuSprache("Die OECD sagt NICHT nein"), "Die O E C D sagt NICHT nein");
   assert.equal(ueberschriftZuSprache("2.1 Angebot und Nachfrage"), "Angebot und Nachfrage");
 });
 

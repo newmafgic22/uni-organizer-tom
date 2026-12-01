@@ -112,9 +112,11 @@ export function baueVerlinker(begriffe: BegriffKurz[]): Verlinker {
   const slugs = new Map<string, string>();
   const formen: string[] = [];
   for (const b of begriffe) {
-    for (const n of [b.begriff, ...b.synonyme]) {
+    for (const [i, n] of [b.begriff, ...b.synonyme].entries()) {
       const name = n.trim();
       if (name.length < 3 && !istAbkuerzung(name)) continue;
+      // Synonyme, die nur ein kleingeschriebenes Wort sind (Adjektive wie "effizient", "langfristig"), würden Alltagstext verlinken
+      if (i > 0 && /^\p{Ll}[\p{L}-]*$/u.test(name)) continue;
       const k = name.toLowerCase();
       if (slugs.has(k)) continue;
       slugs.set(k, b.slug);

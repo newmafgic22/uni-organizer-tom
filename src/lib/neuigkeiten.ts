@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-02a",
+    id: "2026-12-02b",
     datum: "2026-12-02",
     titel: "Grafiken in den Zusammenfassungen",
     punkte: [
@@ -22,6 +22,15 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "✏️ Bei Übungsaufgaben wie „Zeichnen Sie …“ siehst du die Lösungsskizze direkt unter der Lösung.",
       "🧭 Im Kapitel-Überblick stehen die wichtigsten Grafiken, auf Begriffsseiten im Glossar die passenden. Vorlesen liest die Bildbeschreibung mit.",
       "⏳ Die Grafiken entstehen gerade nach und nach, VWL zuerst, dann in Klausur-Reihenfolge.",
+    ],
+  },
+  {
+    id: "2026-12-02a",
+    datum: "2026-12-02",
+    titel: "Vorlesen kann Englisch",
+    punkte: [
+      "🇬🇧 Englische Sätze und Zitate (z. B. „There is no such thing as a free lunch“) werden jetzt erkannt und englisch vorgelesen.",
+      "🎙️ Bei Katja übernimmt dafür kurz Seraphina, bei Conrad Florian. Seraphina und Florian sprechen beide Sprachen selbst.",
     ],
   },
   {

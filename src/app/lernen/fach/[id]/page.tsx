@@ -11,18 +11,20 @@ import { markdown } from "@/lib/markdown";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { Steckbrief, type PruefungInfo } from "@/components/Steckbrief";
+import { ladeVerlinker } from "@/lib/glossarDaten";
 
 export const dynamic = "force-dynamic";
 
 export default async function FachSeite({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
-  const [faecher, prozent, termine, eigene] = await Promise.all([
+  const [faecher, prozent, termine, eigene, begriffe] = await Promise.all([
     ladeFaecher(supabase),
     ladeStand(supabase),
     // Klausurtermine aus Portal2 (Mitglieder sehen die des Besitzers), eigener Versuch nur aus den eigenen Anmeldungen
     supabase.from("pruefungstermine").select("titel, beginn, ende, raum, form").eq("angemeldet", true),
     supabase.from("pruefungen").select("titel, versuch").eq("user_id", user?.id ?? "").eq("angemeldet", true),
+    ladeVerlinker(supabase).catch(() => null),
   ]);
   const fach = fachVon(faecher, id);
   if (!fach) notFound();
@@ -54,12 +56,13 @@ export default async function FachSeite({ params }: { params: Promise<{ id: stri
           </div>
         </div>
         {steckbrief && <Steckbrief s={steckbrief} pruefung={pruefung} themen={alle.length} prozent={prozent(alle)} />}
-        {(fach.einleitung || fach.kapitel.length > 0) && (
-          <div>
-            <Vorlesen label="Überblick vorlesen" />
-          </div>
-        )}
-        {fach.einleitung && <div data-vorlesen className="prosa karte !p-5 sm:!p-6" dangerouslySetInnerHTML={{ __html: markdown(fach.einleitung) }} />}
+        <div className="flex flex-wrap gap-2">
+          {(fach.einleitung || fach.kapitel.length > 0) && <Vorlesen label="Überblick vorlesen" />}
+          <Link href={`/lernen/glossar?fach=${encodeURIComponent(kurz(fach.name))}`} className="knopf-2">
+            Fachbegriffe
+          </Link>
+        </div>
+        {fach.einleitung && <div data-vorlesen className="prosa karte !p-5 sm:!p-6" dangerouslySetInnerHTML={{ __html: markdown(fach.einleitung, begriffe) }} />}
         {!fach.hatGliederung && (
           <p className="flex items-start gap-2 rounded-2xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-900 dark:border-accent-500/30 dark:bg-accent-500/10 dark:text-accent-200">
             <span className="mt-1 h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent-500" aria-hidden />

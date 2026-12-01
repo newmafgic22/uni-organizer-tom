@@ -102,6 +102,24 @@ body {
 .katex { font-size: 1.08em; }
 .katex-display { margin: 0.4rem 0 !important; }
 
+/* Glossar: verlinkte Fachbegriffe (Vorschau per Hover bzw. einmal Tippen) */
+a.begriff {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--color-accent-400);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  border-radius: 0.2rem;
+  transition: background-color 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+a.begriff:hover, a.begriff:focus-visible { color: var(--color-accent-700); background: rgb(99 102 241 / 0.1); text-decoration-style: solid; }
+@media (prefers-color-scheme: dark) { a.begriff:hover, a.begriff:focus-visible { color: var(--color-accent-300); } }
+@keyframes begriff-karte-rein { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.begriff-karte { animation: begriff-karte-rein 0.16s ease-out both; }
+@media print { a.begriff { text-decoration: none; } }
+
 /* Farbige Kästen in Zusammenfassungen und Karten */
 .kasten { border-radius: 0.75rem; padding: 0.6rem 0.85rem; margin: 0.75rem 0; border: 1px solid transparent; border-left-width: 4px; }
 .kasten-fokus { background: rgb(99 102 241 / 0.08); border-color: rgb(99 102 241 / 0.18); border-left-color: var(--color-accent-500); }

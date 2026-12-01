@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-01f",
+    datum: "2026-12-01",
+    titel: "Fachbegriffe wie bei Wikipedia",
+    punkte: [
+      "📖 Fachbegriffe in Zusammenfassungen und Antworten sind jetzt gepunktet unterstrichen. Am PC mit der Maus drüberfahren, am iPad einmal antippen: eine kleine Karte zeigt die Definition.",
+      "👆 Klick (bzw. nochmal tippen oder auf die Karte tippen) öffnet die ganze Erklärung mit Beispiel, Formel und Klausurtipp.",
+      "🔎 Neu unter Lernen → „Glossar“: alle Begriffe mit Suche, nach Fach filterbar. Ein Begriff gilt für alle Fächer, in denen er vorkommt.",
+      "⏳ Die Begriffe werden gerade nach und nach gesammelt, VWL zuerst, dann in Klausur-Reihenfolge.",
+    ],
+    link: { href: "/lernen/glossar", label: "Glossar öffnen" },
+  },
+  {
     id: "2026-12-01e",
     datum: "2026-12-01",
     titel: "Vorlesen mit KI-Stimme",

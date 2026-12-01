@@ -8,6 +8,7 @@ import { fachVon, ladeFaecher, type Fach } from "@/lib/gliederung";
 import { ladeStand } from "@/lib/fachStand";
 import { abschnitte, markdown, textHtml } from "@/lib/markdown";
 import { kursFarbe } from "@/lib/farben";
+import { ladeVerlinker } from "@/lib/glossarDaten";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
   const { id, nr: nrText } = await params;
   const nr = Number(nrText);
   const { supabase } = await requireUser();
-  const [faecher, prozent] = await Promise.all([ladeFaecher(supabase, { mitText: true }), ladeStand(supabase)]);
+  const [faecher, prozent, begriffe] = await Promise.all([ladeFaecher(supabase, { mitText: true }), ladeStand(supabase), ladeVerlinker(supabase).catch(() => null)]);
   const fach = fachVon(faecher, id);
   const k = fach?.kapitel[nr - 1];
   if (!fach || !k) notFound();
@@ -84,7 +85,7 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
           <FachInhalt fach={fach} aktiv={k.nr} />
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             {(k.ueberblick || k.kurz) && (
-              <article data-vorlesen className="prosa karte !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(k.ueberblick ?? k.kurz ?? "") }} />
+              <article data-vorlesen className="prosa karte !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(k.ueberblick ?? k.kurz ?? "", begriffe) }} />
             )}
             <h2 className="abschnitt pt-2">Themen in diesem Kapitel</h2>
             {k.liste.map((t, i) => {
@@ -102,7 +103,7 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
                       </span>
                     </div>
                   </div>
-                  {fokus && <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400" dangerouslySetInnerHTML={{ __html: textHtml(fokus) }} />}
+                  {fokus && <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400" dangerouslySetInnerHTML={{ __html: textHtml(fokus, begriffe) }} />}
                   {teile.length > 0 && (
                     <div data-vorlesen-aus className="flex flex-wrap gap-1.5">
                       {teile.slice(0, 8).map((a) => (

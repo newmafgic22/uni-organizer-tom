@@ -97,6 +97,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                 ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
               ]}
             />
+            <Link href="/lernen/glossar" className="knopf-2">
+              Glossar
+            </Link>
             <Link href="/lernen/fakten" className="knopf-2">
               Kurs-Fakten
             </Link>

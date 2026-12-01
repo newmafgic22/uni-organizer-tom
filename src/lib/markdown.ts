@@ -1,5 +1,6 @@
 import { Marked, type TokenizerAndRendererExtension } from "marked";
 import katex from "katex";
+import { verlinken, type Verlinker } from "./glossar.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const attr = (s: string) => esc(s).replace(/"/g, "&quot;");
@@ -88,13 +89,16 @@ function neu(ids?: Map<string, number>) {
   return md;
 }
 
-export function markdown(text: string) {
-  return neu(new Map()).parse(text, { async: false }) as string;
+/** Markdown als HTML; mit `begriffe` werden Fachbegriffe aus dem Glossar verlinkt (ohne `ohne`, die aktuelle Begriffsseite) */
+export function markdown(text: string, begriffe?: Verlinker, ohne?: string) {
+  const html = neu(new Map()).parse(text, { async: false }) as string;
+  return begriffe ? verlinken(html, begriffe, ohne) : html;
 }
 
 /** Kurzer Text (Frage, Antwort, Option) mit Fett/Kursiv, Formeln und Zeilenumbrüchen als HTML */
-export function textHtml(text: string) {
-  return neu().parseInline(text ?? "", { async: false }) as string;
+export function textHtml(text: string, begriffe?: Verlinker) {
+  const html = neu().parseInline(text ?? "", { async: false }) as string;
+  return begriffe ? verlinken(html, begriffe) : html;
 }
 
 export type Abschnitt = { id: string; titel: string; ebene: number; text: string };

@@ -5,7 +5,9 @@ import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
 import { altklausurTermine, istLoesung, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
-import { schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
+import { kurz } from "@/lib/farben";
+import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
+import { anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
 // Schnittstelle für den Lernlauf (GitHub Actions).
 // Anmeldung ohne gespeichertes Geheimnis: GitHub stellt jedem Lauf ein signiertes OIDC-Token aus.
@@ -45,7 +47,8 @@ export async function POST(req: NextRequest) {
     // gemeldete Fragen zählen mit, damit der Lernlauf auch dafür startet
     const { count: meldungen } = await db.from("meldungen").select("id", { count: "exact", head: true }).eq("status", "offen");
     const gliederungen = (await offeneGliederungen(db).catch(() => [])).length;
-    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen });
+    const glossar = await offeneGlossarThemen(db).then((x) => x.length).catch(() => 0);
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar });
   }
 
   if (body?.aktion === "holen") {
@@ -196,6 +199,55 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (body?.aktion === "glossar_holen") {
+    // bis zu 4 fertige Themen eines Fachs, deren Fachbegriffe noch nicht im Glossar sind (in Klausur-Reihenfolge).
+    // vor_themen: nur, wenn die Klausur nicht später ist als die des nächsten wartenden Themas (strikte Klausur-Reihenfolge).
+    const offen = await offeneGlossarThemen(db).catch(() => []);
+    if (!offen.length) return NextResponse.json({ paket: null });
+    const erstes = offen[0];
+    if (body.vor_themen) {
+      const { data: w } = await db.from("lernthemen").select("klausur_am").eq("status", "wartet").lt("versuche", 3).order("klausur_am", { ascending: true, nullsFirst: false }).limit(1);
+      const naechste = w?.[0]?.klausur_am;
+      if (naechste && (!erstes.klausur_am || erstes.klausur_am > naechste)) return NextResponse.json({ paket: null });
+    }
+    const paket = offen.filter((t) => t.user_id === erstes.user_id && t.fach === erstes.fach).slice(0, 4);
+    await db.from("lernthemen").update({ glossar_versuch: new Date().toISOString() }).in("id", paket.map((t) => t.id));
+    const { data: ts } = await db.from("lernthemen").select("id, titel, zusammenfassung").in("id", paket.map((t) => t.id));
+    const { data: vorhanden } = await db.from("glossar").select("begriff, synonyme, kurz, faecher").eq("user_id", erstes.user_id);
+    return NextResponse.json({
+      paket: {
+        fach: erstes.fach,
+        themen: (ts ?? []).map((t) => ({ id: t.id, titel: schoenerTitel(t.titel, t.zusammenfassung), zusammenfassung: t.zusammenfassung ?? "" })),
+        vorhanden: (vorhanden ?? []).map((v) => ({ begriff: v.begriff, synonyme: v.synonyme, faecher: ((v.faecher ?? []) as { fach: string }[]).map((f) => f.fach), kurz: v.kurz })),
+      },
+    });
+  }
+
+  if (body?.aktion === "glossar_ergebnis") {
+    try {
+      const ids = (Array.isArray(body.themen) ? body.themen : []).map(String);
+      const { data: ts } = await db.from("lernthemen").select("id, user_id, courses(name)").in("id", ids);
+      if (!ts?.length) throw new Error("Themen nicht gefunden");
+      const userId = ts[0].user_id as string;
+      if (ts.some((t) => t.user_id !== userId)) throw new Error("Themen verschiedener Personen");
+      const fach = kurz(anzeigeName((ts[0].courses as unknown as { name: string } | null)?.name ?? ""));
+      const roh = pruefeRoh(body.begriffe);
+      const { data: alt, error } = await db.from("glossar").select("id, slug, begriff, synonyme, kurz, definition, faecher, themen").eq("user_id", userId);
+      if (error) throw new Error(error.message);
+      const { neu, geaendert } = einordnen((alt ?? []) as Eintrag[], roh, fach, ts.map((t) => t.id));
+      if (neu.length) {
+        const { error: e } = await db.from("glossar").insert(neu.map(({ slug, begriff, synonyme, kurz, definition, faecher, themen }) => ({ user_id: userId, slug, begriff, synonyme, kurz, definition, faecher, themen })));
+        if (e) throw new Error(e.message);
+      }
+      for (const g of geaendert)
+        await db.from("glossar").update({ synonyme: g.synonyme, faecher: g.faecher, themen: g.themen, updated_at: new Date().toISOString() }).eq("id", g.id!);
+      await db.from("lernthemen").update({ glossar_at: new Date().toISOString() }).in("id", ts.map((t) => t.id));
+      return NextResponse.json({ ok: true, neu: neu.length, ergaenzt: geaendert.length });
+    } catch (e) {
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
   if (body?.aktion === "meldungen_holen") {
     // ein Thema mit offenen Meldungen samt Fragen und Vorlesungstext
     await db.from("meldungen").update({ status: "offen" }).eq("status", "laeuft").lt("created_at", new Date(Date.now() - 3 * 3600_000).toISOString());
@@ -286,6 +338,32 @@ async function offeneGliederungen(db: ReturnType<typeof createAdminClient>, alle
     }
   }
   return ergebnis.sort((a, b) => a.klausur.localeCompare(b.klausur));
+}
+
+/**
+ * Fertige Themen (keine Altklausuren), deren Fachbegriffe noch nicht im Glossar sind, nach Klausurtermin sortiert.
+ * Nach einem Fehler frühestens 6 Stunden später wieder.
+ */
+async function offeneGlossarThemen(db: ReturnType<typeof createAdminClient>) {
+  const { data, error } = await db
+    .from("lernthemen")
+    .select("id, user_id, titel, klausur_am, glossar_versuch, courses(name)")
+    .eq("status", "fertig")
+    .neq("art", "altklausur")
+    .is("glossar_at", null)
+    .order("klausur_am", { ascending: true, nullsFirst: false })
+    .order("titel", { ascending: true })
+    .limit(1000);
+  if (error) throw new Error(error.message); // Migration 0014 fehlt noch
+  const grenze = Date.now() - 6 * 3600_000;
+  return (data ?? [])
+    .filter((t) => !t.glossar_versuch || new Date(t.glossar_versuch).getTime() < grenze)
+    .map((t) => ({
+      id: t.id as string,
+      user_id: t.user_id as string,
+      klausur_am: t.klausur_am as string | null,
+      fach: kurz(anzeigeName((t.courses as unknown as { name: string } | null)?.name ?? "")),
+    }));
 }
 
 /** Fertige Vorlesungsthemen derselben Klausur (Vorlesung und Übungsgruppe sind oft eigene Kurse) */

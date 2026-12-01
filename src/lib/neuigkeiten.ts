@@ -1,0 +1,42 @@
+// „Was ist neu“: kurze Update-Notizen. Nach jedem Update oben einen Eintrag ergänzen (neueste zuerst).
+// Jeder sieht neue Einträge einmal als Fenster beim nächsten Öffnen der Startseite (pro Person in user_settings.neuigkeiten_gesehen gemerkt),
+// danach dauerhaft unter /neuigkeiten.
+// Regeln: id eindeutig und aufsteigend (Datum + Buchstabe), 2–5 kurze Punkte, verständlich ohne Technik-Wörter (auch für Fynn).
+
+export type Neuigkeit = {
+  id: string; // z. B. "2026-12-01a" – nie ändern, sonst sehen alle das Fenster nochmal
+  datum: string; // YYYY-MM-DD
+  titel: string;
+  punkte: string[];
+  link?: { href: string; label: string };
+};
+
+export const NEUIGKEITEN: Neuigkeit[] = [
+  {
+    id: "2026-12-01a",
+    datum: "2026-12-01",
+    titel: "Eigene Accounts, Fach-Zusammenfassungen und schnelleres Lernen",
+    punkte: [
+      "📚 Neu unter „Lernen“: pro Fach eine Zusammenfassung mit höchstens 5 Kapiteln. Erst der Überblick, darunter die einzelnen Themen zum Weiterblättern.",
+      "📝 Altklausuren-Trainer (z. B. VWL): alte Klausuraufgaben nach Thema sortiert, mit Lösungen.",
+      "🔎 Unter jeder Frage: „Wo steht das?“ springt an die passende Stelle der Zusammenfassung. „Frage melden“, wenn etwas falsch oder unklar ist.",
+      "⚡ Schneller üben: am PC mit der Tastatur, am iPad per Wischen. Formeln werden sauber angezeigt, und Lernen geht auch offline.",
+      "🔥 Tagesziel, Serie, Ring pro Kurs, gemessene Lernzeit und eine Klausur-Prognose (Beta). Jeder hat jetzt einen eigenen Account mit eigenem Fortschritt.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+];
+
+/** Neueste id (für „alles gesehen“) */
+export const NEUESTE_ID = NEUIGKEITEN[0]?.id ?? null;
+
+/** Einträge, die nach `gesehen` dazugekommen sind (neueste zuerst). Ohne gesehen-Stand: alle. */
+export function ungesehen(gesehen: string | null | undefined, liste: Neuigkeit[] = NEUIGKEITEN): Neuigkeit[] {
+  if (!gesehen) return liste;
+  return liste.filter((n) => n.id > gesehen);
+}
+
+export function fmtDatum(datum: string): string {
+  const [j, m, t] = datum.split("-").map(Number);
+  return new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(j, m - 1, t)));
+}

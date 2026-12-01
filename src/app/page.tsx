@@ -7,6 +7,8 @@ import { ladeTermine } from "@/lib/daten";
 import { requireUser } from "@/lib/supabase/server";
 import { vorname } from "@/lib/allowed";
 import { Willkommen } from "@/components/Willkommen";
+import { Neuigkeiten } from "@/components/Neuigkeiten";
+import { ungesehen } from "@/lib/neuigkeiten";
 import { WiederholenKarte } from "@/components/WiederholenKarte";
 import { KlausurHero, KlausurListe, type KlausurStand } from "@/components/KlausurUebersicht";
 import { anzeigeName, klausurFuer } from "@/lib/lernen";
@@ -36,6 +38,7 @@ export default async function Start() {
     { data: letzte },
     { data: einst },
     { data: lz },
+    neu,
   ] = await Promise.all([
     ladeTermine(supabase, von, bisKlausur),
     // Lerntools (z. B. CoTutor), Tests und Übungen, die der Sync gefunden hat
@@ -52,10 +55,14 @@ export default async function Start() {
     supabase.from("antworten").select("created_at").gte("created_at", seit).limit(20000),
     supabase.from("user_settings").select("tagesziel, hilfe_gesehen").maybeSingle(),
     supabase.from("lernzeit").select("tag, course_id, sekunden"),
+    // „Was ist neu“: eigene Abfrage, damit ein Fehler (z. B. Spalte fehlt) nichts anderes stört
+    supabase.from("user_settings").select("neuigkeiten_gesehen").maybeSingle(),
   ]);
   const tagesziel = (einst as { tagesziel?: number } | null)?.tagesziel ?? 30;
   // Willkommens-Tour beim ersten Öffnen (z. B. neuer Account)
   const tourZeigen = !(einst as { hilfe_gesehen?: boolean } | null)?.hilfe_gesehen;
+  // Nach einem Update einmal „Was ist neu“ zeigen (nicht gleichzeitig mit der Tour)
+  const neuigkeiten = tourZeigen || neu.error ? [] : ungesehen((neu.data as { neuigkeiten_gesehen?: string | null } | null)?.neuigkeiten_gesehen);
   const tage = proTag((letzte ?? []).map((a) => a.created_at));
   const lernzeitHeute = (lz ?? []).filter((x) => x.tag === heute).reduce((s, x) => s + x.sekunden, 0);
   const lerntools: LinkEintrag[] = lk ?? [];
@@ -107,6 +114,7 @@ export default async function Start() {
           <h1 className="seitentitel">{gruss}, {vorname(user)}</h1>
         </header>
         <Willkommen zeigen={tourZeigen} />
+        <Neuigkeiten eintraege={neuigkeiten} />
         {anzahlQuellen === 0 && (
           <div className="karte">
             Noch keine Kalender verbunden. <Link className="text-accent-600 underline" href="/einstellungen">Jetzt ILIAS- und Portal2-Link eintragen</Link>

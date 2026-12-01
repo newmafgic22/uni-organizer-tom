@@ -147,10 +147,10 @@ const ABKUERZUNGEN: [RegExp, string][] = [
   [/\bbspw\./g, "beispielsweise"],
   [/\bS\.\s(?=\d)/g, "Seite "],
   [/\bVL\b/g, "Vorlesung"],
-  [/\bgriech\./g, "griechisch"],
-  [/\blat\./g, "lateinisch"],
-  [/\bengl\./g, "englisch"],
-  [/\bfranz\./g, "französisch"],
+  [/\bgriech\.\s*/g, "griechisch, "],
+  [/\blat\.\s*/g, "lateinisch, "],
+  [/\bengl\.\s*/g, "englisch, "],
+  [/\bfranz\.\s*/g, "französisch, "],
   [/\bdt\./g, "deutsch"],
   [/\bgem\./g, "gemäß"],
   [/\bmind\./g, "mindestens"],
@@ -201,6 +201,9 @@ export function textZuSprache(text: string): string {
     .replace(/[×·]/g, " mal ")
     .replace(/Ø/g, " Durchschnitt ")
     .replace(/\s&\s/g, " und ")
+    .replace(/\s?−\s?/g, " minus ")
+    .replace(/;\s+/g, ". ")
+    .replace(/(\p{L}{2,}[\p{L})]*)\s=\s(?=\p{L}{2,})/gu, "$1, ist gleich, ")
     .replace(/\s=\s/g, " gleich ")
     .replace(/(\p{L}{2,})\s?\/\s?(?=\p{L}{2,})/gu, "$1 oder ")
     .replace(/(^|[\s(])>\s?(?=[\d\p{L}])/gu, "$1größer als ")

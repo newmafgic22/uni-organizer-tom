@@ -18,7 +18,7 @@ export const NEUIGKEITEN: Neuigkeit[] = [
     titel: "Vorlesen spricht sauberer",
     punkte: [
       "🗣️ „MC-Fragen“ klingt jetzt wie „Multiple Choice“ auf Englisch.",
-      "📖 Kürzel wie griech., lat., engl., evtl. oder mind. werden ausgeschrieben, „=“ wird zu „gleich“ und „Gesetz/Regel“ zu „Gesetz oder Regel“.",
+      "📖 Kürzel wie griech., lat., engl., evtl. oder mind. werden ausgeschrieben, bei „=“ gibt es kurze Pausen („ist gleich“), „−“ wird als „minus“ gelesen und „Gesetz/Regel“ als „Gesetz oder Regel“.",
       "💬 Wenn dir noch etwas komisch vorkommt, sag Bescheid, dann wird es nachgebessert.",
     ],
   },

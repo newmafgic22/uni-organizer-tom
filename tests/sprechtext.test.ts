@@ -43,7 +43,11 @@ test("Formeln tragen ihren TeX-Text für das Vorlesen", () => {
 test("Herkunft, Gleichheitszeichen, Schrägstrich, MC", () => {
   assert.equal(
     textZuSprache("griech. oikos = Haus, nomos = Gesetz/Regel"),
-    "griechisch oikos gleich Haus, nomos gleich Gesetz oder Regel",
+    "griechisch, oikos, ist gleich, Haus, nomos, ist gleich, Gesetz oder Regel",
   );
   assert.equal(textZuSprache("MC-Fragen"), "Multiple-Choice-Fragen");
+  assert.equal(
+    textZuSprache("Gewinn = Umsatz − Kosten; x = 5"),
+    "Gewinn, ist gleich, Umsatz minus Kosten. x gleich 5",
+  );
 });

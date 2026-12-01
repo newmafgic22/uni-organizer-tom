@@ -13,6 +13,15 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-01b",
+    datum: "2026-12-01",
+    titel: "Nächste Klausur anklickbar",
+    punkte: [
+      "👆 Auf der Startseite kannst du jetzt den Namen der nächsten Klausur (z. B. VWL) anklicken und kommst direkt zum Üben des Kurses, genau wie bei „Weitere Klausuren“.",
+      "✨ Neu ist auch dieses Fenster: Nach jedem Update siehst du hier kurz, was sich geändert hat. Alle Updates findest du unter Hilfe → „Was ist neu“.",
+    ],
+  },
+  {
     id: "2026-12-01a",
     datum: "2026-12-01",
     titel: "Eigene Accounts, Fach-Zusammenfassungen und schnelleres Lernen",

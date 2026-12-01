@@ -147,11 +147,24 @@ const ABKUERZUNGEN: [RegExp, string][] = [
   [/\bbspw\./g, "beispielsweise"],
   [/\bS\.\s(?=\d)/g, "Seite "],
   [/\bVL\b/g, "Vorlesung"],
+  [/\bgriech\.\s*/g, "griechisch, "],
+  [/\blat\.\s*/g, "lateinisch, "],
+  [/\bengl\.\s*/g, "englisch, "],
+  [/\bfranz\.\s*/g, "französisch, "],
+  [/\bdt\./g, "deutsch"],
+  [/\bgem\./g, "gemäß"],
+  [/\bmind\./g, "mindestens"],
+  [/\bmax\./g, "maximal"],
+  [/\bmin\./g, "minimal"],
+  [/\bevtl\./g, "eventuell"],
+  [/\bv\.\s?a\./g, "vor allem"],
+  [/\bs\.\s?o\./g, "siehe oben"],
+  [/\bs\.\s?u\./g, "siehe unten"],
 ];
 
 /** Kurzformen aus dem Studium, ausgeschrieben (Stimmen sprechen sie sonst falsch aus) */
 const KURZFORMEN: Record<string, string> = {
-  MC: "Multiple Choice", VWL: "Volkswirtschaftslehre", BWL: "Betriebswirtschaftslehre", GVWL: "Grundlagen der Volkswirtschaftslehre",
+  MC: "Multiple-Choice", VWL: "Volkswirtschaftslehre", BWL: "Betriebswirtschaftslehre", GVWL: "Grundlagen der Volkswirtschaftslehre",
   BIP: "Bruttoinlandsprodukt", BNE: "Bruttonationaleinkommen", VGR: "volkswirtschaftliche Gesamtrechnung", EZB: "Europäische Zentralbank",
   LGS: "lineares Gleichungssystem", QM: "Q M", AFB: "Anforderungsbereich", WiPäd: "Wirtschaftspädagogik", WiPaed: "Wirtschaftspädagogik",
   GE: "Geldeinheiten", ME: "Mengeneinheiten", KR: "Konsumentenrente", PR: "Produzentenrente", GK: "Grenzkosten", GU: "Grenzumsatz", GN: "Grenznutzen",
@@ -188,6 +201,11 @@ export function textZuSprache(text: string): string {
     .replace(/[×·]/g, " mal ")
     .replace(/Ø/g, " Durchschnitt ")
     .replace(/\s&\s/g, " und ")
+    .replace(/\s?−\s?/g, " minus ")
+    .replace(/;\s+/g, ". ")
+    .replace(/(\p{L}{2,}[\p{L})]*)\s=\s(?=\p{L}{2,})/gu, "$1, ist gleich, ")
+    .replace(/\s=\s/g, " gleich ")
+    .replace(/(\p{L}{2,})\s?\/\s?(?=\p{L}{2,})/gu, "$1 oder ")
     .replace(/(^|[\s(])>\s?(?=[\d\p{L}])/gu, "$1größer als ")
     .replace(/(^|[\s(])<\s?(?=[\d\p{L}])/gu, "$1kleiner als ")
     .replace(/[•▪◦]/g, " ")

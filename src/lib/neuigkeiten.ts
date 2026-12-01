@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-01f",
+    id: "2026-12-01g",
     datum: "2026-12-01",
     titel: "Fachbegriffe wie bei Wikipedia",
     punkte: [
@@ -23,6 +23,16 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "⏳ Die Begriffe werden gerade nach und nach gesammelt, VWL zuerst, dann in Klausur-Reihenfolge.",
     ],
     link: { href: "/lernen/glossar", label: "Glossar öffnen" },
+  },
+  {
+    id: "2026-12-01f",
+    datum: "2026-12-01",
+    titel: "Vorlesen spricht sauberer",
+    punkte: [
+      "🗣️ „MC-Fragen“ klingt jetzt wie „Multiple Choice“ auf Englisch.",
+      "📖 Kürzel wie griech., lat., engl., evtl. oder mind. werden ausgeschrieben, bei „=“ gibt es kurze Pausen („ist gleich“), „−“ wird als „minus“ gelesen und „Gesetz/Regel“ als „Gesetz oder Regel“.",
+      "💬 Wenn dir noch etwas komisch vorkommt, sag Bescheid, dann wird es nachgebessert.",
+    ],
   },
   {
     id: "2026-12-01e",

@@ -20,7 +20,7 @@ test("Text wird gesäubert", () => {
   assert.equal(textZuSprache("z. B. Kosten bzw. Preise"), "zum Beispiel Kosten beziehungsweise Preise");
   assert.equal(textZuSprache("elastisch > 1"), "elastisch größer als 1");
   assert.equal(texZuSprache("\\frac{\\Delta Q / Q}{\\Delta P / P}"), "Delta Q durch Q, geteilt durch Delta P durch P");
-  assert.equal(textZuSprache("MC-Fragen zur VWL: BIP und EZB, siehe Kap. 3"), "Multiple Choice-Fragen zur Volkswirtschaftslehre: Bruttoinlandsprodukt und Europäische Zentralbank, siehe Kapitel 3");
+  assert.equal(textZuSprache("MC-Fragen zur VWL: BIP und EZB, siehe Kap. 3"), "Multiple-Choice-Fragen zur Volkswirtschaftslehre: Bruttoinlandsprodukt und Europäische Zentralbank, siehe Kapitel 3");
   assert.equal(textZuSprache("Die OECD sagt NICHT nein"), "Die O E C D sagt NICHT nein");
   assert.equal(ueberschriftZuSprache("2.1 Angebot und Nachfrage"), "Angebot und Nachfrage");
 });
@@ -38,4 +38,16 @@ test("Lange Texte in Stücke", () => {
 test("Formeln tragen ihren TeX-Text für das Vorlesen", () => {
   assert.match(markdown("Es gilt $\\frac{a}{b}$."), /data-tex="\\frac\{a\}\{b\}"/);
   assert.match(markdown('$$x = "y"$$'), /data-tex="x = &quot;y&quot;"/);
+});
+
+test("Herkunft, Gleichheitszeichen, Schrägstrich, MC", () => {
+  assert.equal(
+    textZuSprache("griech. oikos = Haus, nomos = Gesetz/Regel"),
+    "griechisch, oikos, ist gleich, Haus, nomos, ist gleich, Gesetz oder Regel",
+  );
+  assert.equal(textZuSprache("MC-Fragen"), "Multiple-Choice-Fragen");
+  assert.equal(
+    textZuSprache("Gewinn = Umsatz − Kosten; x = 5"),
+    "Gewinn, ist gleich, Umsatz minus Kosten. x gleich 5",
+  );
 });

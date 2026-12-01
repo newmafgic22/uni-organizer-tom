@@ -10,6 +10,8 @@ import { kartenHtml } from "@/lib/karten";
 import { LernzeitMesser } from "@/components/LernzeitMesser";
 import { themaLoeschen } from "../actions";
 import { kursFarbe } from "@/lib/farben";
+import { fachVon, ladeFaecher } from "@/lib/gliederung";
+import { Brotkrumen, WeiterZurueck } from "@/components/FachNavi";
 
 export const dynamic = "force-dynamic";
 
@@ -29,12 +31,18 @@ export default async function Thema({
   const { id } = await params;
   const { tab = "zusammenfassung" } = await searchParams;
   const { supabase, user } = await requireUser();
-  const { data: t } = await supabase
-    .from("lernthemen")
-    .select("id, titel, status, fehler, zusammenfassung, katalog, aufgaben, material_id, course_id, art, courses(name)")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: t }, faecher] = await Promise.all([
+    supabase
+      .from("lernthemen")
+      .select("id, titel, status, fehler, zusammenfassung, katalog, aufgaben, material_id, course_id, art, courses(name)")
+      .eq("id", id)
+      .maybeSingle(),
+    ladeFaecher(supabase).catch(() => []),
+  ]);
   if (!t) notFound();
+  // Fach-Zusammenfassung: in welchem Kapitel steht das Thema? (für Pfad und Weiterblättern)
+  const fach = t.art !== "altklausur" && t.status === "fertig" ? fachVon(faecher, t.course_id) : undefined;
+  const kapitelNr = fach?.kapitel.find((k) => k.themen.includes(t.id))?.nr ?? null;
   const kursRoh = (t.courses as unknown as { name: string } | null)?.name;
   const kurs = kursRoh ? anzeigeName(kursRoh) : undefined;
   const katalog = (t.katalog ?? []) as KatalogFrage[];
@@ -49,9 +57,13 @@ export default async function Thema({
     <>
       <Nav />
       <main className={`mx-auto ${tab === "zusammenfassung" ? "max-w-3xl xl:max-w-5xl" : "max-w-3xl"} px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5`}>
-        <Link href="/lernen" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Alle Themen</Link>
+        {fach ? (
+          <Brotkrumen fach={fach} kapitel={kapitelNr} />
+        ) : (
+          <Link href="/lernen" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Alle Themen</Link>
+        )}
         <div>
-          {kurs && (
+          {kurs && !fach && (
             <p className="flex items-center gap-2 text-sm font-medium text-zinc-500">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: kursFarbe(kurs) }} aria-hidden />
               {kurs}
@@ -114,6 +126,7 @@ export default async function Thema({
             {tab === "aufgaben" && <Abfrage themaId={t.id} kursId={t.course_id} karten={kartenHtml(aufgaben.map(aufgabeAlsKarte))} />}
           </>
         )}
+        {fach && tab === "zusammenfassung" && <WeiterZurueck fach={fach} ist={(s) => s.art === "thema" && s.id === t.id} />}
         {!istMitglied(user) && (
           <form action={themaLoeschen} className="mt-6">
             <input type="hidden" name="id" value={t.id} />

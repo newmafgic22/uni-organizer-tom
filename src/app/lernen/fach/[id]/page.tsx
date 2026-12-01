@@ -1,0 +1,90 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Nav } from "@/components/Nav";
+import { Ring } from "@/components/Ring";
+import { Brotkrumen, WeiterZurueck } from "@/components/FachNavi";
+import { requireUser } from "@/lib/supabase/server";
+import { fachVon, ladeFaecher } from "@/lib/gliederung";
+import { ladeStand } from "@/lib/fachStand";
+import { markdown } from "@/lib/markdown";
+import { kurz, kursFarbe } from "@/lib/farben";
+
+export const dynamic = "force-dynamic";
+
+export default async function FachSeite({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { supabase } = await requireUser();
+  const [faecher, prozent] = await Promise.all([ladeFaecher(supabase), ladeStand(supabase)]);
+  const fach = fachVon(faecher, id);
+  if (!fach) notFound();
+  const farbe = kursFarbe(fach.name);
+  const alle = [...fach.kapitel.flatMap((k) => k.liste), ...fach.rest];
+
+  return (
+    <>
+      <Nav />
+      <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
+        <Brotkrumen fach={fach} />
+        <div className="flex items-center gap-4">
+          <Ring wert={prozent(alle)} farbe={farbe} groesse={56} dicke={6}>
+            <span className="text-xs">{prozent(alle)}%</span>
+          </Ring>
+          <div className="min-w-0">
+            <h1 className="seitentitel" title={fach.name}>{kurz(fach.name)}</h1>
+            <p className="mt-1 text-sm text-zinc-500">
+              {fach.kapitel.length ? `${fach.kapitel.length} Kapitel · ` : ""}
+              {alle.length} Themen
+            </p>
+          </div>
+        </div>
+        {fach.einleitung && <div className="prosa karte !p-5 sm:!p-6" dangerouslySetInnerHTML={{ __html: markdown(fach.einleitung) }} />}
+        {!fach.hatGliederung && (
+          <p className="flex items-start gap-2 rounded-2xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-900 dark:border-accent-500/30 dark:bg-accent-500/10 dark:text-accent-200">
+            <span className="mt-1 h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent-500" aria-hidden />
+            <span>Die Kapitel-Übersicht wird gerade vom Lernlauf erstellt (sobald alle Vorlesungen des Fachs fertig sind). Bis dahin findest du hier alle Themen.</span>
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {fach.kapitel.map((k) => {
+            const p = prozent(k.liste);
+            return (
+              <Link key={k.nr} href={`/lernen/fach/${fach.id}/${k.nr}`} className="karte karte-link group flex flex-col gap-2">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sm font-bold text-white" style={{ background: farbe }}>
+                    {k.nr}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-semibold leading-snug group-hover:text-accent-600 dark:group-hover:text-accent-400">{k.titel}</h2>
+                    <p className="text-xs text-zinc-500">{k.liste.length} Themen</p>
+                  </div>
+                </div>
+                {k.kurz && <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{k.kurz}</p>}
+                <span className="balken mt-auto h-1.5 w-full" title={`${p} % der Fragen sitzen`}>
+                  <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${p}%`, background: farbe }} />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+        {fach.rest.length > 0 && (
+          <section className="karte flex flex-col gap-1">
+            <h2 className="abschnitt pb-1">{fach.kapitel.length ? "Weitere Themen" : "Alle Themen"}</h2>
+            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {fach.rest.map((t) => (
+                <li key={t.id}>
+                  <Link href={`/lernen/${t.id}`} className="block truncate py-2 hover:text-accent-600 dark:hover:text-accent-400">{t.titel}</Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/lernen/wiederholen?neu=1&kurs=${fach.id}`} className="knopf">Fach üben</Link>
+          <Link href={`/lernen/probeklausur?kurs=${fach.id}`} className="knopf-2">Probeklausur</Link>
+          <Link href={`/lernen/kurs/${fach.id}/druck`} className="knopf-2">Lernzettel (PDF)</Link>
+        </div>
+        <WeiterZurueck fach={fach} ist={(s) => s.art === "start"} />
+      </main>
+    </>
+  );
+}

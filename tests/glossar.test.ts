@@ -82,3 +82,9 @@ test("Suche: Treffer im Begriff vor Synonym vor Text", () => {
   ];
   assert.deepEqual(sucheBegriffe(alle, "kosten").map((e) => e.begriff), ["Kosten", "Opportunitätskosten", "Grenzerlös", "Gewinn"]);
 });
+
+test("kleingeschriebene Ein-Wort-Synonyme (Adjektive) werden nicht verlinkt", () => {
+  const w = baueVerlinker([{ slug: "effiziente-allokation", begriff: "Effiziente Allokation", synonyme: ["effizient", "Effizienz"] }]);
+  const l = verlinken("<p>Das ist effizient. Effizienz zählt. Eine effiziente Allokation.</p>", w);
+  assert.equal((l.match(/data-begriff/g) ?? []).length, 2);
+});

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient, requireUser } from "@/lib/supabase/server";
 import { istKiStimme } from "@/lib/kiStimmen";
 
-// Vorlesen mit KI-Stimme: Text → MP3 über Azure Speech. Jeder Absatz wird nur einmal erzeugt und dann aus Supabase Storage geladen,
+// Vorlesen mit KI-Stimme: Text → MP3 über Azure Speech (Ressource "uni-organizer-sprache", F0, Germany West Central). Jeder Absatz wird nur einmal erzeugt und dann aus Supabase Storage geladen,
 // damit das Gratis-Kontingent (0,5 Mio. Zeichen/Monat) reicht.
 
 const BUCKET = "vorlesen";

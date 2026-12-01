@@ -29,6 +29,8 @@ export default async function BegriffSeite({ params }: { params: Promise<{ slug:
     ? await supabase.from("lernthemen").select("id, titel, zusammenfassung, courses(name)").in("id", e.themen).eq("status", "fertig")
     : { data: [] };
   const themen = ((ts ?? []) as unknown as { id: string; titel: string; zusammenfassung: string | null; courses: { name: string } | null }[])
+    // nur Themen, in denen der Begriff (oder ein Synonym) wirklich vorkommt; der Lernlauf ordnet ganze Pakete von Themen zu
+    .filter((t) => [e.begriff, ...((e.synonyme ?? []) as string[])].some((n) => (t.zusammenfassung ?? "").toLowerCase().includes(n.toLowerCase())))
     .map((t) => ({ id: t.id, titel: schoenerTitel(t.titel, t.zusammenfassung), fach: t.courses ? anzeigeName(t.courses.name) : "" }))
     .sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
 

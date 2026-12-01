@@ -13,6 +13,7 @@ import { themaLoeschen } from "../actions";
 import { kursFarbe } from "@/lib/farben";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { Brotkrumen, WeiterZurueck } from "@/components/FachNavi";
+import { ladeVerlinker } from "@/lib/glossarDaten";
 
 export const dynamic = "force-dynamic";
 
@@ -32,13 +33,14 @@ export default async function Thema({
   const { id } = await params;
   const { tab = "zusammenfassung" } = await searchParams;
   const { supabase, user } = await requireUser();
-  const [{ data: t }, faecher] = await Promise.all([
+  const [{ data: t }, faecher, begriffe] = await Promise.all([
     supabase
       .from("lernthemen")
       .select("id, titel, status, fehler, zusammenfassung, katalog, aufgaben, material_id, course_id, art, courses(name)")
       .eq("id", id)
       .maybeSingle(),
     ladeFaecher(supabase).catch(() => []),
+    ladeVerlinker(supabase).catch(() => null),
   ]);
   if (!t) notFound();
   // Fach-Zusammenfassung: in welchem Kapitel steht das Thema? (für Pfad und Weiterblättern)
@@ -121,11 +123,11 @@ export default async function Thema({
                     </ol>
                   </details>
                 )}
-                <article data-vorlesen className="prosa karte min-w-0 flex-1 !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(t.zusammenfassung ?? "") }} />
+                <article data-vorlesen className="prosa karte min-w-0 flex-1 !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(t.zusammenfassung ?? "", begriffe) }} />
               </div>
             )}
-            {tab === "katalog" && <Abfrage themaId={t.id} kursId={t.course_id} karten={kartenHtml(katalog.map((f) => ({ ...f, stelleThemaId: f.stelle_thema })))} />}
-            {tab === "aufgaben" && <Abfrage themaId={t.id} kursId={t.course_id} karten={kartenHtml(aufgaben.map(aufgabeAlsKarte))} />}
+            {tab === "katalog" && <Abfrage themaId={t.id} kursId={t.course_id} karten={kartenHtml(katalog.map((f) => ({ ...f, stelleThemaId: f.stelle_thema })), begriffe)} />}
+            {tab === "aufgaben" && <Abfrage themaId={t.id} kursId={t.course_id} karten={kartenHtml(aufgaben.map(aufgabeAlsKarte), begriffe)} />}
           </>
         )}
         {fach && tab === "zusammenfassung" && <WeiterZurueck fach={fach} ist={(s) => s.art === "thema" && s.id === t.id} />}

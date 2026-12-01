@@ -27,6 +27,7 @@ const PROMPT = readFileSync(new URL("./prompt.md", import.meta.url), "utf8");
 const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.meta.url), "utf8");
 const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
 const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.meta.url), "utf8");
+const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.url), "utf8");
 
 async function oidc() {
   const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
@@ -120,6 +121,49 @@ while (gegliedert < 6 && Date.now() < ENDE) {
   }
 }
 
+// Glossar: Fachbegriffe aus fertigen Themen sammeln (alle Kurse gemeinsam), je Runde bis zu 4 Themen eines Fachs.
+// vorThemen: nur Fächer, deren Klausur nicht später ist als die des nächsten wartenden Themas (strikte Klausur-Reihenfolge).
+let glossarRunden = 0;
+async function glossar(vorThemen) {
+  while (!limitErreicht && glossarRunden < 30 && Date.now() < ENDE) {
+    let paket;
+    try {
+      ({ paket } = await app({ aktion: "glossar_holen", vor_themen: vorThemen }));
+    } catch (e) {
+      console.log("App nicht erreichbar:", e.message);
+      return;
+    }
+    if (!paket) return;
+    console.log(`\n📖 Glossar: ${paket.fach} (${paket.themen.length} Themen, ${paket.vorhanden.length} Begriffe vorhanden)`);
+    const dir = join(process.cwd(), "arbeit", `glossar-${paket.themen[0].id}`);
+    mkdirSync(join(dir, "themen"), { recursive: true });
+    const liste = [];
+    for (const [i, t] of paket.themen.entries()) {
+      const datei = `themen/${String(i + 1).padStart(2, "0")}.md`;
+      writeFileSync(join(dir, datei), t.zusammenfassung);
+      liste.push(`- ${t.titel} → \`${datei}\``);
+    }
+    writeFileSync(join(dir, "themen.txt"), liste.join("\n"));
+    writeFileSync(join(dir, "vorhanden.json"), JSON.stringify(paket.vorhanden, null, 1));
+    const c = claude(PROMPT_GLOSSAR.replaceAll("{{FACH}}", paket.fach), dir, "glossar.json");
+    glossarRunden++;
+    if (c.limit) {
+      console.log("Abo-Limit erreicht.");
+      if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+      limitErreicht = true;
+      return;
+    }
+    try {
+      if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
+      const r = await app({ aktion: "glossar_ergebnis", themen: paket.themen.map((t) => t.id), begriffe: leseJson(join(dir, "glossar.json")) });
+      console.log(`✓ ${r.neu} neue Begriffe, ${r.ergaenzt} ergänzt`);
+    } catch (e) {
+      console.log("✗", e.message);
+    }
+  }
+}
+await glossar(true);
+
 let erledigt = 0;
 while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
   let themen;
@@ -195,6 +239,9 @@ while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
     await app({ aktion: "fehler", id: t.id, meldung: e.message }).catch((x) => console.log("  Fehler konnte nicht gemeldet werden:", x.message));
   }
 }
+// Fachbegriffe der übrigen Fächer (und der gerade fertig gewordenen Themen)
+await glossar(false);
+
 // Gemeldete Fragen korrigieren (nach den neuen Themen, solange Zeit und Limit reichen)
 let korrigiert = 0;
 while (!limitErreicht && korrigiert < 20 && Date.now() < ENDE) {
@@ -236,4 +283,4 @@ while (!limitErreicht && korrigiert < 20 && Date.now() < ENDE) {
     break;
   }
 }
-console.log(`\n${gegliedert} Gliederung(en), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);
+console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);

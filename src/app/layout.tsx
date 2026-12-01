@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { OfflineHinweis } from "@/components/Offline";
+import { BegriffVorschau } from "@/components/BegriffVorschau";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased min-h-dvh">
         <OfflineHinweis />
         {children}
+        <BegriffVorschau />
       </body>
     </html>
   );

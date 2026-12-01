@@ -7,13 +7,14 @@ import { istKiStimme } from "@/lib/kiStimmen";
 // damit das Gratis-Kontingent (0,5 Mio. Zeichen/Monat) reicht.
 
 const BUCKET = "vorlesen";
-const KEY = process.env.AZURE_SPEECH_KEY;
-const REGION = process.env.AZURE_SPEECH_REGION || "germanywestcentral";
+const KEY = process.env.AZURE_SPEECH_KEY?.trim().replace(/^["']|["']$/g, "");
+const REGION = (process.env.AZURE_SPEECH_REGION || "germanywestcentral").trim().toLowerCase().replace(/\s+/g, "");
 
 const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
 export async function GET() {
-  return NextResponse.json({ ki: Boolean(KEY) });
+  // Länge des Schlüssels nur zur Fehlersuche (Azure-Schlüssel haben 32 oder 84 Zeichen), nie der Schlüssel selbst
+  return NextResponse.json({ ki: Boolean(KEY), laenge: KEY?.length ?? 0, region: REGION });
 }
 
 function mp3(daten: ArrayBuffer | Uint8Array) {

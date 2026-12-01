@@ -2,6 +2,7 @@ import { Marked, type TokenizerAndRendererExtension } from "marked";
 import katex from "katex";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const attr = (s: string) => esc(s).replace(/"/g, "&quot;");
 
 /** Formel mit KaTeX setzen; bei Fehlern den Rohtext zeigen statt abzustürzen */
 function formel(tex: string, block: boolean) {
@@ -21,7 +22,8 @@ const blockFormel: TokenizerAndRendererExtension = {
     const m = src.match(/^\$\$([\s\S]+?)\$\$[^\S\n]*(?:\n|$)/) ?? src.match(/^\\\[([\s\S]+?)\\\][^\S\n]*(?:\n|$)/);
     if (m) return { type: "blockFormel", raw: m[0], text: m[1].trim() };
   },
-  renderer: (t) => `<div class="formel">${formel(t.text, true)}</div>\n`,
+  // data-tex: Rohformel fürs Vorlesen
+  renderer: (t) => `<div class="formel" data-tex="${attr(t.text)}">${formel(t.text, true)}</div>\n`,
 };
 
 // $…$ bzw. \(…\) im Text. "10 $ und 20 $" bleibt Text: nach dem öffnenden $ kein Leerzeichen, vor dem schließenden auch nicht, danach keine Ziffer.
@@ -33,7 +35,7 @@ const inlineFormel: TokenizerAndRendererExtension = {
     const m = src.match(/^\$\$([^$]+?)\$\$/) ?? src.match(/^\$(?=[^\s$])([^$\n]*?[^\s$\\])\$(?!\d)/) ?? src.match(/^\\\(([\s\S]+?)\\\)/);
     if (m) return { type: "inlineFormel", raw: m[0], text: m[1] };
   },
-  renderer: (t) => formel(t.text, false),
+  renderer: (t) => `<span data-tex="${attr(t.text)}">${formel(t.text, false)}</span>`,
 };
 
 export const slug = (s: string) =>

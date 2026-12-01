@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { Ring } from "@/components/Ring";
 import { Brotkrumen, WeiterZurueck } from "@/components/FachNavi";
+import { Vorlesen } from "@/components/Vorlesen";
 import { requireUser } from "@/lib/supabase/server";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { ladeStand } from "@/lib/fachStand";
@@ -37,14 +38,19 @@ export default async function FachSeite({ params }: { params: Promise<{ id: stri
             </p>
           </div>
         </div>
-        {fach.einleitung && <div className="prosa karte !p-5 sm:!p-6" dangerouslySetInnerHTML={{ __html: markdown(fach.einleitung) }} />}
+        {(fach.einleitung || fach.kapitel.length > 0) && (
+          <div>
+            <Vorlesen label="Überblick vorlesen" />
+          </div>
+        )}
+        {fach.einleitung && <div data-vorlesen className="prosa karte !p-5 sm:!p-6" dangerouslySetInnerHTML={{ __html: markdown(fach.einleitung) }} />}
         {!fach.hatGliederung && (
           <p className="flex items-start gap-2 rounded-2xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-900 dark:border-accent-500/30 dark:bg-accent-500/10 dark:text-accent-200">
             <span className="mt-1 h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent-500" aria-hidden />
             <span>Die Kapitel-Übersicht wird gerade vom Lernlauf erstellt (sobald alle Vorlesungen des Fachs fertig sind). Bis dahin findest du hier alle Themen.</span>
           </p>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div data-vorlesen className="grid gap-3 sm:grid-cols-2">
           {fach.kapitel.map((k) => {
             const p = prozent(k.liste);
             return (
@@ -55,7 +61,7 @@ export default async function FachSeite({ params }: { params: Promise<{ id: stri
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="font-semibold leading-snug group-hover:text-accent-600 dark:group-hover:text-accent-400">{k.titel}</h2>
-                    <p className="text-xs text-zinc-500">{k.liste.length} Themen</p>
+                    <p data-vorlesen-aus className="text-xs text-zinc-500">{k.liste.length} Themen</p>
                   </div>
                 </div>
                 {k.kurz && <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{k.kurz}</p>}

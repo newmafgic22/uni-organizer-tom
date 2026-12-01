@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { Brotkrumen, WeiterZurueck } from "@/components/FachNavi";
+import { Vorlesen } from "@/components/Vorlesen";
 import { requireUser } from "@/lib/supabase/server";
 import { fachVon, ladeFaecher, type Fach } from "@/lib/gliederung";
 import { ladeStand } from "@/lib/fachStand";
@@ -76,11 +77,14 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
             <h1 className="seitentitel">{k.titel}</h1>
           </div>
         </div>
+        <div>
+          <Vorlesen label="Kapitel vorlesen" />
+        </div>
         <div className="flex flex-col gap-4 xl:flex-row-reverse xl:items-start">
           <FachInhalt fach={fach} aktiv={k.nr} />
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             {(k.ueberblick || k.kurz) && (
-              <article className="prosa karte !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(k.ueberblick ?? k.kurz ?? "") }} />
+              <article data-vorlesen className="prosa karte !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(k.ueberblick ?? k.kurz ?? "") }} />
             )}
             <h2 className="abschnitt pt-2">Themen in diesem Kapitel</h2>
             {k.liste.map((t, i) => {
@@ -88,11 +92,11 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
               const teile = abschnitte(t.zusammenfassung ?? "").filter((a) => a.ebene === 2 && !/wichtigste|klausurfokus/i.test(a.titel));
               const p = prozent([t]);
               return (
-                <section key={t.id} id={`t-${t.id}`} className="karte flex scroll-mt-24 flex-col gap-2.5">
+                <section key={t.id} id={`t-${t.id}`} data-vorlesen className="karte flex scroll-mt-24 flex-col gap-2.5">
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-zinc-100 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{i + 1}</span>
                     <div className="min-w-0 flex-1">
-                      <Link href={`/lernen/${t.id}`} className="font-semibold leading-snug hover:text-accent-600 dark:hover:text-accent-400">{t.titel}</Link>
+                      <Link href={`/lernen/${t.id}`} data-vorlesen-block className="font-semibold leading-snug hover:text-accent-600 dark:hover:text-accent-400">{t.titel}</Link>
                       <span className="balken mt-1.5 h-1 w-24" title={`${p} % der Fragen sitzen`}>
                         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${p}%`, background: farbe }} />
                       </span>
@@ -100,7 +104,7 @@ export default async function KapitelSeite({ params }: { params: Promise<{ id: s
                   </div>
                   {fokus && <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400" dangerouslySetInnerHTML={{ __html: textHtml(fokus) }} />}
                   {teile.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div data-vorlesen-aus className="flex flex-wrap gap-1.5">
                       {teile.slice(0, 8).map((a) => (
                         <Link key={a.id} href={`/lernen/${t.id}#${a.id}`} className="chip hover:!bg-accent-100 hover:!text-accent-700 dark:hover:!bg-accent-500/15 dark:hover:!text-accent-300">
                           {a.titel.replace(/^\d+(?:\.\d+)*\.?\s+/, "")}

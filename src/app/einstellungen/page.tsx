@@ -3,13 +3,16 @@ import { Nav } from "@/components/Nav";
 import { Kopieren } from "@/components/Kopieren";
 import { ladeQuellen } from "@/lib/daten";
 import { requireUser } from "@/lib/supabase/server";
-import { abmelden } from "@/app/login/actions";
+import { abmelden, passwortAendern } from "@/app/login/actions";
+import { istMitglied } from "@/lib/allowed";
 import { feedNeu, quelleHinzufuegen, quelleLoeschen, syncNeu, tageszielSpeichern } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function Einstellungen() {
+export default async function Einstellungen({ searchParams }: { searchParams: Promise<{ passwort?: string }> }) {
+  const { passwort } = await searchParams;
   const { supabase, user } = await requireUser();
+  const mitglied = istMitglied(user);
   const quellen = await ladeQuellen(supabase);
   let { data: settings } = await supabase.from("user_settings").select("feed_token, sync_token").maybeSingle();
   if (!settings && user) {
@@ -88,6 +91,21 @@ export default async function Einstellungen() {
           </form>
         </section>
 
+        {mitglied && (
+          <section id="passwort" className="karte flex flex-col gap-3">
+            <h2 className="font-semibold">Passwort ändern</h2>
+            <form action={passwortAendern} className="flex flex-col gap-2 sm:flex-row">
+              <input name="neu" type="password" required minLength={8} autoComplete="new-password" placeholder="Neues Passwort (mind. 8 Zeichen)" className={input} />
+              <input name="wiederholen" type="password" required minLength={8} autoComplete="new-password" placeholder="Nochmal" className={input} />
+              <button className="knopf">Ändern</button>
+            </form>
+            {passwort === "ok" && <p className="text-sm text-emerald-600">Passwort geändert.</p>}
+            {passwort === "falsch" && <p className="text-sm text-red-600">Die beiden Passwörter stimmen nicht überein oder sind kürzer als 8 Zeichen.</p>}
+            {passwort === "fehler" && <p className="text-sm text-red-600">Hat nicht geklappt, bitte nochmal versuchen.</p>}
+          </section>
+        )}
+
+        {!mitglied && (
         <section className="karte flex flex-col gap-3">
           <h2 className="font-semibold">PC-Sync (ILIAS-Dateien)</h2>
           <p className="text-sm text-zinc-500">
@@ -103,6 +121,15 @@ export default async function Einstellungen() {
             <button className="text-sm text-zinc-500 underline">Neuen Schlüssel erzeugen (Skript muss dann neu eingerichtet werden)</button>
           </form>
         </section>
+        )}
+
+        <a href="/hilfe" className="karte karte-link flex items-center justify-between">
+          <span>
+            <span className="font-semibold">Hilfe &amp; Tour</span>
+            <span className="block text-sm text-zinc-500">Was kann die App, wo finde ich was?</span>
+          </span>
+          <span aria-hidden className="text-zinc-400">→</span>
+        </a>
 
         <section className="karte flex items-center justify-between">
           <span className="text-sm text-zinc-500">Angemeldet als {user?.email}</span>

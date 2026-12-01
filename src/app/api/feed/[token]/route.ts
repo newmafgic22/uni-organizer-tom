@@ -3,6 +3,7 @@ import { anzeigeName } from "@/lib/lernen";
 import { ladeTermine } from "@/lib/daten";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeLernplan } from "@/lib/lernplan";
+import { besitzerVon } from "@/lib/allowed";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +19,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const jetzt = Date.now();
   const von = new Date(jetzt - 30 * 86400000);
   const bis = new Date(jetzt + 240 * 86400000);
-  const { termine } = await ladeTermine(admin, von, bis, data.user_id);
-  const plan = await ladeLernplan(admin, termine, data.user_id).catch(() => []);
+  // Mitglied (z. B. Fynn): eigene Kalender-Quellen und eigener Fortschritt, Kurse/Klausuren vom Besitzer
+  const { data: u } = await admin.auth.admin.getUserById(data.user_id);
+  const datenId = besitzerVon(u.user) ?? data.user_id;
+  const { termine } = await ladeTermine(admin, von, bis, data.user_id, datenId);
+  const plan = await ladeLernplan(admin, termine, data.user_id, new Date(), undefined, datenId).catch(() => []);
   // Standard: nur was es sonst nirgends gibt (Lernplan + ILIAS-Fristen). Vorlesungen und Klausuren aus Portal2
   // hat Tom schon als eigenen Uni-Kalender in iCloud, sonst wäre alles doppelt. ?alles=1 liefert alles.
   const alles = new URL(req.url).searchParams.get("alles") === "1";

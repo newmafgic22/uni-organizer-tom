@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "crypto";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { isAllowedEmail } from "@/lib/allowed";
+import { isAllowedEmail, istFreigegeben } from "@/lib/allowed";
 
 export async function sendeLink(form: FormData) {
   const email = String(form.get("email") ?? "").trim();
@@ -41,6 +41,8 @@ export async function passwortLogin(form: FormData) {
   const passwort = String(form.get("passwort") ?? "");
   const soll = process.env.APP_PASSWORT ?? "";
   if (soll.length < 8 || !isAllowedEmail(email) || !gleich(passwort, soll)) {
+    // Eigener Account mit eigenem Passwort (z. B. Fynn): normaler Supabase-Passwort-Login
+    if (passwort.length >= 8 && (await eigenesPasswort(email, passwort))) redirect("/");
     await new Promise((r) => setTimeout(r, 1000)); // bremst Raten
     redirect("/login?modus=passwort&status=falsch");
   }
@@ -57,6 +59,30 @@ export async function passwortLogin(form: FormData) {
     redirect("/login?modus=passwort&status=fehler");
   }
   redirect("/");
+}
+
+async function eigenesPasswort(email: string, passwort: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: passwort });
+  if (error || !data.user) return false;
+  if (!istFreigegeben(data.user)) {
+    await supabase.auth.signOut();
+    return false;
+  }
+  return true;
+}
+
+/** Eigenes Passwort ändern (nur für Accounts mit eigenem Passwort, nicht für das APP_PASSWORT). */
+export async function passwortAendern(form: FormData) {
+  const neu = String(form.get("neu") ?? "");
+  if (neu.length < 8 || neu !== String(form.get("wiederholen") ?? "")) redirect("/einstellungen?passwort=falsch#passwort");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: neu });
+  if (error) {
+    console.error("updateUser:", error.status, error.message);
+    redirect("/einstellungen?passwort=fehler#passwort");
+  }
+  redirect("/einstellungen?passwort=ok#passwort");
 }
 
 export async function abmelden() {

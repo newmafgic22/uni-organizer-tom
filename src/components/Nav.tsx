@@ -9,6 +9,7 @@ const ICON: Record<string, string> = {
   "/material": "M3.5 6.5h6l2 2h9V19h-17z",
   "/lernen": "M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13",
   "/einstellungen": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4z",
+  "/hilfe": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
   "/lernen/wiederholen": "M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4",
 };
 
@@ -62,7 +63,19 @@ export function Nav() {
             {label}
           </Link>
         ))}
-        <Link href="/lernen/wiederholen" className="knopf mt-auto">
+        <Link
+          href="/hilfe"
+          aria-current={aktiv("/hilfe") ? "page" : undefined}
+          className={`mt-auto flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
+            aktiv("/hilfe")
+              ? "bg-accent-50 font-semibold text-accent-700 dark:bg-accent-500/15 dark:text-accent-300"
+              : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          }`}
+        >
+          <Icon name="/hilfe" className="h-5 w-5" />
+          Hilfe
+        </Link>
+        <Link href="/lernen/wiederholen" className="knopf mt-2">
           <Icon name="/lernen/wiederholen" className="h-4 w-4" />
           Heute wiederholen
         </Link>
@@ -90,6 +103,9 @@ export function Nav() {
               {label}
             </Link>
           ))}
+          <Link href="/hilfe" className="ml-auto grid h-8 w-8 place-items-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Hilfe" title="Hilfe">
+            <Icon name="/hilfe" className="h-5 w-5" />
+          </Link>
         </nav>
       </header>
 

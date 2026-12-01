@@ -19,7 +19,7 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
   const { data } = await supabase.from("lernthemen").select("id, titel, katalog").eq("course_id", kurs).eq("status", "fertig");
   const themen = (data ?? []).map((t) => ({ id: t.id, titel: kurzTitel(t.titel), katalog: (t.katalog ?? []) as KatalogFrage[] }));
   // echte Klausurdauer aus der Portal2-Anmeldung (z. B. Quantitative Methoden: 45 Minuten) hat Vorrang
-  const { data: pr } = await supabase.from("pruefungen").select("titel, beginn, ende").eq("angemeldet", true).not("ende", "is", null);
+  const { data: pr } = await supabase.from("pruefungstermine").select("titel, beginn, ende").eq("angemeldet", true).not("ende", "is", null);
   const anm = (pr ?? []).find((p) => klausurFuer(k.name, [{ titel: p.titel } as Termin]));
   const dauer = anm ? Math.round((Date.parse(anm.ende) - Date.parse(anm.beginn)) / 60000) : 0;
   const info = (dauer > 0 ? `${dauer} Minuten. ` : "") + (k.klausur_info ?? "");

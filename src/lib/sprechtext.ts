@@ -149,13 +149,35 @@ const ABKUERZUNGEN: [RegExp, string][] = [
   [/\bVL\b/g, "Vorlesung"],
 ];
 
+/** Kurzformen aus dem Studium, ausgeschrieben (Stimmen sprechen sie sonst falsch aus) */
+const KURZFORMEN: Record<string, string> = {
+  MC: "Multiple Choice", VWL: "Volkswirtschaftslehre", BWL: "Betriebswirtschaftslehre", GVWL: "Grundlagen der Volkswirtschaftslehre",
+  BIP: "Bruttoinlandsprodukt", BNE: "Bruttonationaleinkommen", VGR: "volkswirtschaftliche Gesamtrechnung", EZB: "Europäische Zentralbank",
+  LGS: "lineares Gleichungssystem", QM: "Q M", AFB: "Anforderungsbereich", WiPäd: "Wirtschaftspädagogik", WiPaed: "Wirtschaftspädagogik",
+  GE: "Geldeinheiten", ME: "Mengeneinheiten", KR: "Konsumentenrente", PR: "Produzentenrente", GK: "Grenzkosten", GU: "Grenzumsatz", GN: "Grenznutzen",
+  MRS: "Grenzrate der Substitution", GRS: "Grenzrate der Substitution", DWL: "Wohlfahrtsverlust",
+  KMK: "Kultusministerkonferenz", BBiG: "Berufsbildungsgesetz", IHK: "I H K", HGB: "H G B", EU: "E U", USA: "U S A", UK: "U K", ca: "circa",
+  "e.V.": "eingetragener Verein", AG: "A G", GmbH: "G m b H", ZPD: "Zone der nächsten Entwicklung", SRL: "selbstreguliertes Lernen",
+  KZG: "Kurzzeitgedächtnis", LZG: "Langzeitgedächtnis", IQ: "I Q", "Nr.": "Nummer", "Abb.": "Abbildung", "Tab.": "Tabelle", "Kap.": "Kapitel",
+};
+
+/** Bekannte Kurzformen ersetzen, andere Großbuchstaben-Kürzel (z. B. "EZB") Buchstabe für Buchstabe sprechen */
+function akronyme(t: string) {
+  return t.replace(/(?<![\p{L}\d])([\p{L}][\p{L}.]{0,5}?)(\.?)(?![\p{L}\d])/gu, (ganz, wort: string, punkt: string) => {
+    if (punkt && KURZFORMEN[wort + punkt]) return KURZFORMEN[wort + punkt];
+    if (KURZFORMEN[wort]) return KURZFORMEN[wort] + punkt;
+    if (/^[A-ZÄÖÜ]{2,5}$/.test(wort) && !/^(?:ICH|UND|ODER|NICHT|ALLE|DAS|DER|DIE|IST)$/.test(wort)) return wort.split("").join(" ") + punkt;
+    return ganz;
+  });
+}
+
 /** Fließtext fürs Vorlesen säubern: Emojis/Pfeile/Abkürzungen */
 export function textZuSprache(text: string): string {
   let t = (text ?? "")
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, " ")
-    .replace(/[⇒⟹]/g, ", daraus folgt, ")
-    .replace(/[⇔⟺]/g, ", genau dann, wenn, ")
-    .replace(/(\S)\s*[→⟶➔]\s*/g, "$1, führt zu, ")
+    .replace(/[⇒⟹]/g, " daraus folgt ")
+    .replace(/[⇔⟺]/g, " genau dann, wenn ")
+    .replace(/(\S)\s*[→⟶➔]\s*/g, "$1 führt zu ")
     .replace(/[→⟶➔]/g, " ")
     .replace(/↑/g, " steigt ")
     .replace(/↓/g, " sinkt ")
@@ -171,6 +193,7 @@ export function textZuSprache(text: string): string {
     .replace(/[•▪◦]/g, " ")
     .replace(/[*_`#]+/g, " ");
   for (const [re, ersatz] of ABKUERZUNGEN) t = t.replace(re, ersatz);
+  t = akronyme(t);
   return t
     .replace(/\s+/g, " ")
     .replace(/\s+([,.;:!?])/g, "$1")
@@ -185,13 +208,13 @@ export function ueberschriftZuSprache(text: string) {
 }
 
 /** Langen Text in Stücke (Sätze) teilen – manche Browser brechen sehr lange Sätze sonst einfach ab */
-export function inStuecke(text: string, max = 220): string[] {
-  const saetze = text.match(/[^.!?;:]+(?:[.!?;:]+(?=\s|$)|$)|[^\s].*$/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+export function inStuecke(text: string, max = 300): string[] {
+  const saetze = text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)|[^\s].*$/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
   const out: string[] = [];
   for (const satz of saetze.length ? saetze : [text]) {
     if (satz.length <= max) {
       const letzte = out[out.length - 1];
-      if (letzte && letzte.length + satz.length < 90) out[out.length - 1] = `${letzte} ${satz}`;
+      if (letzte && letzte.length + satz.length < max * 0.8) out[out.length - 1] = `${letzte} ${satz}`;
       else out.push(satz);
       continue;
     }

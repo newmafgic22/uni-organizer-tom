@@ -8,7 +8,7 @@ export function LernzeitMesser({ kursId }: { kursId: string }) {
   const sek = useRef(0);
   useEffect(() => {
     const merken = () => (aktiv.current = Date.now());
-    const ev = ["scroll", "pointerdown", "keydown", "wheel", "touchstart"] as const;
+    const ev = ["scroll", "pointerdown", "keydown", "wheel", "touchstart", "vorlesen"] as const; // "vorlesen": Zuhören zählt auch
     ev.forEach((e) => window.addEventListener(e, merken, { passive: true }));
     const senden = () => {
       if (sek.current >= 5) lernzeitPlus(kursId, Math.min(sek.current, 600)).catch(() => {});

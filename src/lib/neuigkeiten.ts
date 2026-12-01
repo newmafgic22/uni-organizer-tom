@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-01c",
+    datum: "2026-12-01",
+    titel: "Zusammenfassungen vorlesen lassen",
+    punkte: [
+      "🔊 Neuer Knopf „Vorlesen“ bei jeder Zusammenfassung, bei den Kapiteln und beim Fach-Überblick. Der Absatz, der gerade gelesen wird, ist markiert.",
+      "⏩ Tempo von 0,75× bis 2× einstellbar, dazu Pause, vor und zurück. Tempo und Stimme merkt sich dein Gerät.",
+      "👆 Tipp während des Vorlesens auf einen Absatz, um dort weiterzuhören. Formeln werden ausgesprochen (z. B. „a durch b“).",
+    ],
+  },
+  {
     id: "2026-12-01b",
     datum: "2026-12-01",
     titel: "Nächste Klausur anklickbar",

@@ -131,3 +131,12 @@ body {
   .karte { box-shadow: none !important; }
   body { background: white !important; color: black !important; padding: 0 !important; }
 }
+
+/* Vorlesen: aktueller Absatz */
+.vorlesen-aktiv {
+  background: rgb(99 102 241 / 0.13);
+  box-shadow: 0 0 0 0.3rem rgb(99 102 241 / 0.13);
+  border-radius: 0.35rem;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+[data-vorlesen] :is(p, li, h1, h2, h3, h4, tr, .formel) { scroll-margin: 6rem; }

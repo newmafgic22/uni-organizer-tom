@@ -8,6 +8,7 @@ import { abschnitte, markdown } from "@/lib/markdown";
 import { STATUS_TEXT, anzeigeName, aufgabeAlsKarte, schoenerTitel, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
 import { LernzeitMesser } from "@/components/LernzeitMesser";
+import { Vorlesen } from "@/components/Vorlesen";
 import { themaLoeschen } from "../actions";
 import { kursFarbe } from "@/lib/farben";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
@@ -75,6 +76,7 @@ export default async function Thema({
             {t.status === "fertig" && (
               <Link href={`/lernen/${t.id}/druck`} className="knopf-2 !py-1.5">Als PDF</Link>
             )}
+            {t.status === "fertig" && tab === "zusammenfassung" && <Vorlesen />}
           </p>
         </div>
 
@@ -119,7 +121,7 @@ export default async function Thema({
                     </ol>
                   </details>
                 )}
-                <article className="prosa karte min-w-0 flex-1 !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(t.zusammenfassung ?? "") }} />
+                <article data-vorlesen className="prosa karte min-w-0 flex-1 !p-5 sm:!p-7" dangerouslySetInnerHTML={{ __html: markdown(t.zusammenfassung ?? "") }} />
               </div>
             )}
             {tab === "katalog" && <Abfrage themaId={t.id} kursId={t.course_id} karten={kartenHtml(katalog.map((f) => ({ ...f, stelleThemaId: f.stelle_thema })))} />}

@@ -12,6 +12,7 @@ import { fmtDatum } from "@/lib/zeit";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { sofortBearbeiten, nochmal, altklausurenEinreihen } from "./actions";
 import { altklausurTermine } from "@/lib/altklausur";
+import { fachVon, ladeFaecher } from "@/lib/gliederung";
 
 export const dynamic = "force-dynamic";
 
@@ -40,10 +41,11 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
   const neueTitel = mitglied ? new Map<string, string>() : await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
   for (const t of themen) t.titel = neueTitel.get(t.id) ?? t.titel;
   // Lernstand je Thema: wie viele Fragen sitzen (zuletzt gewusst), wie viele geübt
-  const [{ status }, { data: kmats }] = await Promise.all([
+  const [{ status }, { data: kmats }, faecher] = await Promise.all([
     ladeWiederholen(supabase),
     // Altklausur-Dateien je Kurs (für "Altklausuren aufbereiten")
     supabase.from("materials").select("id, course_id, ordner, dateiname").or("ordner.ilike.*klausur*,dateiname.ilike.*klausur*").limit(1000),
+    ladeFaecher(supabase).catch(() => []),
   ]);
   const altOffen = new Map<string, number>();
   const themenMaterial = new Set(themen.map((t) => `${t.course_id}`));
@@ -91,6 +93,7 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                 "/lernen",
                 "/lernen/wiederholen",
                 "/lernen/wiederholen?neu=1",
+                ...faecher.flatMap((f) => [`/lernen/fach/${f.id}`, ...f.kapitel.map((k) => `/lernen/fach/${f.id}/${k.nr}`)]),
                 ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
               ]}
             />
@@ -128,6 +131,21 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
           const summe = fertig.reduce((a, t) => ({ s: a.s + (stand[t.id]?.sitzt ?? 0), n: a.n + (stand[t.id]?.n ?? 0) }), { s: 0, n: 0 });
           const p = summe.n ? Math.round((summe.s / summe.n) * 100) : 0;
           const kid = liste[0].course_id;
+          const fach = fachVon(faecher, kid);
+          // Themen nach Kapiteln der Fach-Zusammenfassung, sonst Vorlesungen/Altklausuren
+          const vorlesungen = liste.filter((t) => t.art !== "altklausur");
+          const imKapitel = new Set(fach?.kapitel.flatMap((k) => k.themen) ?? []);
+          const nachId = new Map(liste.map((t) => [t.id, t]));
+          const gruppen: [string, Zeile[], string | null][] = fach?.kapitel.length
+            ? [
+                ...fach.kapitel.map((k) => [`${k.nr}. ${k.titel}`, k.themen.map((x) => nachId.get(x)!).filter(Boolean), `/lernen/fach/${fach.id}/${k.nr}`] as [string, Zeile[], string]),
+                ["Weitere Themen", vorlesungen.filter((t) => !imKapitel.has(t.id)).sort((a, b) => natSort(a.titel, b.titel)), null],
+                ["Altklausuren", liste.filter((t) => t.art === "altklausur").sort((a, b) => natSort(a.titel, b.titel)), null],
+              ]
+            : [
+                ["Vorlesungen & Übungen", vorlesungen.sort((a, b) => natSort(a.titel, b.titel)), null],
+                ["Altklausuren", liste.filter((t) => t.art === "altklausur").sort((a, b) => natSort(a.titel, b.titel)), null],
+              ];
           return (
             <details key={kurs} open={i === 0} className="karte group !p-0 overflow-hidden">
               <summary className="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
@@ -153,7 +171,12 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
               <div className="border-t border-zinc-100 px-4 pb-3 sm:px-5 dark:border-zinc-800">
                 {fertig.length > 0 && (
                   <div className="flex flex-wrap gap-2 py-3">
-                    <Link href={`/lernen/wiederholen?neu=1&kurs=${kid}`} className="knopf !py-1.5">
+                    {fach && (
+                      <Link href={`/lernen/fach/${fach.id}`} className="knopf !py-1.5">
+                        📖 Zusammenfassung{fach.kapitel.length ? ` (${fach.kapitel.length} Kapitel)` : ""}
+                      </Link>
+                    )}
+                    <Link href={`/lernen/wiederholen?neu=1&kurs=${kid}`} className={`${fach ? "knopf-2" : "knopf"} !py-1.5`}>
                       Kurs üben
                     </Link>
                     <Link href={`/lernen/probeklausur?kurs=${kid}`} className="knopf-2 !py-1.5">
@@ -176,17 +199,18 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     <button className="knopf !py-1">Aufbereiten</button>
                   </form>
                 ) : null}
-                {[
-                  ["Vorlesungen & Übungen", liste.filter((t) => t.art !== "altklausur")],
-                  ["Altklausuren", liste.filter((t) => t.art === "altklausur")],
-                ]
-                  .filter(([, l]) => (l as Zeile[]).length)
-                  .map(([gruppe, l], _i, alle) => (
-                    <div key={gruppe as string}>
-                      {alle.length > 1 && <p className="abschnitt pb-1 pt-3">{gruppe as string}</p>}
+                {gruppen
+                  .filter(([, l]) => l.length)
+                  .map(([gruppe, l, link], _i, alle) => (
+                    <div key={gruppe}>
+                      {alle.length > 1 &&
+                        (link ? (
+                          <Link href={link} className="abschnitt block pb-1 pt-3 hover:text-accent-600 dark:hover:text-accent-400">{gruppe} ›</Link>
+                        ) : (
+                          <p className="abschnitt pb-1 pt-3">{gruppe}</p>
+                        ))}
                       <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                        {(l as Zeile[])
-                          .sort((a, b) => natSort(a.titel, b.titel))
+                        {l
                           .map((t) => {
                             const q = stand[t.id];
                             const tp = q?.n ? Math.round((q.sitzt / q.n) * 100) : 0;

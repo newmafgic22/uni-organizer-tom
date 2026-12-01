@@ -26,6 +26,7 @@ const MODUS = process.env.MODUS ?? "alle";
 const PROMPT = readFileSync(new URL("./prompt.md", import.meta.url), "utf8");
 const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.meta.url), "utf8");
 const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
+const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.meta.url), "utf8");
 
 async function oidc() {
   const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
@@ -46,7 +47,7 @@ async function app(body) {
   return j;
 }
 
-function claude(prompt, cwd) {
+function claude(prompt, cwd, ergebnisDatei = "katalog.json") {
   const r = spawnSync(
     "claude",
     ["-p", prompt, "--allowedTools", "Read,Write,Edit", "--max-turns", "60", "--output-format", "json"],
@@ -57,7 +58,7 @@ function claude(prompt, cwd) {
   try {
     info = JSON.parse(r.stdout);
   } catch {}
-  const limit = /usage limit|rate limit|limit reached|reset at|credit balance|429/i.test(out) && !existsSync(join(cwd, "katalog.json")) && !existsSync(join(cwd, "antworten.json"));
+  const limit = /usage limit|rate limit|limit reached|reset at|credit balance|429/i.test(out) && !existsSync(join(cwd, ergebnisDatei)) && !existsSync(join(cwd, "antworten.json"));
   return { ok: r.status === 0 && !info.is_error, limit, out: out.slice(-1500), kosten: info.total_cost_usd };
 }
 
@@ -74,8 +75,53 @@ if (process.argv.includes("--pruefen")) {
   process.exit(0);
 }
 
+// Zuerst Fach-Gliederungen (≤5 Kapitel je Fach): geht schnell und macht die Zusammenfassungen übersichtlich
+let gegliedert = 0;
+let limitErreicht = false;
+while (gegliedert < 6 && Date.now() < ENDE) {
+  let fach;
+  try {
+    ({ fach } = await app({ aktion: "gliederung_holen" }));
+  } catch (e) {
+    console.log("App nicht erreichbar:", e.message);
+    break;
+  }
+  if (!fach) break;
+  console.log(`\n▤ Gliederung: ${fach.name} (${fach.themen.length} Themen)`);
+  const dir = join(process.cwd(), "arbeit", `gliederung-${fach.id}`);
+  mkdirSync(join(dir, "themen"), { recursive: true });
+  const liste = [];
+  for (const [i, t] of fach.themen.entries()) {
+    const datei = `themen/${String(i + 1).padStart(2, "0")}.md`;
+    writeFileSync(join(dir, datei), t.zusammenfassung);
+    liste.push(`- \`${t.id}\` – ${t.titel} → \`${datei}\``);
+  }
+  writeFileSync(join(dir, "themen.txt"), liste.join("\n"));
+  writeFileSync(join(dir, "klausur.txt"), fach.klausur_info?.trim() || "Keine besonderen Infos zur Klausur bekannt.");
+  if (fach.bisher) writeFileSync(join(dir, "bisher.json"), JSON.stringify(fach.bisher, null, 2));
+  const c = claude(
+    PROMPT_GLIEDERUNG.replaceAll("{{KURS}}", fach.name).replaceAll("{{BISHER}}", fach.bisher ? "Es gibt schon eine Gliederung (`bisher.json`), aber neue Themen sind dazugekommen. Behalte sie möglichst bei und ordne die neuen Themen ein (Kapitel dürfen angepasst werden)." : ""),
+    dir,
+    "gliederung.json",
+  );
+  if (c.limit) {
+    console.log("Abo-Limit erreicht.");
+    if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+    limitErreicht = true;
+    break;
+  }
+  try {
+    if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
+    const r = await app({ aktion: "gliederung_ergebnis", id: fach.id, gliederung: leseJson(join(dir, "gliederung.json")) });
+    gegliedert++;
+    console.log(`✓ ${r.kapitel} Kapitel`);
+  } catch (e) {
+    console.log("✗", e.message);
+  }
+}
+
 let erledigt = 0;
-while (erledigt < MAX_THEMEN && Date.now() < ENDE) {
+while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
   let themen;
   try {
     ({ themen } = await app({ aktion: "holen", anzahl: 1, modus: MODUS }));
@@ -151,7 +197,7 @@ while (erledigt < MAX_THEMEN && Date.now() < ENDE) {
 }
 // Gemeldete Fragen korrigieren (nach den neuen Themen, solange Zeit und Limit reichen)
 let korrigiert = 0;
-while (korrigiert < 20 && Date.now() < ENDE) {
+while (!limitErreicht && korrigiert < 20 && Date.now() < ENDE) {
   let thema;
   try {
     ({ thema } = await app({ aktion: "meldungen_holen" }));
@@ -190,4 +236,4 @@ while (korrigiert < 20 && Date.now() < ENDE) {
     break;
   }
 }
-console.log(`\n${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);
+console.log(`\n${gegliedert} Gliederung(en), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);

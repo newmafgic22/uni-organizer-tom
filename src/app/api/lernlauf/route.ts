@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
 import { altklausurTermine, istLoesung, vorlesungFinden } from "@/lib/altklausur";
+import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
 // Schnittstelle für den Lernlauf (GitHub Actions).
@@ -43,7 +44,8 @@ export async function POST(req: NextRequest) {
     const { count } = await db.from("lernthemen").select("id", { count: "exact", head: true }).eq("status", "wartet").lt("versuche", 3);
     // gemeldete Fragen zählen mit, damit der Lernlauf auch dafür startet
     const { count: meldungen } = await db.from("meldungen").select("id", { count: "exact", head: true }).eq("status", "offen");
-    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0), themen: count ?? 0, meldungen: meldungen ?? 0 });
+    const gliederungen = (await offeneGliederungen(db).catch(() => [])).length;
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen });
   }
 
   if (body?.aktion === "holen") {
@@ -156,6 +158,44 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body?.aktion === "gliederung_holen") {
+    // ein Fach, dessen Themen fertig sind, aber noch nicht (vollständig) in Kapitel gegliedert
+    const offen = await offeneGliederungen(db).catch(() => []);
+    const f = offen[0];
+    if (!f) return NextResponse.json({ fach: null });
+    await db.from("courses").update({ gliederung_at: new Date().toISOString() }).eq("id", f.id);
+    const { data: ks } = await db.from("courses").select("klausur_info").in("id", f.kursIds);
+    const { data: ts } = await db.from("lernthemen").select("id, titel, zusammenfassung").in("id", f.themen);
+    const themen = (ts ?? [])
+      .map((t) => ({ id: t.id, titel: schoenerTitel(t.titel, t.zusammenfassung), zusammenfassung: t.zusammenfassung ?? "" }))
+      .sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
+    return NextResponse.json({
+      fach: { id: f.id, name: f.name, klausur_info: (ks ?? []).map((k) => k.klausur_info).filter(Boolean).join("\n\n"), themen, bisher: f.bisher },
+    });
+  }
+
+  if (body?.aktion === "gliederung_ergebnis") {
+    try {
+      const id = String(body.id);
+      const offen = await offeneGliederungen(db, true);
+      const f = offen.find((x) => x.id === id);
+      if (!f) throw new Error("Fach nicht gefunden");
+      const g = pruefeGliederung(body.gliederung, new Set(f.themen));
+      if (!g) throw new Error("Gliederung ungültig");
+      const drin = new Set(g.kapitel.flatMap((k) => k.themen));
+      const fehlen = f.themen.filter((t) => !drin.has(t));
+      if (fehlen.length > Math.max(1, f.themen.length / 10)) throw new Error(`${fehlen.length} Themen fehlen in der Gliederung`);
+      // einzelne vergessene Themen ins letzte Kapitel, damit nichts verloren geht
+      if (fehlen.length) g.kapitel[g.kapitel.length - 1].themen.push(...fehlen);
+      await db.from("courses").update({ gliederung: null }).in("id", f.kursIds).neq("id", id);
+      const { error } = await db.from("courses").update({ gliederung: g, gliederung_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, kapitel: g.kapitel.length });
+    } catch (e) {
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
   if (body?.aktion === "meldungen_holen") {
     // ein Thema mit offenen Meldungen samt Fragen und Vorlesungstext
     await db.from("meldungen").update({ status: "offen" }).eq("status", "laeuft").lt("created_at", new Date(Date.now() - 3 * 3600_000).toISOString());
@@ -208,6 +248,44 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ fehler: "unbekannte aktion" }, { status: 400 });
+}
+
+/**
+ * Fächer, die eine (neue) Kapitel-Gliederung brauchen: mind. 3 fertige Themen, keine Vorlesung mehr in der Warteschlange,
+ * und fertige Themen, die noch in keinem Kapitel stehen. Pro neuem Stand nur ein Versuch (gliederung_at), nach Fehlern frühestens nach 6 Stunden wieder.
+ * Reihenfolge: nach Klausurtermin. Mit `alle` auch Fächer, die gerade bearbeitet werden (für das Ergebnis).
+ */
+async function offeneGliederungen(db: ReturnType<typeof createAdminClient>, alle = false) {
+  const { data: kurse, error } = await db.from("courses").select("id, user_id, name, gliederung, gliederung_at");
+  if (error) return []; // Spalte gliederung fehlt noch (Migration 0012)
+  const { data: themen } = await db.from("lernthemen").select("id, titel, course_id, status, art, klausur_am, fertig_at").neq("art", "altklausur");
+  const ergebnis: { id: string; name: string; kursIds: string[]; themen: string[]; bisher: unknown; klausur: string }[] = [];
+  for (const u of new Set((kurse ?? []).map((k) => k.user_id))) {
+    const ks = (kurse ?? []).filter((k) => k.user_id === u);
+    const ts = (themen ?? []).filter((t) => ks.some((k) => k.id === t.course_id));
+    const faecher = faecherBauen(ks, ts.filter((t) => t.status === "fertig"));
+    for (const f of faecher) {
+      const eigene = ts.filter((t) => f.kursIds.includes(t.course_id));
+      const fertig = eigene.filter((t) => t.status === "fertig");
+      if (fertig.length < 3) continue;
+      if (!alle && eigene.some((t) => t.status === "wartet" || t.status === "laeuft")) continue;
+      const k = ks.find((x) => x.id === f.id)!;
+      const versuch = k.gliederung_at ? new Date(k.gliederung_at).getTime() : 0;
+      const neuestes = Math.max(...fertig.map((t) => (t.fertig_at ? new Date(t.fertig_at).getTime() : 0)));
+      const braucht = !f.hatGliederung || f.rest.length > 0;
+      const darf = !versuch || versuch < neuestes || (!f.hatGliederung && versuch < Date.now() - 6 * 3600_000);
+      if (!alle && !(braucht && darf)) continue;
+      ergebnis.push({
+        id: f.id,
+        name: f.name,
+        kursIds: f.kursIds,
+        themen: fertig.map((t) => t.id),
+        bisher: ks.map((x) => x.gliederung).find(Boolean) ?? null,
+        klausur: eigene.map((t) => t.klausur_am).filter(Boolean).sort()[0] ?? "9999",
+      });
+    }
+  }
+  return ergebnis.sort((a, b) => a.klausur.localeCompare(b.klausur));
 }
 
 /** Fertige Vorlesungsthemen derselben Klausur (Vorlesung und Übungsgruppe sind oft eigene Kurse) */

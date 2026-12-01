@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-01d",
+    datum: "2026-12-01",
+    titel: "Steckbrief für jeden Kurs",
+    punkte: [
+      "📋 Jedes Fach unter „Lernen“ hat jetzt oben einen Steckbrief: ECTS, Arbeitsaufwand, Klausurtermin mit Countdown, Dauer, Punkte, Hilfsmittel, Prüfer und Anzahl der Vorlesungen.",
+      "📏 Dazu die Regeln für alle Prüfungen: wie oft man eine Klausur schreiben darf (inkl. Joker) und was für die Orientierungsprüfung zählt.",
+      "🗂️ Neu unter Lernen → „Kurs-Fakten“: alle Klausuren auf einen Blick und wie viele ECTS du nach den Klausuren hättest.",
+      "🔎 Alles mit Quelle (Modulkatalog, Prüfungsordnung, Portal2, Folien). Was nirgends steht, ist als „unbekannt“ markiert.",
+    ],
+    link: { href: "/lernen/fakten", label: "Kurs-Fakten ansehen" },
+  },
+  {
     id: "2026-12-01c",
     datum: "2026-12-01",
     titel: "Zusammenfassungen vorlesen lassen",

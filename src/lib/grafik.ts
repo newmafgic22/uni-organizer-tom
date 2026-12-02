@@ -458,7 +458,9 @@ function diagrammSvg(d: Diagramm, titel: string, eigenstaendig: boolean): string
   const unten: string[] = [];
   const oben: string[] = [];
 
-  // Raster und Zahlen
+  // Raster und Zahlen (Zahlen werden am Ende gesetzt, außer wo eine eigene Achsenbeschriftung steht)
+  const zahlenX: { pos: number; text: string }[] = [];
+  const zahlenY: { pos: number; text: string }[] = [];
   const xs = d.x.zahlen ? (d.x.schritt ?? schoeneSchritte(xb[0], xb[1])) : 0;
   const ys = d.y.zahlen ? (d.y.schritt ?? schoeneSchritte(yb[0], yb[1])) : 0;
   if (xs > 0)
@@ -466,14 +468,14 @@ function diagrammSvg(d: Diagramm, titel: string, eigenstaendig: boolean): string
       if (Math.abs(v - ax0) < 1e-9 && ay0 === 0 && ax0 === 0) continue;
       if (d.raster) unten.push(`<line x1="${r1(px(v))}" y1="${T}" x2="${r1(px(v))}" y2="${H - B}" class="g-raster"/>`);
       unten.push(`<line x1="${r1(px(v))}" y1="${r1(py(ay0) - 3)}" x2="${r1(px(v))}" y2="${r1(py(ay0) + 3)}" class="g-achse"/>`);
-      oben.push(`<text x="${r1(px(v))}" y="${r1(py(ay0) + 16)}" text-anchor="middle" class="g-zahl">${zahlText(v)}</text>`);
+      zahlenX.push({ pos: px(v), text: zahlText(v) });
     }
   if (ys > 0)
     for (let v = Math.ceil(yb[0] / ys) * ys; v <= yb[1] + 1e-9; v += ys) {
       if (Math.abs(v - ay0) < 1e-9 && ay0 === 0 && ax0 === 0) continue;
       if (d.raster) unten.push(`<line x1="${L}" y1="${r1(py(v))}" x2="${W - Rr}" y2="${r1(py(v))}" class="g-raster"/>`);
       unten.push(`<line x1="${r1(px(ax0) - 3)}" y1="${r1(py(v))}" x2="${r1(px(ax0) + 3)}" y2="${r1(py(v))}" class="g-achse"/>`);
-      oben.push(`<text x="${r1(px(ax0) - 7)}" y="${r1(py(v) + 4)}" text-anchor="end" class="g-zahl">${zahlText(v)}</text>`);
+      zahlenY.push({ pos: py(v), text: zahlText(v) });
     }
   if (ax0 === 0 && ay0 === 0 && (xs > 0 || ys > 0)) oben.push(`<text x="${r1(px(0) - 6)}" y="${r1(py(0) + 15)}" text-anchor="end" class="g-zahl">0</text>`);
 
@@ -585,14 +587,19 @@ function diagrammSvg(d: Diagramm, titel: string, eigenstaendig: boolean): string
   }
   for (const m of d.x.marken ?? []) achsTexteX.push({ x: px(R.zahl(m.wert, "Achsenmarke")), text: m.text });
   for (const m of d.y.marken ?? []) achsTexteY.push({ y: py(R.zahl(m.wert, "Achsenmarke")), text: m.text });
+  const nah = (a: number, b: number) => Math.abs(a - b) < 12;
   for (const a of achsTexteX) {
+    const statt = zahlenX.some((z) => nah(z.pos, a.x));
     unten.push(`<line x1="${r1(a.x)}" y1="${r1(py(ay0) - 3)}" x2="${r1(a.x)}" y2="${r1(py(ay0) + 3)}" class="g-achse"/>`);
-    oben.push(`<text x="${r1(a.x)}" y="${r1(py(ay0) + (xs > 0 ? 30 : 17))}" text-anchor="middle" class="g-text">${beschriftung(a.text)}</text>`);
+    oben.push(`<text x="${r1(a.x)}" y="${r1(py(ay0) + (xs > 0 && !statt ? 30 : 17))}" text-anchor="middle" class="g-text">${beschriftung(a.text)}</text>`);
   }
   for (const a of achsTexteY) {
+    const statt = zahlenY.some((z) => nah(z.pos, a.y));
     unten.push(`<line x1="${r1(px(ax0) - 3)}" y1="${r1(a.y)}" x2="${r1(px(ax0) + 3)}" y2="${r1(a.y)}" class="g-achse"/>`);
-    oben.push(`<text x="${r1(px(ax0) - (ys > 0 ? 26 : 7))}" y="${r1(a.y + 4)}" text-anchor="end" class="g-text">${beschriftung(a.text)}</text>`);
+    oben.push(`<text x="${r1(px(ax0) - (ys > 0 && !statt ? 26 : 7))}" y="${r1(a.y + 4)}" text-anchor="end" class="g-text">${beschriftung(a.text)}</text>`);
   }
+  for (const z of zahlenX) if (!achsTexteX.some((a) => nah(a.x, z.pos))) oben.push(`<text x="${r1(z.pos)}" y="${r1(py(ay0) + 16)}" text-anchor="middle" class="g-zahl">${z.text}</text>`);
+  for (const z of zahlenY) if (!achsTexteY.some((a) => nah(a.y, z.pos))) oben.push(`<text x="${r1(px(ax0) - 7)}" y="${r1(z.pos + 4)}" text-anchor="end" class="g-zahl">${z.text}</text>`);
 
   // Texte
   for (const t of d.texte ?? []) {

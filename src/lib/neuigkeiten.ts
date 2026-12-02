@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-02c",
+    datum: "2026-12-02",
+    titel: "VWL hat jetzt Grafiken",
+    punkte: [
+      "📈 Alle VWL-Themen haben Grafiken bekommen, zum Beispiel Monopol mit Wohlfahrtsverlust, Höchst- und Mindestpreis, AS-AD-Schocks und Cournot. Alle Zahlen und Flächen sind nachgerechnet.",
+      "🧭 Die wichtigsten stehen gesammelt im Kapitel-Überblick.",
+      "🔢 Achsen zeigen die markierten Werte jetzt ohne doppelte Zahlen.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-02b",
     datum: "2026-12-02",
     titel: "Grafiken in den Zusammenfassungen",

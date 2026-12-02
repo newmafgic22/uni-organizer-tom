@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-02d",
+    datum: "2026-12-02",
+    titel: "Taschenrechner für Analysis",
+    punkte: [
+      "🧮 In den Kurs-Fakten zu Analysis steht jetzt, welche Taschenrechner erlaubt sind und welche nicht.",
+      "⚠️ Wichtig: Der TI-30X Plus MathPrint ist in Analysis verboten. Erlaubt sind z. B. Casio FX-82MS-2 oder TI-30 eco RS.",
+    ],
+    link: { href: "/lernen/fakten", label: "Zu den Kurs-Fakten" },
+  },
+  {
     id: "2026-12-02c",
     datum: "2026-12-02",
     titel: "VWL hat jetzt Grafiken",

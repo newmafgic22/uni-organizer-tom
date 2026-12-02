@@ -98,7 +98,9 @@ const STECKBRIEFE: { passt: RegExp; s: Steckbrief }[] = [
       klausur: [
         { label: "Aufbau", wert: "25 Multiple-Choice-Fragen, Präsenzklausur", quelle: "Einführung Analysis 26" },
         { label: "Punkte", wert: "unbekannt" },
-        { label: "Hilfsmittel", wert: "unbekannt (im ILIAS-Kurs gibt es einen Ordner „Taschenrechner“)" },
+        { label: "Hilfsmittel", wert: "Taschenrechner ohne Ableitungen, Integrale, Gleichungssysteme/Matrizen, Wertetabellen und Grenzwerte, nicht programmierbar", quelle: "TaschenrechnerAnalysis26.pdf" },
+        { label: "Erlaubte Rechner", wert: "Casio FX-82MS-2, Casio FX-82MS, Sharp EL-W531XG, TI-30 eco RS, TI-30X, TI-34 MultiView, Genie 82 SC", quelle: "TaschenrechnerAnalysis26.pdf" },
+        { label: "Verboten (Auswahl)", wert: "u. a. TI-30X Plus MathPrint, TI-30X Plus MultiView, TI-30X Pro MathPrint, Casio fx-82/85/87/991 DE X bzw. ClassWiz, fx-82 ES Plus, fx-350 ES Plus", quelle: "TaschenrechnerAnalysis26.pdf" },
       ],
       kurs: [
         { label: "Vorlesungen", wert: "6 Foliensätze (Lec 0 bis 5) plus Einführung, Di digital und Do in Präsenz, dazu Videos", quelle: "ILIAS-Ordner Vorlesungsfolien" },

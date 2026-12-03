@@ -1,4 +1,5 @@
 // Gemeinsam lernen: Rangliste, Abzeichen und Vergleich je Fach. Reine Funktionen (getestet in tests/gruppe.test.ts).
+import { stufenAbzeichen, type StufenAbzeichen, type Werte } from "./spiel.ts";
 
 export type Mitglied = { id: string; name: string; ich: boolean; besitzer: boolean; zuletzt: string | null };
 export type TagZeile = { user_id: string; tag: string; course_id: string; richtig: number; teilweise: number; falsch: number };
@@ -27,9 +28,7 @@ export function anzeigeName(m: { vorname: string | null; email: string | null; b
   return teil ? teil[0].toUpperCase() + teil.slice(1) : "Mitglied";
 }
 
-export type Abzeichen = { id: string; emoji: string; titel: string; text: string; hat: boolean; /** z. B. "32/100" */ stand?: string };
-
-/** Zusatzwerte je Person für Abzeichen (aus Duellen, Uhrzeiten, Fächern, Lernzeit) */
+/** Zusatzwerte je Person für Abzeichen (aus Duellen, Uhrzeiten, Fächern, Lernzeit, Tages-Quiz, Challenges, Bossen) */
 export type Extras = {
   /** Antworten zwischen 0 und 5 Uhr */
   nacht: number;
@@ -45,77 +44,43 @@ export type Extras = {
   bestesFach: number;
   /** meiste Lernzeit an einem Tag (Sekunden) */
   lernzeitBesterTag: number;
+  /** Tages-Quiz mit 3 von 3 */
+  quizPerfekt: number;
+  /** geschaffte Wochen-Challenges */
+  challenges: number;
+  /** zerschlagene Boss-Herzen */
+  bossHerzen: number;
 };
-export const KEINE_EXTRAS: Extras = { nacht: 0, frueh: 0, perfekt: 0, blitz: 0, duelle: 0, bestesFach: 0, lernzeitBesterTag: 0 };
+export const KEINE_EXTRAS: Extras = { nacht: 0, frueh: 0, perfekt: 0, blitz: 0, duelle: 0, bestesFach: 0, lernzeitBesterTag: 0, quizPerfekt: 0, challenges: 0, bossHerzen: 0 };
 
-const stand = (ist: number, ziel: number) => `${Math.min(ist, ziel).toLocaleString("de-DE")}/${ziel.toLocaleString("de-DE")}`;
-
-/** Alle Abzeichen mit Fortschritt */
-export function abzeichenVon(p: {
-  fragenGesamt: number;
-  besterTag: number;
-  serie: number;
-  fragenWoche: number;
-  quoteWoche: number | null;
-  siege: number;
-  besteWoche: number;
-  faecherWoche: number;
-  faecherGesamt: number;
-  e: Extras;
-}): Abzeichen[] {
-  const { e } = p;
-  const a = (id: string, emoji: string, titel: string, text: string, ist: number, ziel: number, zeigeStand = true): Abzeichen => ({
-    id,
-    emoji,
-    titel,
-    text,
-    hat: ist >= ziel,
-    stand: zeigeStand && ist < ziel ? stand(ist, ziel) : undefined,
-  });
-  return [
-    // Fleiß
-    a("start", "🌱", "Losgelegt", "Erste 50 Fragen beantwortet", p.fragenGesamt, 50),
-    a("tausend", "📚", "Bücherwurm", "1.000 Fragen beantwortet", p.fragenGesamt, 1000),
-    a("lexikon", "🧠", "Wandelndes Lexikon", "5.000 Fragen beantwortet", p.fragenGesamt, 5000),
-    a("marathon", "💯", "Marathon", "100 Fragen an einem Tag", p.besterTag, 100),
-    a("ultra", "🏃", "Ultramarathon", "250 Fragen an einem Tag", p.besterTag, 250),
-    a("woche", "🗓️", "Wochenkrieger", "500 Fragen in einer Woche", p.besteWoche, 500),
-    a("sitzfleisch", "🪑", "Sitzfleisch", "2 Stunden Lernzeit an einem Tag", Math.floor(e.lernzeitBesterTag / 60), 120),
-    // Dranbleiben
-    a("serie", "🔥", "Dranbleiber", `7 Tage am Stück mind. ${SERIE_MIN} Fragen`, p.serie, 7),
-    a("serie14", "☄️", "Nicht zu stoppen", `14 Tage am Stück mind. ${SERIE_MIN} Fragen`, p.serie, 14),
-    a("nacht", "🦉", "Nachteule", "50 Fragen zwischen Mitternacht und 5 Uhr", e.nacht, 50),
-    a("frueh", "🐦", "Frühaufsteher", "50 Fragen zwischen 5 und 8 Uhr", e.frueh, 50),
-    // Können
-    a("treffer", "🎯", "Scharfschütze", "Diese Woche ≥ 80 % Treffer (mind. 50 Fragen)", p.fragenWoche >= 50 && (p.quoteWoche ?? 0) >= 80 ? 1 : 0, 1, false),
-    a("allrounder", "🧭", "Allrounder", "In einer Woche in 5 verschiedenen Fächern geübt", p.faecherWoche, 5),
-    a("rundreise", "🌍", "Rundreise", "In 6 Fächern jeweils geübt", p.faecherGesamt, 6),
-    a("fach50", "🥉", "Fach-Kenner", "In einem Fach sitzt die Hälfte der Fragen", e.bestesFach, 50),
-    a("fach80", "🎓", "Fach-Profi", "In einem Fach sitzen 80 % der Fragen", e.bestesFach, 80),
-    // Duelle
-    a("duell1", "🤺", "Herausforderer", "Erstes Quizduell gespielt", e.duelle, 1),
-    a("duell", "⚔️", "Duellant", "Erstes Quizduell gewonnen", p.siege, 1),
-    a("koenig", "👑", "Quizkönig", "10 Quizduelle gewonnen", p.siege, 10),
-    a("perfekt", "💎", "Lupenrein", "Ein Quizduell mit allen Fragen gewusst", e.perfekt, 1),
-    a("blitz", "⚡", "Blitzmerker", "10× Multiple Choice im Duell in unter 3 Sekunden gewusst", e.blitz, 10),
-  ];
-}
+/** Bonus-XP (Challenges, Tages-Quiz, Boss-Herzen) mit Tag, damit sie in Woche, Saison und Level zählen */
+export type Bonus = { tag: string; xp: number; grund: string };
 
 export type Platz = {
   mitglied: Mitglied;
+  /** XP dieser Woche inkl. Bonus */
   xpWoche: number;
+  bonusWoche: number;
+  /** XP insgesamt inkl. Bonus (= Level) */
   xpGesamt: number;
   fragenWoche: number;
   fragenGesamt: number;
   /** Trefferquote der Woche in % (teilweise = halb), null ohne Antworten */
   quoteWoche: number | null;
+  /** Trefferquote insgesamt */
+  quoteGesamt: number | null;
   lernzeitWoche: number;
+  lernzeitGesamt: number;
   serie: number;
+  besteSerie: number;
   besterTag: number;
   siege: number;
   /** XP je Tag Mo–So der aktuellen Woche */
   woche: number[];
-  abzeichen: Abzeichen[];
+  /** XP je Tag (alle Tage, inkl. Bonus) */
+  xpProTag: Map<string, number>;
+  abzeichen: StufenAbzeichen[];
+  werte: Werte;
 };
 
 /** Tage in Folge mit mind. SERIE_MIN Fragen; heute zählt mit, sobald erreicht (sonst endet die Serie gestern) */
@@ -129,6 +94,22 @@ export function lernSerie(fragenProTag: Map<string, number>, heute: string) {
   return n;
 }
 
+/** Längste Serie überhaupt */
+export function besteSerie(fragenProTag: Map<string, number>) {
+  const tage = [...fragenProTag].filter(([, n]) => n >= SERIE_MIN).map(([t]) => t).sort();
+  let best = 0;
+  let lauf = 0;
+  let vorher = "";
+  for (const t of tage) {
+    lauf = vorher && plusTage(vorher, 1) === t ? lauf + 1 : 1;
+    best = Math.max(best, lauf);
+    vorher = t;
+  }
+  return best;
+}
+
+const montagVon = (tag: string) => plusTage(tag, -((new Date(`${tag}T12:00:00Z`).getUTCDay() + 6) % 7));
+
 export function rangliste(
   mitglieder: Mitglied[],
   tage: TagZeile[],
@@ -137,6 +118,7 @@ export function rangliste(
   heute: string,
   montag: string,
   extras: Map<string, Extras> = new Map(),
+  bonus: Map<string, Bonus[]> = new Map(),
 ): Platz[] {
   const wochenTage = Array.from({ length: 7 }, (_, i) => plusTage(montag, i));
   return mitglieder.map((m) => {
@@ -148,50 +130,67 @@ export function rangliste(
       proTag.set(t.tag, (proTag.get(t.tag) ?? 0) + fragenVon(t));
       xpTag.set(t.tag, (xpTag.get(t.tag) ?? 0) + xpVon(t));
     }
+    const meinBonus = bonus.get(m.id) ?? [];
+    for (const b of meinBonus) xpTag.set(b.tag, (xpTag.get(b.tag) ?? 0) + b.xp);
     const fragenWoche = woche.reduce((s, t) => s + fragenVon(t), 0);
     const punkteWoche = woche.reduce((s, t) => s + t.richtig + t.teilweise / 2, 0);
     const fragenGesamt = meine.reduce((s, t) => s + fragenVon(t), 0);
+    const punkteGesamt = meine.reduce((s, t) => s + t.richtig + t.teilweise / 2, 0);
     const quoteWoche = fragenWoche ? Math.round((punkteWoche / fragenWoche) * 100) : null;
     const serie = lernSerie(proTag, heute);
     const besterTag = Math.max(0, ...proTag.values());
     const s = siege.get(m.id) ?? 0;
-    // beste Woche (Montag bis Sonntag) und Fächer
-    const wochen = new Map<string, number>();
+    // je Woche (Montag bis Sonntag): Fragen, Treffer, Fächer
+    const wochen = new Map<string, { fragen: number; punkte: number; faecher: Map<string, number> }>();
     for (const t of meine) {
-      const d = new Date(`${t.tag}T12:00:00Z`);
-      const mo = plusTage(t.tag, -((d.getUTCDay() + 6) % 7));
-      wochen.set(mo, (wochen.get(mo) ?? 0) + fragenVon(t));
+      const mo = montagVon(t.tag);
+      const w = wochen.get(mo) ?? { fragen: 0, punkte: 0, faecher: new Map() };
+      w.fragen += fragenVon(t);
+      w.punkte += t.richtig + t.teilweise / 2;
+      w.faecher.set(t.course_id, (w.faecher.get(t.course_id) ?? 0) + fragenVon(t));
+      wochen.set(mo, w);
     }
-    const faecher = (l: TagZeile[]) => {
-      const n = new Map<string, number>();
-      for (const t of l) n.set(t.course_id, (n.get(t.course_id) ?? 0) + fragenVon(t));
-      return [...n.values()].filter((x) => x >= 10).length;
-    };
-    const abzeichen = abzeichenVon({
+    const e = extras.get(m.id) ?? KEINE_EXTRAS;
+    const werte: Werte = {
       fragenGesamt,
       besterTag,
-      serie,
-      fragenWoche,
-      quoteWoche,
+      besteWoche: Math.max(0, ...[...wochen.values()].map((w) => w.fragen)),
+      lernzeitBesterTagMin: Math.floor(e.lernzeitBesterTag / 60),
+      besteSerie: besteSerie(proTag),
+      nacht: e.nacht,
+      frueh: e.frueh,
+      scharfWochen: [...wochen.values()].filter((w) => w.fragen >= 50 && (w.punkte / w.fragen) * 100 >= 80).length,
+      faecherWoche: Math.max(0, ...[...wochen.values()].map((w) => [...w.faecher.values()].filter((x) => x >= 10).length)),
+      bestesFach: e.bestesFach,
+      duelle: e.duelle,
       siege: s,
-      besteWoche: Math.max(0, ...wochen.values()),
-      faecherWoche: faecher(woche),
-      faecherGesamt: faecher(meine),
-      e: extras.get(m.id) ?? KEINE_EXTRAS,
-    });
+      perfekt: e.perfekt,
+      blitz: e.blitz,
+      quizPerfekt: e.quizPerfekt,
+      challenges: e.challenges,
+      bossHerzen: e.bossHerzen,
+    };
+    const bonusWoche = meinBonus.filter((b) => b.tag >= montag).reduce((x, b) => x + b.xp, 0);
+    const meineZeiten = zeiten.filter((z) => z.user_id === m.id);
     return {
       mitglied: m,
-      xpWoche: woche.reduce((s2, t) => s2 + xpVon(t), 0),
-      xpGesamt: meine.reduce((s2, t) => s2 + xpVon(t), 0),
+      xpWoche: woche.reduce((s2, t) => s2 + xpVon(t), 0) + bonusWoche,
+      bonusWoche,
+      xpGesamt: meine.reduce((s2, t) => s2 + xpVon(t), 0) + meinBonus.reduce((x, b) => x + b.xp, 0),
       fragenWoche,
       fragenGesamt,
       quoteWoche,
-      lernzeitWoche: zeiten.filter((z) => z.user_id === m.id && z.tag >= montag).reduce((s2, z) => s2 + z.sekunden, 0),
+      quoteGesamt: fragenGesamt ? Math.round((punkteGesamt / fragenGesamt) * 100) : null,
+      lernzeitWoche: meineZeiten.filter((z) => z.tag >= montag).reduce((s2, z) => s2 + z.sekunden, 0),
+      lernzeitGesamt: meineZeiten.reduce((s2, z) => s2 + z.sekunden, 0),
       serie,
+      besteSerie: werte.besteSerie,
       besterTag,
       siege: s,
       woche: wochenTage.map((t) => xpTag.get(t) ?? 0),
-      abzeichen,
+      xpProTag: xpTag,
+      abzeichen: stufenAbzeichen(werte),
+      werte,
     };
   });
 }

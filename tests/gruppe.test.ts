@@ -28,10 +28,11 @@ test("Rangliste: XP, Woche, Quote, Abzeichen", () => {
   assert.equal(t.quoteWoche, 73); // (10 + 1) / 15
   assert.equal(t.lernzeitWoche, 600);
   assert.deepEqual(t.woche, [116, 0, 0, 0, 0, 0, 0]);
-  assert.ok(t.abzeichen.find((a) => a.id === "marathon")!.hat);
+  assert.equal(t.abzeichen.find((a) => a.id === "marathon")!.stufe, 2); // 100 Fragen an einem Tag
+  assert.equal(t.abzeichen.find((a) => a.id === "buecher")!.stufe, 1);
   assert.equal(f.quoteWoche, 100);
-  assert.ok(f.abzeichen.find((a) => a.id === "duell")!.hat);
-  assert.ok(!t.abzeichen.find((a) => a.id === "duell")!.hat);
+  assert.equal(f.abzeichen.find((a) => a.id === "siege")!.stufe, 1);
+  assert.equal(t.abzeichen.find((a) => a.id === "siege")!.stufe, 0);
 });
 
 const l = (user_id: string, nr: number, bewertung: string) => ({ user_id, thema_id: "th", art: "katalog", nr, bewertung, created_at: "2026-12-01T10:00:00Z" });

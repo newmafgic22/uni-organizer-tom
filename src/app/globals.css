@@ -218,3 +218,10 @@ a.begriff:hover, a.begriff:focus-visible { color: var(--color-accent-700); backg
 @keyframes duell-ping { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
 .duell-ping { animation: duell-ping 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .duell-zahl, .duell-punkte, .duell-konfetti, .duell-ping { animation: none; } }
+
+/* Gamification: Boss atmet, Einblendung unten rechts gleitet rein */
+@keyframes boss-atmen { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.06) rotate(-2deg); } }
+.boss-atmen { animation: boss-atmen 3s ease-in-out infinite; }
+@keyframes hinweis-rein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.hinweis-rein { animation: hinweis-rein 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .boss-atmen, .hinweis-rein { animation: none; } }

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { bewertungsPrompt, kiAntwortLesen, MAX_ANTWORT } from "@/lib/bewerten";
 
 // Eigene Antwort bei offenen Fragen von einer KI bewerten lassen.
-// Anbieter: Google Gemini (Gratis-Kontingent, Env GEMINI_API_KEY), sonst Claude API (Env ANTHROPIC_API_KEY) als Reserve.
+// Anbieter: Google Gemini (Gratis-Kontingent, Env GEMINI_API_KEY, in Vercel seit 03.12. gesetzt), sonst Claude API (Env ANTHROPIC_API_KEY) als Reserve.
 
 const clean = (s?: string) => s?.trim().replace(/^["']|["']$/g, "") || undefined;
 const GEMINI_KEY = clean(process.env.GEMINI_API_KEY);

@@ -3,9 +3,11 @@ import { Nav } from "@/components/Nav";
 import { Avatar, PERSONEN_FARBEN } from "@/components/Avatar";
 import { LevelBalken } from "@/components/Spiel";
 import { ProfilEditor } from "@/components/ProfilEditor";
+import { NoteLoeschen, NotenEingabe, NotenTeilen } from "@/components/NotenEingabe";
 import { requireUser } from "@/lib/supabase/server";
 import { ladeSpielstand } from "@/lib/spielDaten";
 import { anzeigeName } from "@/lib/lernen";
+import { GESAMT_ECTS, ORIENTIERUNG_ECTS, alleSteckbriefe } from "@/lib/steckbrief";
 import { dauer } from "@/lib/fortschritt";
 import { plusTage } from "@/lib/zeit";
 import { STUFEN, STUFEN_KLASSE, freischaltungen, profilBereinigen, stufenName } from "@/lib/spiel";
@@ -44,6 +46,32 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
   const { data: noten } = eigen ? await supabase.from("pruefungen").select("nummer, titel, note, ects, status").eq("user_id", user.id).not("note", "is", null) : { data: [] };
   const schnitt = (noten ?? []).find((n) => /-K$/.test(n.nummer));
   const einzelnoten = (noten ?? []).filter((n) => /-P$/.test(n.nummer));
+
+  // Noten von Hand (z. B. ohne Portal2-Sync)
+  const { data: hand } = eigen ? await supabase.from("eigene_noten").select("id, titel, note, ects").eq("user_id", user.id).order("created_at") : { data: [] };
+  const { data: einst } = eigen ? await supabase.from("user_settings").select("noten_teilen").eq("user_id", user.id).maybeSingle() : { data: null };
+  const teilt = !!(einst as { noten_teilen?: boolean } | null)?.noten_teilen;
+  const handNoten = (hand ?? []) as { id: string; titel: string; note: number; ects: number }[];
+  type NotenZeile = { key: string; titel: string; note: number; ects: number; id?: string };
+  const alleNoten: NotenZeile[] = [
+    ...einzelnoten.map((n) => ({ key: n.nummer as string, titel: anzeigeName(n.titel as string), note: Number(n.note), ects: Number(n.ects ?? 0) })),
+    ...handNoten.map((n) => ({ key: n.id, id: n.id, titel: n.titel, note: Number(n.note), ects: Number(n.ects) })),
+  ];
+  const bestanden = alleNoten.filter((n) => n.note <= 4);
+  const ectsBestanden = bestanden.reduce((x, n) => x + n.ects, 0);
+  // Portal2-Kontostand nehmen, wenn es keine Noten von Hand gibt; sonst selbst rechnen (nach ECTS gewichtet)
+  const ectsDa = handNoten.length ? ectsBestanden : Number(schnitt?.ects ?? 0) || ectsBestanden;
+  const schnittWert = !handNoten.length && schnitt ? Number(schnitt.note) : ectsBestanden ? Math.floor((bestanden.reduce((x, n) => x + n.note * n.ects, 0) / ectsBestanden) * 10) / 10 : null;
+
+  // ECTS: diesen Semester angemeldete Klausuren (ohne schon bestandene)
+  const { data: anm } = eigen ? await supabase.from("pruefungen").select("titel, beginn").eq("user_id", user.id).eq("angemeldet", true) : { data: [] };
+  const bestandenTitel = alleNoten.map((n) => n.titel);
+  const geplant = alleSteckbriefe().flatMap((s) => {
+    const p2 = (anm ?? []).find((a) => s.portal2.test(a.titel as string));
+    if (!p2 || bestandenTitel.some((t) => s.portal2.test(t))) return [];
+    return [{ name: s.code ? `${s.code} ${s.modul}` : s.modul, ects: s.ects, beginn: p2.beginn as string | null }];
+  });
+  const ectsGeplant = geplant.reduce((s, g) => s + g.ects, 0);
 
   // XP der letzten 14 Tage
   const tage = Array.from({ length: 14 }, (_, i) => plusTage(st.heute, i - 13));
@@ -148,32 +176,90 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
           </section>
         </div>
 
+        {/* Studium: ECTS-Leiste (nur eigene) */}
+        {eigen && (
+          <section className="karte flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="abschnitt">Studium</h2>
+              <span className="text-sm text-zinc-500">
+                <b className="text-zinc-900 dark:text-zinc-100">{ectsDa}</b> von {GESAMT_ECTS} ECTS · {Math.round((ectsDa / GESAMT_ECTS) * 1000) / 10} %
+              </span>
+            </div>
+            <div className="relative">
+              <div className="relative h-5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(ectsDa / GESAMT_ECTS) * 100}%`, background: farbe }} />
+                <span
+                  className="absolute inset-y-0 opacity-35"
+                  style={{
+                    left: `${(ectsDa / GESAMT_ECTS) * 100}%`,
+                    width: `${(ectsGeplant / GESAMT_ECTS) * 100}%`,
+                    background: `repeating-linear-gradient(45deg, ${farbe} 0 6px, transparent 6px 10px)`,
+                  }}
+                />
+              </div>
+              <span className="absolute -top-1 h-7 w-0.5 bg-amber-500" style={{ left: `${(ORIENTIERUNG_ECTS / GESAMT_ECTS) * 100}%` }} title="Orientierungsprüfung: 44 ECTS bis Ende 3. Semester" />
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: farbe }} />
+                bestanden: {ectsDa} ECTS
+              </span>
+              {ectsGeplant > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full opacity-40" style={{ background: farbe }} />
+                  diese Klausurenphase möglich: +{ectsGeplant} ECTS → {ectsDa + ectsGeplant} ({Math.round(((ectsDa + ectsGeplant) / GESAMT_ECTS) * 1000) / 10} %)
+                </span>
+              )}
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-0.5 bg-amber-500" />
+                Orientierungsprüfung: {ORIENTIERUNG_ECTS} ECTS bis Ende 3. Semester{ectsDa < ORIENTIERUNG_ECTS ? ` (noch ${ORIENTIERUNG_ECTS - ectsDa})` : " ✓"}
+              </span>
+            </div>
+            {geplant.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5">
+                {geplant.map((g) => (
+                  <li key={g.name} className="chip !text-xs">
+                    {g.name} · {g.ects} ECTS
+                  </li>
+                ))}
+              </ul>
+            )}
+            {ectsDa === 0 && !geplant.length && <p className="text-xs text-zinc-400">Noch keine Noten und Anmeldungen aus Portal2. Sie kommen mit dem Sync.</p>}
+          </section>
+        )}
+
         {/* Noten (nur eigene) */}
         {eigen && (
-          <section className="karte">
+          <section className="karte flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="abschnitt">Noten</h2>
-              {schnitt && (
+              {andere.length > 0 && <NotenTeilen an={teilt} namen={andere.map((a) => a.name).join(" und ")} />}
+              {schnittWert !== null && (
                 <span className="text-sm text-zinc-500">
-                  Schnitt <b className="text-zinc-900 dark:text-zinc-100">{Number(schnitt.note).toFixed(1).replace(".", ",")}</b> · {Number(schnitt.ects ?? 0)} ECTS
+                  Schnitt <b className="text-zinc-900 dark:text-zinc-100">{schnittWert.toFixed(1).replace(".", ",")}</b> · {ectsDa} ECTS
                 </span>
               )}
             </div>
-            {einzelnoten.length ? (
-              <ul className="mt-2 divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
-                {einzelnoten.map((n) => (
-                  <li key={n.nummer} className="flex justify-between gap-2 py-2">
-                    <span className="truncate">{anzeigeName(n.titel)}</span>
-                    <span className="shrink-0 tabular-nums">
-                      <b>{Number(n.note).toFixed(1).replace(".", ",")}</b>
-                      {n.ects ? <span className="text-zinc-400"> · {Number(n.ects)} ECTS</span> : null}
+            {alleNoten.length ? (
+              <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+                {alleNoten.map((n) => (
+                  <li key={n.key} className="flex items-center justify-between gap-2 py-2">
+                    <span className="truncate">
+                      {n.titel}
+                      {n.id && <span className="ml-1.5 text-[10px] text-zinc-400">von Hand</span>}
+                    </span>
+                    <span className="flex shrink-0 items-center tabular-nums">
+                      <b>{n.note.toFixed(1).replace(".", ",")}</b>
+                      <span className="text-zinc-400"> · {n.ects.toLocaleString("de-DE")} ECTS</span>
+                      {n.id && <NoteLoeschen id={n.id} />}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-zinc-500">Noch keine Noten. Sobald Portal2 welche zeigt, stehen sie hier (nur für dich sichtbar).</p>
+              <p className="text-sm text-zinc-500">Noch keine Noten. Sie kommen aus Portal2, oder du trägst sie unten selbst ein.</p>
             )}
+            <NotenEingabe />
           </section>
         )}
 

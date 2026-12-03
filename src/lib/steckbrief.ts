@@ -183,6 +183,11 @@ export function steckbriefFuer(fachName: string): Steckbrief | null {
 }
 
 export const GESAMT_ECTS = 180;
+/** Orientierungsprüfung: so viele ECTS bis Ende 3. Semester (PO § 6) */
+export const ORIENTIERUNG_ECTS = 44;
+
+/** Alle Steckbriefe (z. B. um Prüfungstiteln aus Portal2 ihre ECTS zuzuordnen) */
+export const alleSteckbriefe = () => STECKBRIEFE.map((x) => x.s);
 
 /** Regeln aus der Prüfungsordnung, gelten für alle Kurse */
 export const PO_REGELN: Fakt[] = [

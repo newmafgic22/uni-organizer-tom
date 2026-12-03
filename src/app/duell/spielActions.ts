@@ -174,3 +174,33 @@ export async function profilSpeichern(p: Profil): Promise<{ ok: boolean }> {
   revalidatePath("/duell");
   return { ok: !error };
 }
+
+// ---------- Noten von Hand ----------
+
+export async function noteEintragen(titel: string, note: number, ects: number): Promise<{ ok: boolean; fehler?: string }> {
+  const { supabase, user } = await requireUser();
+  if (!user) return { ok: false };
+  const t = titel.trim().slice(0, 120);
+  const n = Math.round(Number(note) * 10) / 10;
+  const e = Math.round(Number(ects) * 10) / 10;
+  if (!t || !(n >= 1 && n <= 5) || !(e > 0 && e <= 60)) return { ok: false, fehler: "Bitte Fach, Note (1,0–5,0) und ECTS angeben." };
+  const { error } = await supabase.from("eigene_noten").insert({ user_id: user.id, titel: t, note: n, ects: e });
+  revalidatePath("/profil");
+  return error ? { ok: false, fehler: "Speichern hat nicht geklappt." } : { ok: true };
+}
+
+export async function noteLoeschen(id: string) {
+  const { supabase, user } = await requireUser();
+  if (!user) return;
+  await supabase.from("eigene_noten").delete().eq("id", id).eq("user_id", user.id);
+  revalidatePath("/profil");
+}
+
+export async function notenTeilen(an: boolean) {
+  const { supabase, user } = await requireUser();
+  if (!user) return { ok: false };
+  const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, noten_teilen: !!an }, { onConflict: "user_id" });
+  revalidatePath("/profil");
+  revalidatePath("/duell");
+  return { ok: !error };
+}

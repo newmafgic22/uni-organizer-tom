@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-03e",
+    id: "2026-12-03f",
     datum: "2026-12-03",
     titel: "Karteikarten",
     punkte: [
@@ -23,6 +23,17 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "📦 Lernkartei: Was sitzt, kommt seltener, was nicht sitzt, kommt gleich nochmal. Jede Karte zählt XP und fürs Tagesziel.",
     ],
     link: { href: "/lernen/karteikarten", label: "Zu den Karteikarten" },
+  },
+  {
+    id: "2026-12-03e",
+    datum: "2026-12-03",
+    titel: "ECTS-Leiste, eigene Noten und Notenvergleich",
+    punkte: [
+      "🎓 Im Profil zeigt eine Leiste, wie viele der 180 ECTS du schon hast, was diese Klausurenphase dazukommen kann und wo die Orientierungsprüfung (44 ECTS) liegt.",
+      "✍️ Noten selbst eintragen (Fach, Note, ECTS), z. B. Finanzmathematik. Der Schnitt rechnet sich daraus.",
+      "🔒 Deine Noten sieht nur du. Wenn du im Profil „darf meine Noten sehen“ einschaltest, gibt es im Duell-Bereich einen Notenvergleich.",
+    ],
+    link: { href: "/profil", label: "Zum Profil" },
   },
   {
     id: "2026-12-03d",

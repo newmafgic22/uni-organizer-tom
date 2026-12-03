@@ -505,7 +505,7 @@ async function offeneKartenThemen(db: ReturnType<typeof createAdminClient>) {
     .order("klausur_am", { ascending: true, nullsFirst: false })
     .order("titel", { ascending: true })
     .limit(1000);
-  if (error) throw new Error(error.message); // Migration 0019 fehlt noch
+  if (error) throw new Error(error.message); // Migration 0020 fehlt noch
   const grenze = Date.now() - 6 * 3600_000;
   return (data ?? [])
     .filter((t) => !t.karten_versuch || new Date(t.karten_versuch).getTime() < grenze)

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ladeMitglieder, ladeRpcSeiten } from "@/lib/gruppeDaten";
 import { KEINE_EXTRAS, rangliste, type Bonus, type Extras, type Mitglied, type Platz, type TagZeile, type ZeitZeile } from "@/lib/gruppe";
 import { gewinner, type Duell, type DuellAntwort } from "@/lib/duell";
+import { bossItemSchaden, konto, schutzTage, type Kauf, type Konto } from "@/lib/shop";
 import { anzeigeName } from "@/lib/lernen";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
@@ -77,6 +78,8 @@ export type SpielStand = {
   ereignisse: Ereignis[];
   /** sitzende Fragen: Fach → Person → Anzahl */
   sitztFach: Map<string, Map<string, number>>;
+  kaeufe: Kauf[];
+  konten: Map<string, Konto>;
 };
 
 const ENDE_TAG = (tag: string) => `${tag}T22:59:00Z`;
@@ -98,6 +101,8 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     supabase.from("pruefungstermine").select("titel, beginn").eq("angemeldet", true),
   ]);
   if (!mitglieder.length) return null;
+  const { data: kz } = await supabase.from("shop_kaeufe").select("*").order("created_at");
+  const kaeufe = (kz ?? []) as Kauf[];
   const personen = mitglieder.map((m) => m.id);
   const profile = new Map<string, Profil>(((profilRpc.data ?? []) as { id: string; profil: Profil }[]).map((p) => [p.id, p.profil ?? {}]));
 
@@ -223,6 +228,7 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     e.lernzeitBesterTag = Math.max(0, ...proTag.values());
     e.quizPerfekt = quiz.filter((q) => q.user_id === m.id && q.fertig && q.antworten.length === 3 && q.antworten.every((a) => a.b === "richtig")).length;
     e.challenges = geschafft.get(m.id) ?? 0;
+    e.schutz = [...schutzTage(kaeufe, m.id)];
     e.bossHerzen = ereignisse.filter((x) => x.user_id === m.id && x.art === "boss" && x.schluessel.startsWith("boss:")).length;
     extras.set(m.id, e);
   }
@@ -236,7 +242,7 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     .sort((a, b) => a.klausur!.localeCompare(b.klausur!))
     .map((f) => {
       const b = bossFuer(f.name);
-      return { fach: f, ...b, stand: bossStand(f.fragen, personen, sitztFach.get(f.id) ?? new Map(), heuteFach.get(f.id) ?? new Map(), tageBis(heute, f.klausur!)) };
+      return { fach: f, ...b, stand: bossStand(f.fragen, personen, sitztFach.get(f.id) ?? new Map(), heuteFach.get(f.id) ?? new Map(), tageBis(heute, f.klausur!), bossItemSchaden(kaeufe, f.id)) };
     });
 
   // ---- Saison ----
@@ -251,6 +257,17 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     const max = Math.max(0, ...pk.values());
     if (max > 0) for (const [p, v] of pk) if (v === max) pokale.set(p, [...(pokale.get(p) ?? []), fertigeSaison]);
   }
+
+  // ---- Münzen ----
+  // Nicht angenommene Live-Einladungen (älter als 30 Min.) reservieren keine Münzen mehr
+  const wettDuelle = duelle.map((d) => ({
+    von: d.von,
+    gegen: d.gegen,
+    einsatz: d.einsatz ?? 0,
+    status: d.status === "offen" && Date.now() - Date.parse(d.created_at) > 30 * 60000 ? "abgelaufen" : d.status,
+    gewinner: d.status === "fertig" ? gewinner(d, vonDuell(d.id)) : null,
+  }));
+  const konten = new Map(plaetze.map((p) => [p.mitglied.id, konto(p.xpGesamt, kaeufe, wettDuelle, p.mitglied.id)]));
 
   // ---- Tages-Quiz-Serie ----
   const serie = new Map(personen.map((p) => [p, quizSerie(new Set(quiz.filter((q) => q.user_id === p && q.fertig).map((q) => q.tag)), heute)]));
@@ -272,7 +289,10 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     const zeit = d.fertig_at ?? d.created_at;
     if (tagKey(new Date(zeit)) < seit) continue;
     const g = gewinner(d, vonDuell(d.id));
-    const text = g ? `${name(g)} ${g === ichId ? "hast" : "hat"} das Quizduell „${d.titel}“ gegen ${g === d.von ? (d.gegen === ichId ? "dich" : name(d.gegen)) : d.von === ichId ? "dich" : name(d.von)} gewonnen` : `Quizduell „${d.titel}“: unentschieden`;
+    const einsatz = [d.einsatz ? `${d.einsatz} 🪙` : "", d.wette ?? ""].filter(Boolean).join(" + ");
+    const text =
+      (g ? `${name(g)} ${g === ichId ? "hast" : "hat"} das Quizduell „${d.titel}“ gegen ${g === d.von ? (d.gegen === ichId ? "dich" : name(d.gegen)) : d.von === ichId ? "dich" : name(d.von)} gewonnen` : `Quizduell „${d.titel}“: unentschieden`) +
+      (einsatz && g ? ` und kassiert: ${einsatz}` : "");
     feed.push({ zeit, tag: tagKey(new Date(zeit)), wer: g ?? d.von, emoji: g ? "⚔️" : "🤝", text, link: `/duell/${d.id}` });
   }
   for (const q of quiz.filter((x) => x.fertig && x.tag >= seit))
@@ -321,6 +341,8 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     siege,
     ereignisse,
     sitztFach,
+    kaeufe,
+    konten,
   };
 }
 

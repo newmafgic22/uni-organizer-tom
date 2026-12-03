@@ -16,6 +16,9 @@ export type Duell = {
   frage_start: string | null;
   created_at: string;
   fertig_at: string | null;
+  /** Wette: Münzen-Einsatz je Person und optional ein echter Einsatz als Text */
+  einsatz?: number;
+  wette?: string | null;
 };
 
 export type DuellAntwort = {
@@ -29,6 +32,7 @@ export type DuellAntwort = {
   bereit: boolean;
   antwort?: string | null;
   feedback?: string | null;
+  joker?: string | null;
 };
 
 /** Nach der Auflösung: so lange wartet die Show höchstens auf den anderen, dann darf jeder weiterschalten */

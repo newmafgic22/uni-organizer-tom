@@ -5,6 +5,18 @@ import { gesehen, offeneHinweise, pruefeErfolge, stupsen, type Hinweis, type Mei
 import { browserClient } from "@/lib/supabase/browser";
 
 const SPEICHER = "spiel-stand-v1";
+export const THEME_SPEICHER = "uni-theme";
+
+/** Gekauftes App-Theme setzen (und für den nächsten Seitenstart merken) */
+export function themeSetzen(theme: string | null | undefined) {
+  if (typeof document === "undefined") return;
+  if (theme) document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+  try {
+    if (theme) localStorage.setItem(THEME_SPEICHER, theme);
+    else localStorage.removeItem(THEME_SPEICHER);
+  } catch {}
+}
 const ABSTAND_MS = 2 * 60_000;
 
 function lesen(): { zeit: number; level: MeinLevel | null } | null {
@@ -44,6 +56,7 @@ export function useSpielHinweise() {
         .then((r) => {
           neu(r.hinweise);
           if (r.level && aktiv) setLevel(r.level);
+          if (r.level) themeSetzen(r.level.theme);
           try {
             sessionStorage.setItem(SPEICHER, JSON.stringify({ zeit: Date.now(), level: r.level }));
           } catch {}

@@ -225,3 +225,44 @@ a.begriff:hover, a.begriff:focus-visible { color: var(--color-accent-700); backg
 @keyframes hinweis-rein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 .hinweis-rein { animation: hinweis-rein 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .boss-atmen, .hinweis-rein { animation: none; } }
+
+/* Shop: Avatar-Animationen */
+@keyframes avatar-huepfen { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-18%); } 60% { transform: translateY(0); } 75% { transform: translateY(-6%); } }
+.avatar-huepfen { animation: avatar-huepfen 1.8s ease-in-out infinite; }
+@keyframes avatar-wackeln { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+.avatar-wackeln { animation: avatar-wackeln 1.4s ease-in-out infinite; }
+@keyframes avatar-pulsieren { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); } 50% { transform: scale(1.08); filter: drop-shadow(0 0 6px var(--color-accent-400)); } }
+.avatar-pulsieren { animation: avatar-pulsieren 1.6s ease-in-out infinite; }
+@keyframes avatar-drehen { to { transform: rotate(360deg); } }
+.avatar-drehen { animation: avatar-drehen 6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .avatar-huepfen, .avatar-wackeln, .avatar-pulsieren, .avatar-drehen { animation: none; } }
+
+/* Shop: Namensfarbe als Verlauf */
+.name-verlauf { background-clip: text; -webkit-background-clip: text; color: transparent; background-size: 200% auto; animation: name-glanz 4s linear infinite; }
+@keyframes name-glanz { to { background-position: 200% center; } }
+@media (prefers-reduced-motion: reduce) { .name-verlauf { animation: none; } }
+
+/* Shop: App-Themes (überschreiben die Akzentfarbe) */
+html[data-theme="neon"] {
+  --color-accent-50: #fdf4ff; --color-accent-100: #fae8ff; --color-accent-200: #f5d0fe; --color-accent-300: #f0abfc; --color-accent-400: #e879f9;
+  --color-accent-500: #d946ef; --color-accent-600: #c026d3; --color-accent-700: #a21caf; --color-accent-800: #86198f; --color-accent-900: #701a75; --color-accent-950: #4a044e;
+}
+html[data-theme="schloss"] {
+  --color-accent-50: #eff6ff; --color-accent-100: #dbeafe; --color-accent-200: #bfdbfe; --color-accent-300: #93c5fd; --color-accent-400: #3b82f6;
+  --color-accent-500: #1d4ed8; --color-accent-600: #1e3a8a; --color-accent-700: #172f6e; --color-accent-800: #13265a; --color-accent-900: #0f1d45; --color-accent-950: #0a1430;
+}
+html[data-theme="wald"] {
+  --color-accent-50: #ecfdf5; --color-accent-100: #d1fae5; --color-accent-200: #a7f3d0; --color-accent-300: #6ee7b7; --color-accent-400: #34d399;
+  --color-accent-500: #10b981; --color-accent-600: #059669; --color-accent-700: #047857; --color-accent-800: #065f46; --color-accent-900: #064e3b; --color-accent-950: #022c22;
+}
+html[data-theme="sonne"] {
+  --color-accent-50: #fff7ed; --color-accent-100: #ffedd5; --color-accent-200: #fed7aa; --color-accent-300: #fdba74; --color-accent-400: #fb923c;
+  --color-accent-500: #f97316; --color-accent-600: #ea580c; --color-accent-700: #c2410c; --color-accent-800: #9a3412; --color-accent-900: #7c2d12; --color-accent-950: #431407;
+}
+html[data-theme] body { background-image: radial-gradient(60rem 30rem at 100% -10%, color-mix(in srgb, var(--color-accent-400) 14%, transparent), transparent); background-attachment: fixed; }
+html[data-theme="schloss"] body { background-image: radial-gradient(60rem 30rem at 100% -10%, rgb(29 78 216 / 0.12), transparent), radial-gradient(40rem 24rem at 0% 110%, rgb(220 38 38 / 0.08), transparent); }
+@media (prefers-color-scheme: dark) {
+  html[data-theme="neon"] body { background-color: #0b0614; background-image: radial-gradient(60rem 30rem at 100% -10%, rgb(217 70 239 / 0.22), transparent), radial-gradient(50rem 26rem at 0% 110%, rgb(34 211 238 / 0.16), transparent); }
+  html[data-theme="neon"] .karte { border-color: rgb(217 70 239 / 0.25); box-shadow: 0 0 18px -8px rgb(217 70 239 / 0.5); }
+  html[data-theme="schloss"] { --color-accent-500: #3b82f6; --color-accent-600: #2563eb; --color-accent-400: #60a5fa; --color-accent-300: #93c5fd; }
+}

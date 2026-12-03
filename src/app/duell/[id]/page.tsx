@@ -9,6 +9,7 @@ import { kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
 import type { Karte } from "@/components/Abfrage";
 import type { Duell, DuellAntwort } from "@/lib/duell";
+import { stickerVon, vorrat, type Kauf } from "@/lib/shop";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +17,15 @@ export default async function DuellSeite({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const { supabase, user } = await requireUser();
   if (!user) notFound();
-  const [{ data: d }, { data: a }, mitglieder] = await Promise.all([
+  const [{ data: d }, { data: a }, mitglieder, { data: kz }] = await Promise.all([
     supabase.from("duelle").select("*").eq("id", id).maybeSingle(),
     supabase.from("duell_antworten").select("*").eq("duell_id", id),
     ladeMitglieder(supabase, user.id),
+    supabase.from("shop_kaeufe").select("*").eq("user_id", user.id),
   ]);
+  const kaeufe = (kz ?? []) as Kauf[];
+  const joker = Object.fromEntries(["joker-5050", "joker-zeit", "joker-doppelt"].map((j) => [j, vorrat(kaeufe, user.id, j)]));
+  const benutzt = kaeufe.filter((k) => k.artikel.startsWith("joker-") && k.ziel?.startsWith(`${id}:`)).map((k) => `${k.artikel}:${k.ziel!.split(":")[1]}`);
   if (!d) notFound();
   const duell = d as Duell;
   const themenIds = [...new Set(duell.fragen.map((f) => f.t))];
@@ -48,6 +53,9 @@ export default async function DuellSeite({ params }: { params: Promise<{ id: str
           karten={karten}
           ich={{ id: ich, name: name(ich), farbe: PERSONEN_FARBEN[0] }}
           gegner={{ id: gegnerId, name: name(gegnerId), farbe: PERSONEN_FARBEN[1] }}
+          joker={joker}
+          benutzt={benutzt}
+          sticker={stickerVon(kaeufe, ich)}
         />
       </main>
     </>

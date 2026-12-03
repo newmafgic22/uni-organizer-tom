@@ -78,9 +78,22 @@ export function Nav() {
           </Link>
         ))}
         <Link
+          href="/shop"
+          aria-current={aktiv("/shop") ? "page" : undefined}
+          className={`mt-auto flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
+            aktiv("/shop")
+              ? "bg-accent-50 font-semibold text-accent-700 dark:bg-accent-500/15 dark:text-accent-300"
+              : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          }`}
+        >
+          <span className="grid h-5 w-5 place-items-center text-base">🪙</span>
+          <span className="flex-1">Shop</span>
+          {spiel.level?.muenzen !== undefined && <span className="text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-400">{spiel.level.muenzen}</span>}
+        </Link>
+        <Link
           href="/profil"
           aria-current={aktiv("/profil") ? "page" : undefined}
-          className={`mt-auto flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
+          className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
             aktiv("/profil")
               ? "bg-accent-50 font-semibold text-accent-700 dark:bg-accent-500/15 dark:text-accent-300"
               : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
@@ -146,7 +159,10 @@ export function Nav() {
               {label}
             </Link>
           ))}
-          <Link href="/profil" className="ml-auto flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Profil" title="Profil">
+          <Link href="/shop" className="ml-auto flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-amber-600 hover:bg-zinc-100 dark:text-amber-400 dark:hover:bg-zinc-800" aria-label="Shop" title="Münzen-Shop">
+            🪙{spiel.level?.muenzen !== undefined && <span className="tabular-nums">{spiel.level.muenzen}</span>}
+          </Link>
+          <Link href="/profil" className="flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Profil" title="Profil">
             <Icon name="/profil" className="h-5 w-5" />
             {spiel.level && <span>Lvl {spiel.level.level}</span>}
           </Link>

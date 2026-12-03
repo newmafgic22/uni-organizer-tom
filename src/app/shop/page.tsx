@@ -141,6 +141,8 @@ export default async function ShopSeite() {
                         </Link>
                       ) : a.exklusiv ? (
                         <p className="rounded-xl bg-fuchsia-50 px-3 py-2 text-center text-xs font-medium text-fuchsia-700 dark:bg-fuchsia-500/10 dark:text-fuchsia-300">🎰 Nur aus der Tagesbox</p>
+                      ) : a.expedition ? (
+                        <p className="rounded-xl bg-indigo-50 px-3 py-2 text-center text-xs font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">🧭 Team-Expedition: Etappe {a.expedition}</p>
                       ) : a.meilenstein ? (
                         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">🎖️ Geschenk ab Level {a.meilenstein}</p>
                       ) : !kaufbar(a, st.heute) ? (

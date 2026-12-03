@@ -13,6 +13,7 @@ export async function kaufen(id: string, ziel?: string): Promise<{ ok: boolean; 
   const a = artikel(id);
   if (!a) return { ok: false, fehler: "Gibt es nicht." };
   if (a.exklusiv) return { ok: false, fehler: "Gibt es nur aus der Tagesbox." };
+  if (a.expedition) return { ok: false, fehler: "Gibt es nur als Belohnung der Team-Expedition." };
   if (a.meilenstein) return { ok: false, fehler: `Gibt es geschenkt ab Level ${a.meilenstein}.` };
   if (!kaufbar(a, tagKey(new Date()))) return { ok: false, fehler: "Das Event ist vorbei." };
   const st = await ladeSpielstand(supabase, user.id);

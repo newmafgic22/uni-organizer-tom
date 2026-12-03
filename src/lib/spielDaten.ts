@@ -6,6 +6,7 @@ import { gewinner, type Duell, type DuellAntwort } from "@/lib/duell";
 import { artikel, bossItemSchaden, konto, schutzTage, type Kauf, type Konto } from "@/lib/shop";
 import { SELTENHEIT, sammelItem } from "@/lib/sammeln";
 import { endspurtFach } from "@/lib/events";
+import { expeditionStand, type ExpeditionStand } from "@/lib/expedition";
 import { anzeigeName } from "@/lib/lernen";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
@@ -89,6 +90,8 @@ export type SpielStand = {
   zeiten: ZeitZeile[];
   /** Antworten je Person und Stunde (für Nacht-/Früh-Abzeichen) */
   stunden: { user_id: string; stunde: number; anzahl: number }[];
+  /** Team-Expedition (gemeinsame Schritte) */
+  expedition: ExpeditionStand;
 };
 
 export type Fund = { id: string; user_id: string; art: "box" | "sammel" | "meilenstein"; schluessel: string; inhalt: { id?: string; feld?: string; artikel?: string }; muenzen: number; created_at: string };
@@ -380,6 +383,7 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     tageFach,
     zeiten,
     stunden,
+    expedition: expeditionStand(heute, personen, tageFach, faecher),
   };
 }
 

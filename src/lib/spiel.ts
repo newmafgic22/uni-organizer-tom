@@ -562,7 +562,7 @@ export const FARBEN: { wert: string; name: string; bedingung: string; frei: (e: 
 ];
 
 const shopListe = (e: Erreicht, kat: string): Freischaltung[] =>
-  ARTIKEL.filter((x) => x.kategorie === kat).map((x) => ({ id: x.id, wert: x.wert ?? x.id, name: x.name, bedingung: x.exklusiv ? "nur aus der Tagesbox 🎁" : x.meilenstein ? `Meilenstein: Level ${x.meilenstein}` : `Shop: ${x.preis} Münzen${x.saison ? ` (nur ${x.saison.name})` : ""}`, frei: !!e.gekauft?.includes(x.id) || (!!x.meilenstein && e.level >= x.meilenstein) }));
+  ARTIKEL.filter((x) => x.kategorie === kat).map((x) => ({ id: x.id, wert: x.wert ?? x.id, name: x.name, bedingung: x.exklusiv ? "nur aus der Tagesbox 🎁" : x.meilenstein ? `Meilenstein: Level ${x.meilenstein}` : x.expedition ? `Team-Expedition: Etappe ${x.expedition}` : `Shop: ${x.preis} Münzen${x.saison ? ` (nur ${x.saison.name})` : ""}`, frei: !!e.gekauft?.includes(x.id) || (!!x.meilenstein && e.level >= x.meilenstein) }));
 
 export function freischaltungen(e: Erreicht) {
   const titel: Freischaltung[] = [

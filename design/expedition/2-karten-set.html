@@ -1,0 +1,196 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  body{margin:0;background:#0e1017;font-family:Inter,sans-serif;color:#fff}
+  #bild{width:1280px;padding:28px;box-sizing:border-box;background:#0e1017}
+  .tafel{position:relative;border-radius:26px;padding:30px 34px 30px;overflow:hidden;
+    background:radial-gradient(900px 420px at 18% -10%,#3b2f8a55,transparent 70%),radial-gradient(700px 380px at 95% 0%,#b4532a33,transparent 70%),linear-gradient(180deg,#151729,#0d0f1a);
+    border:1px solid #ffffff14}
+  .tafel::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,#ffffff05 0 1px,transparent 1px 14px);pointer-events:none}
+  .kopf{position:relative;display:flex;align-items:flex-end;gap:14px}
+  .ober{font-size:12px;font-weight:700;letter-spacing:.18em;color:#f6c56b}
+  h1{margin:6px 0 4px;font:800 32px/1.1 'Inter Display',Inter;letter-spacing:-.025em}
+  .unter{font-size:14px;color:#aab0c8}
+  .werte{margin-left:auto;display:flex;gap:10px}
+  .wert{border-radius:16px;background:#ffffff0d;border:1px solid #ffffff14;padding:10px 14px;min-width:104px}
+  .wert b{display:block;font:800 20px/1.1 'Inter Display',Inter;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .wert span{font-size:11.5px;color:#aab0c8;white-space:nowrap}
+  .wert.steil{background:linear-gradient(135deg,#ff5a4e2e,#ffb3472b);border-color:#ff8a6e80}
+  .wert.steil b{color:#ffc9a8}
+  .team{display:flex;align-items:center;gap:10px}
+  .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;box-shadow:0 0 0 2px #151729,0 0 0 3.5px var(--f)}
+  .set{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin-top:28px}
+  .k{position:relative;border-radius:22px;padding:3.5px;background:var(--rand);box-shadow:0 18px 40px -18px #000,0 2px 0 #ffffff26 inset;aspect-ratio:212/326}
+  .k .innen{position:relative;height:100%;border-radius:18.5px;background:#11131e;overflow:hidden;display:flex;flex-direction:column}
+  .k .art{position:relative;flex:none;height:59%}
+  .k .art svg{display:block;width:100%;height:100%}
+  .k .nr{position:absolute;left:12px;top:9px;font:800 30px/1 'Inter Display',Inter;letter-spacing:-.04em;color:#fff;text-shadow:0 2px 10px #0008}
+  .k .stufe{position:absolute;right:10px;top:11px;font-size:9.5px;font-weight:750;letter-spacing:.14em;text-transform:uppercase;padding:4px 8px;border-radius:99px;background:#0b0c14b3;color:var(--ton);border:1px solid #ffffff26;backdrop-filter:blur(4px)}
+  .k .fuss{flex:1;padding:12px 14px 13px;display:flex;flex-direction:column;background:linear-gradient(180deg,#1a1d2e,#11131e)}
+  .k .name{font:750 17px/1.15 'Inter Display',Inter;letter-spacing:-.015em}
+  .k .ab{font-size:11.5px;color:#9aa2b8;margin-top:3px;font-variant-numeric:tabular-nums}
+  .k .lohn{margin-top:auto;display:flex;align-items:center;gap:8px;border-radius:12px;padding:8px 10px;background:#ffffff0d;font-size:12.5px;font-weight:650;white-space:nowrap}
+  .k .lohn svg{width:18px;height:18px;flex:none;color:var(--ton)}
+  .k .lohn small{margin-left:auto;font-size:10.5px;font-weight:600;color:#7ee2a8;display:flex;align-items:center;gap:3px}
+  .k .lohn small svg{width:11px;height:11px;color:#7ee2a8}
+  .k.da .innen::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 30%,#ffffff2e 44%,#ffffff08 50%,transparent 58%);pointer-events:none}
+  .k.zu{box-shadow:none}
+  .k.zu::before{content:"";position:absolute;inset:0;border-radius:22px;background:#0d0f1a;opacity:.62;z-index:2;pointer-events:none}
+  .k.zu .art svg{filter:grayscale(.85) brightness(.55) contrast(1.1)}
+  .k .riegel{position:absolute;z-index:3;left:50%;top:29.5%;transform:translate(-50%,-50%);width:50px;height:50px;border-radius:50%;background:#0b0c14cc;border:1px solid #ffffff33;display:grid;place-items:center;backdrop-filter:blur(3px)}
+  .k .riegel svg{width:22px;height:22px;color:#c8cde0}
+  .k.zu .fuss{position:relative;z-index:3}
+  .k.zu .name,.k.zu .lohn{color:#b3b9cc}
+  .k.jetzt{transform:translateY(-10px);box-shadow:0 0 0 1px #ffe9a655,0 26px 50px -18px #f6c56b88,0 0 60px -10px #f6c56b66}
+  .k.jetzt .art svg{filter:saturate(.9) brightness(.92)}
+  .band{position:absolute;z-index:4;left:50%;top:-11px;transform:translateX(-50%);font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;padding:5px 12px;border-radius:99px;background:linear-gradient(180deg,#ffe9a6,#f0b23a);color:#3d2a00;box-shadow:0 4px 14px #f6c56b66}
+  .lade{margin-top:9px}
+  .lade i{display:block;height:7px;border-radius:9px;background:#ffffff14;overflow:hidden}
+  .lade i::after{content:"";display:block;height:100%;width:var(--w);border-radius:9px;background:linear-gradient(90deg,#818cf8 0 54%,#fbbf24 54%)}
+  .lade span{display:flex;justify-content:space-between;font-size:10.5px;color:#aab0c8;margin-top:4px;font-variant-numeric:tabular-nums}
+  .weg{position:relative;height:74px;margin-top:22px}
+  .weg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .abschnitt{color:#8a90a8;font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;margin:22px 4px 0}
+  .bosse{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:12px}
+  .boss{position:relative;border-radius:18px;padding:2px;background:linear-gradient(140deg,var(--f),#2a2d42 38%,#1a1c2b 70%,var(--f))}
+  .boss>div{border-radius:16px;background:linear-gradient(180deg,#171a29,#10121c);padding:12px;display:flex;gap:11px;align-items:center;height:100%;box-sizing:border-box}
+  .boss .sig{flex:none;width:58px;height:66px;border-radius:12px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--f) 45%,transparent),transparent 72%),#0b0c14;border:1px solid #ffffff1a}
+  .boss .sig svg{width:40px;height:40px;color:var(--f)}
+  .boss .n{font-weight:700;font-size:13px;line-height:1.2;letter-spacing:-.01em}
+  .boss .f{font-size:10.5px;color:#9aa2b8;margin-top:2px}
+  .boss .hz{display:flex;gap:2px;margin-top:8px}
+  .boss .hz svg{width:14px;height:14px}
+</style>
+<div id="bild">
+  <svg width="0" height="0" style="position:absolute"><defs id="defs"></defs></svg>
+  <div class="tafel">
+    <div class="kopf">
+      <div>
+        <div class="ober">TEAM-EXPEDITION · WINTER-SET MANNHEIM</div>
+        <h1>Gipfel Klausurfrei</h1>
+        <div class="unter">Von Mannheim durch den Winter: jede richtige Antwort ein Schritt, jede Etappe eine Karte für euch beide.</div>
+      </div>
+      <div class="werte">
+        <div class="wert team"><div class="av" style="--f:#818cf8;background:#818cf8">T</div><div class="av" style="--f:#fbbf24;background:#fbbf24;color:#3b2a00;margin-left:-4px">F</div><div style="margin-left:4px"><b id="w1"></b><span>von 3.000 Schritten</span></div></div>
+        <div class="wert"><b>2 / 5</b><span>Karten gesammelt</span></div>
+        <div class="wert"><b id="w2"></b><span>Tage bis 21.12.</span></div>
+        <div class="wert steil"><b>×2</b><span style="color:#ffc9a8">Steilhang: Analysis</span></div>
+      </div>
+    </div>
+    <div class="set" id="set"></div>
+    <div class="weg" id="weg"></div>
+  </div>
+  <div class="abschnitt">Gegner-Karten · Klausur-Bosse</div>
+  <div class="bosse" id="bosse"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+const D = DATEN;
+document.getElementById("defs").innerHTML = ICONS;
+w1.textContent = zahl(D.schritte); w2.textContent = D.tage;
+const g = (id, stops, x2=0, y2=1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o,c,a]) => `<stop offset="${o}" stop-color="${c}"${a!=null?` stop-opacity="${a}"`:""}/>`).join("")}</linearGradient>`;
+const z = rng(3);
+const sterne = (n, h) => { let s=""; for(let i=0;i<n;i++){ s+=`<circle cx="${(z()*206).toFixed(1)}" cy="${(z()*h).toFixed(1)}" r="${(.4+z()*.9).toFixed(2)}" opacity="${(.3+z()*.6).toFixed(2)}"/>`;} return `<g fill="#fff">${s}</g>`; };
+const tanne = (x, y, h, f) => `<path fill="${f}" d="M${x} ${y-h}l${h*.3} ${h*.42}h${-h*.12}l${h*.22} ${h*.36}h${-h*.8}l${h*.22} ${-h*.36}h${-h*.12}Z"/><path fill="#fff" d="M${x} ${y-h}l${h*.2} ${h*.28}l${-h*.1} ${-h*.05}l${-h*.1} ${h*.08}l${-h*.1} ${-h*.08}l${-h*.1} ${h*.05}Z"/>`;
+const flocken = () => { let s=""; for(let i=0;i<34;i++){ s+=`<circle cx="${(z()*206).toFixed(1)}" cy="${(z()*190).toFixed(1)}" r="${(.6+z()*1.300).toFixed(2)}" opacity="${(.35+z()*.6).toFixed(2)}"/>`;} return `<g fill="#fff">${s}</g>`; };
+const wald = (y0, n, hmin, hmax, f, wob=6) => { let s=""; for(let i=0;i<n;i++){ const x = (i+.5)/n*206 + (z()-.5)*10; s += tanne(x, y0 + Math.sin(x/30)*wob + z()*4, hmin+z()*(hmax-hmin), f); } return s; };
+
+const ART = [
+// 1 Wasserturm
+`<svg viewBox="0 0 206 190" preserveAspectRatio="xMidYMid slice"><defs>${g("a1",[[0,"#2a2468"],[.5,"#b65a86"],[.8,"#f39a6b"],[1,"#ffd89a"]])}${g("a1w",[[0,"#7fa8ee"],[1,"#3a4fa8"]])}</defs>
+<rect width="206" height="190" fill="url(#a1)"/>${sterne(18,60)}
+<circle cx="103" cy="112" r="46" fill="#fff0c2" opacity=".5"/><circle cx="103" cy="112" r="30" fill="#fff3d0" opacity=".85"/>
+<path fill="#4a2f6e" opacity=".55" d="M0 132c14-9 24-3 34-12s20-4 28 4v30H0Zm206 0c-14-9-24-3-34-12s-20-4-28 4v30h62Z"/>
+<path fill="#f1c29a" d="M83 152 86 84h34l3 68Z"/><path fill="#c98f70" d="M103 84h17l3 68h-20Z"/>
+<path fill="#fbd9b4" d="M78 70h50v15H78Z"/><path fill="#d9a482" d="M103 70h25v15h-25Z"/>
+<path fill="#f1c29a" d="M83 52h40v18H83Z"/><path fill="#c98f70" d="M103 52h20v18h-20Z"/>
+<path fill="#63b8a6" d="M79 52Q103 6 127 52Z"/><path fill="#3f8f84" d="M103 15.500Q122 28 127 52h-24Z"/>
+<rect x="100" y="8" width="6" height="9" rx="1" fill="#fbd9b4"/><path d="M103 8V0" stroke="#fbd9b4" stroke-width="1.600"/><circle cx="103" cy="0" r="2" fill="#ffd772"/>
+<g fill="#4a2f6e"><path d="M90 60a3 3 0 0 1 6 0v6h-6Zm10 0a3 3 0 0 1 6 0v6h-6Zm10 0a3 3 0 0 1 6 0v6h-6Z"/><path d="M92 100a4 4 0 0 1 8 0v12h-8Zm14 0a4 4 0 0 1 8 0v12h-8ZM99 128a4 4 0 0 1 8 0v24h-8Z"/></g>
+<path fill="#eef0ff" d="M0 150h206v40H0Z"/><path fill="#c9cdf5" d="M0 176c40-8 150-8 206 0v14H0Z"/><ellipse cx="103" cy="162" rx="78" ry="13" fill="url(#a1w)"/><path d="M0 128Q40 142 84 124M122 124Q166 142 206 128" fill="none" stroke="#4a2f6e" stroke-width=".8"/><g fill="#ffe08a"><circle cx="12" cy="131.500" r="2"/><circle cx="28" cy="134.500" r="2"/><circle cx="45" cy="134.800" r="2"/><circle cx="62" cy="131.500" r="2"/><circle cx="76" cy="127" r="2"/><circle cx="130" cy="127" r="2"/><circle cx="144" cy="131.500" r="2"/><circle cx="161" cy="134.800" r="2"/><circle cx="178" cy="134.500" r="2"/><circle cx="194" cy="131.500" r="2"/></g><path fill="#fff" d="M84 43Q103 12 122 43q-9-5-19-1.500Q93 38 84 43Z"/>
+<g fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".85"><path d="M60 162q4-22 14 0M132 162q10-22 14 0M40 164q3-13 9 0M157 164q6-13 9 0"/></g>
+<ellipse cx="103" cy="160" rx="40" ry="3" fill="#ffd89a" opacity=".45"/>${flocken()}</svg>`,
+// 2 Neckarufer
+`<svg viewBox="0 0 206 190" preserveAspectRatio="xMidYMid slice"><defs>${g("a2",[[0,"#16305f"],[.5,"#3f86b3"],[.8,"#9fd0d6"],[1,"#ffe6b8"]])}${g("a2w",[[0,"#6fb3d6"],[.4,"#2f6aa5"],[1,"#12244a"]])}</defs>
+<rect width="206" height="190" fill="url(#a2)"/>${sterne(12,45)}
+<circle cx="64" cy="92" r="20" fill="#fff6dc"/><circle cx="64" cy="92" r="34" fill="#fff6dc" opacity=".25"/>
+<g fill="#2b5c93"><path d="M0 104h14V88h10v8h8V80h12v16h10v-9h9v17h28V92h9v-8h8v20h14V86h10v10h9V78h3v-2h3v2h3v18h12v8h24v10H0Z"/><path d="M165.200 40h1.600v40h-1.600Z"/><path d="M161 56h10l-1.500 6h-7Z"/></g>
+<rect y="108" width="206" height="82" fill="url(#a2w)"/>
+<g fill="#14284f"><path d="M0 98h206v7H0Z"/><path d="M0 105h206v16h-14a27 27 0 0 0-54 0h-10a27 27 0 0 0-54 0H64a27 27 0 0 0-54 0H0Z"/></g>
+<g stroke="#ffe6b8" stroke-linecap="round" opacity=".7"><path d="M48 132h32" stroke-width="2.200"/><path d="M40 142h48" stroke-width="2"/><path d="M52 152h24" stroke-width="1.800"/><path d="M34 163h58" stroke-width="1.600" opacity=".6"/></g>
+<g stroke="#fff" stroke-linecap="round" opacity=".25" stroke-width="1.400"><path d="M120 138h40M132 150h52M110 164h30"/></g>
+<g fill="#fff" opacity=".9"><path d="M14 172l12-4 14 3-5 6-16 1Zm84-28l10-3 9 3-6 5-10-1Zm-58-14l8-2 8 2-5 4-8 0Z"/></g><path fill="#eef3ff" d="M206 190v-44c-22 2-34 12-50 22s-40 16-70 22Z"/><path fill="#c5d3f2" d="M206 190v-22c-20 4-40 14-70 22Z"/><path fill="#fff" d="M0 96.500h206v2.500H0Z"/>
+<g stroke="#0b1730" stroke-width="1.800" stroke-linecap="round"><path d="M176 150q-3-14-1-24M182 148q0-16 4-28M190 146q1-12 5-20M168 156q-4-10-4-18"/></g>
+<g fill="#0b1730"><ellipse cx="174.600" cy="124" rx="2.200" ry="5"/><ellipse cx="186.400" cy="118" rx="2.200" ry="5"/></g>${flocken()}</svg>`,
+// 3 Odenwald
+`<svg viewBox="0 0 206 190" preserveAspectRatio="xMidYMid slice"><defs>${g("a3",[[0,"#0d3b47"],[.45,"#3f9a86"],[.8,"#bfe3a8"],[1,"#fff4c2"]])}</defs>
+<rect width="206" height="190" fill="url(#a3)"/>
+<circle cx="150" cy="70" r="18" fill="#fffbe0"/><circle cx="150" cy="70" r="32" fill="#fffbe0" opacity=".25"/>
+<path fill="#9ed2c4" d="M0 100c30-22 52-16 78-4s52-22 82-18 34 12 46 18v94H0Z"/>
+<path fill="#d3ece8" d="M0 122c26-16 50-8 74-2s44-20 72-14 42 14 60 10v74H0Z"/>${wald(118,13,10,16,"#2f7c66")}
+<rect y="118" width="206" height="18" fill="#eafff0" opacity=".16"/>
+<path fill="#e6f3f6" d="M0 144c30-12 54-4 80 0s50-16 76-10 34 8 50 6v50H0Z"/>${wald(142,11,16,24,"#1b5549")}
+<path fill="#f6fbff" d="M0 168c34-10 60-2 92 0s64-10 114-6v28H0Z"/>${wald(170,8,24,36,"#0b2e2b",3)}
+<path d="M98 190c4-14-8-18-2-28s18-10 14-22" fill="none" stroke="#1b5549" stroke-width="2.400" stroke-linecap="round" stroke-dasharray="1 6" opacity=".8"/>${flocken()}</svg>`,
+// 4 Felsgrat
+`<svg viewBox="0 0 206 190" preserveAspectRatio="xMidYMid slice"><defs>${g("a4",[[0,"#2a0f3a"],[.45,"#a12f4f"],[.8,"#ff7a4d"],[1,"#ffc27a"]])}${g("a4f",[[0,"#5a3350"],[1,"#2a1530"]])}</defs>
+<rect width="206" height="190" fill="url(#a4)"/>${sterne(14,50)}
+<circle cx="52" cy="104" r="22" fill="#ffe3b0" opacity=".9"/>
+<path fill="#7a3a5a" opacity=".7" d="M0 120 22 92l14 16 20-34 18 30 16-14 22 34 20-26 18 20 22-30 34 40v62H0Z"/>
+<path fill="url(#a4f)" d="M0 190v-46l26-30 12 12 20-48 12 20 14-36 16 40 12-14 18 44 22-22 16 26 38-18v118Z"/>
+<path fill="#fff" opacity=".85" d="M58 78 70 98l-8 30-10-20Zm26-16 16 40-12 22-8-36Zm46 70 22-22-8 34Zm-104-18 12 12-6 24Z"/>
+<path fill="#1a0c20" d="M0 190v-22l30-14 22 10 28-18 26 14 30-10 24 12 46-16v44Z"/>
+<path d="M12 178 40 160l20 8 24-16 22 4 6-22 14-30 6-18-10-24-14-8" fill="none" stroke="#ffe3b0" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6"/>
+<g transform="translate(108 30)"><path d="M0 0v-16" stroke="#fff" stroke-width="1.600"/><path fill="#ff5a4e" d="M.800-16h11l-3 4 3 4h-11Z"/></g>${flocken()}</svg>`,
+// 5 Gipfel
+`<svg viewBox="0 0 206 190" preserveAspectRatio="xMidYMid slice"><defs>${g("a5",[[0,"#070720"],[.6,"#1b1a52"],[1,"#3a2b7a"]])}${g("a5a",[[0,"#5ef2c1",0],[.4,"#5ef2c1",.7],[.7,"#b07cff",.6],[1,"#ff8fd0",0]],1,.3)}${g("a5b",[[0,"#ffffff"],[1,"#b9c6ff"]])}<filter id="a5w"><feGaussianBlur stdDeviation="7"/></filter></defs>
+<rect width="206" height="190" fill="url(#a5)"/>
+<g filter="url(#a5w)"><path d="M-10 70C40 20 90 80 130 40s70-20 90 0" fill="none" stroke="url(#a5a)" stroke-width="26"/><path d="M-10 100C50 60 110 110 216 62" fill="none" stroke="url(#a5a)" stroke-width="12" opacity=".6"/></g>${sterne(40,120)}
+<path fill="#2a2a6e" d="M0 190v-50l30-26 22 18 20-22 26 30 28-34 30 30 22-16 28 26v44Z" opacity=".8"/>
+<path fill="#4b4aa8" d="M103 44 150 118l22 30 34 42H0l40-46 22-24Z"/>
+<path fill="#2f2e7e" d="M103 44 150 118l22 30 34 42h-92l-8-52 6-30Z"/>
+<path fill="url(#a5b)" d="M103 44 136 96l-12-5-8 14-10-13-10 18-9-16-11 9Z"/><path fill="#9fa9e8" d="M103 44 136 96l-12-5-8 14-10-13-1-1Z"/>
+<g transform="translate(103 44)"><path d="M0 1V-24" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/><path fill="#ffd772" d="M.900-24c6-3 9 3 16 0v11c-7 3-10-3-16 0Z"/></g>
+<path fill="#0b0b2a" d="M0 190v-16c30-10 60-4 100-4s70-8 106-2v22Z"/>${flocken()}</svg>`,
+];
+const STUFEN = [
+  { n: "Bronze", ton: "#f0b58a", rand: "linear-gradient(140deg,#f6c7a2,#a9643a 30%,#f3c9a5 52%,#8a4f2c 78%,#e0a074)" },
+  { n: "Silber", ton: "#dfe5f2", rand: "linear-gradient(140deg,#ffffff,#8e98ab 30%,#eef1f8 52%,#6f7a8f 78%,#cfd6e4)" },
+  { n: "Gold", ton: "#ffd772", rand: "linear-gradient(140deg,#fff1c4,#d49a1e 30%,#ffe9a6 52%,#b47a0c 78%,#f6c56b)" },
+  { n: "Saphir", ton: "#9cc4ff", rand: "linear-gradient(140deg,#cfe4ff,#3b6fe0 30%,#b7d6ff 52%,#2a4fb8 78%,#7fb0ff)" },
+  { n: "Legendär", ton: "#f6c8ff", rand: "conic-gradient(from 200deg,#ffd772,#ff8fd0,#9aa8ff,#6ff0cf,#ffd772,#ff8fd0,#9aa8ff,#ffd772)" },
+];
+const akt = D.etappen.findIndex(e => D.schritte < e.bei);
+document.getElementById("set").innerHTML = D.etappen.map((e, i) => {
+  const st = STUFEN[i], da = i < akt, jetzt = i === akt, vor = i ? D.etappen[i-1].bei : 0;
+  return `<div class="k ${da ? "da" : jetzt ? "jetzt" : "zu"}" style="--rand:${st.rand};--ton:${st.ton}">
+    ${jetzt ? `<div class="band">Als Nächstes</div>` : ""}
+    ${!da && !jetzt ? `<div class="riegel"><svg viewBox="0 0 24 24"><use href="#i-schloss"/></svg></div>` : ""}
+    <div class="innen"><div class="art">${ART[i]}<div class="nr">0${e.nr}</div><div class="stufe">${st.n}</div></div>
+    <div class="fuss"><div class="name">${e.name}</div>
+      ${jetzt ? `<div class="lade" style="--w:${(D.schritte-vor)/(e.bei-vor)*100}%"><i></i><span><b style="color:#fff;font-weight:650">noch ${zahl(e.bei-D.schritte)} Schritte</b><em style="font-style:normal">${zahl(D.schritte)} / ${zahl(e.bei)}</em></span></div>` : `<div class="ab">${da ? "Erreicht bei" : "Ab"} ${zahl(e.bei)} Schritten</div>`}
+      <div class="lohn"><svg viewBox="0 0 24 24"><use href="#${lohnIcon(e.art)}"/></svg>${e.lohn}${da ? `<small><svg viewBox="0 0 24 24"><use href="#i-haken"/></svg>erhalten</small>` : ""}</div>
+    </div></div></div>`;
+}).join("");
+
+// Wegleiste unter den Karten
+const wegEl = document.getElementById("weg"), WW = wegEl.clientWidth, sp = (WW + 18) / 5, mitte = (i) => i * sp + (sp - 18) / 2;
+const xs = [0, ...D.etappen.map((_, i) => mitte(i))], gr = [0, ...D.etappen.map(e => e.bei)];
+const xp = xs[akt] + (xs[akt+1]-xs[akt]) * (D.schritte-gr[akt])/(gr[akt+1]-gr[akt]);
+const figur = (x, f, b, tf) => `<g transform="translate(${x} 30)"><path d="M0 0c-6-8-13-12-13-22a13 13 0 0 1 26 0c0 10-7 14-13 22Z" fill="#fff"/><circle cy="-22" r="10" fill="${f}"/><text y="-17.800" text-anchor="middle" font-size="11.500" font-weight="800" fill="${tf}" font-family="Inter">${b}</text></g>`;
+wegEl.innerHTML = `<svg><defs><linearGradient id="wg" x1="0" x2="1"><stop offset="0" stop-color="#818cf8"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+<pattern id="st" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="5" height="10" fill="#ff5a4e"/><rect x="5" width="5" height="10" fill="#ffb347"/></pattern></defs>
+<path d="M0 36H${WW}" stroke="#ffffff1f" stroke-width="6" stroke-linecap="round"/>
+<path d="M${xs[3]} 36H${xs[4]}" stroke="url(#st)" stroke-width="6" opacity=".75"/>
+<path d="M0 36H${xp}" stroke="url(#wg)" stroke-width="6" stroke-linecap="round"/>
+<g font-family="Inter"><circle cx="3" cy="36" r="7" fill="#fff"/><text x="0" y="20" font-size="11" font-weight="600" fill="#aab0c8">Start: Schloss Mannheim</text>
+${D.etappen.map((e,i) => { const x = xs[i+1], da = i < akt; return `<path d="M${x} 26l10 10-10 10-10-10Z" fill="${da ? "#fff" : "#151729"}" stroke="${da ? "#fff" : i===akt ? "#f6c56b" : "#5d6480"}" stroke-width="2"/><text x="${x}" y="64" text-anchor="middle" font-size="11" font-weight="600" fill="${da ? "#fff" : "#8a90a8"}">${zahl(e.bei)}</text>`; }).join("")}
+<text x="${(xs[3]+xs[4])/2}" y="20" text-anchor="middle" font-size="10.500" font-weight="750" letter-spacing="1.200" fill="#ff9a7e">STEILHANG · ANALYSIS ZÄHLT DOPPELT</text></g>
+${figur(xp-20, "#fbbf24", "F", "#3b2a00")}${figur(xp, "#818cf8", "T", "#fff")}</svg>`;
+
+document.getElementById("bosse").innerHTML = D.bosse.map(b => `
+  <div class="boss" style="--f:${b.farbe}"><div>
+    <div class="sig"><svg viewBox="0 0 48 48" style="--auge:#0b0c14"><use href="#b-${b.id}"/></svg></div>
+    <div><div class="n">${b.name}</div><div class="f">${b.fach} · ${b.datum}</div>
+    <div class="hz">${[0,1,2,3,4].map(i => `<svg viewBox="0 0 24 24"><use href="#i-herz" color="${i < b.herzen ? "#fb7185" : "#33374d"}"/></svg>`).join("")}</div></div>
+  </div></div>`).join("");
+</script>

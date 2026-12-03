@@ -1,0 +1,241 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  body{margin:0;background:#0e1017;font-family:Inter,sans-serif}
+  #bild{width:1280px;padding:28px;box-sizing:border-box;background:#0e1017}
+  svg text{font-family:Inter,sans-serif}
+  .bosse{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:14px}
+  .boss{position:relative;border-radius:18px;padding:14px 14px 12px;background:linear-gradient(180deg,#221d45,#171a2c);border:1px solid #ffffff14;color:#fff;overflow:hidden}
+  .boss .kopf{display:flex;gap:10px;align-items:center}
+  .boss .wappen{width:44px;height:44px;flex:none}
+  .boss .n{font-weight:650;font-size:13.5px;letter-spacing:-.01em;line-height:1.2}
+  .boss .f{font-size:11px;color:#b9b4dc;margin-top:2px}
+  .boss .hz{display:flex;gap:3px;margin-top:10px;align-items:center}
+  .boss .hz svg{width:15px;height:15px}
+  .boss .hz span{margin-left:auto;font-size:11px;color:#b9b4dc;font-variant-numeric:tabular-nums}
+  .abschnitt{color:#8f8ab8;font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;margin:20px 4px 0}
+</style>
+<div id="bild">
+  <div id="szene"></div>
+  <div class="abschnitt">Klausur-Bosse am Wegesrand</div>
+  <div class="bosse" id="bosse"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+const W = 1224, H = 770;
+const r = rng(7);
+// Bergketten: Summe aus Sinuswellen + Zacken
+function kette(basis, amp, seed, zackig, freq = 1) {
+  const z = rng(seed); const ph = [z()*9, z()*9, z()*9, z()*9];
+  const pts = [];
+  for (let x = -10; x <= W + 10; x += 6) {
+    const t = x / W * freq;
+    let y = Math.sin(t*3.1+ph[0])*0.55 + Math.sin(t*7.3+ph[1])*0.28 + Math.sin(t*15.7+ph[2])*0.12;
+    if (zackig) y += (Math.abs(((t*23+ph[3])%2)-1)-0.5)*zackig + (Math.abs(((t*61+ph[1])%2)-1)-0.5)*zackig*0.35;
+    pts.push([x, basis - y*amp]);
+  }
+  return pts;
+}
+const pfad = (pts) => "M" + pts.map(p => p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L") + `L${W+10} ${H+10}L-10 ${H+10}Z`;
+const yBei = (pts, x) => { const i = Math.max(0, Math.min(pts.length-2, Math.floor((x+10)/6))); const a=pts[i], b=pts[i+1]; return a[1] + (b[1]-a[1])*((x-a[0])/6); };
+
+const k1 = kette(335, 60, 11, 0.4, 1.3);
+const k2 = kette(395, 55, 23, 0.38, 1.1);
+const k3 = kette(455, 50, 37, 0.16, 1.2);
+const k4 = kette(520, 44, 41, 0.05, 1.0);
+const k5 = kette(585, 38, 53, 0, 0.9);
+const k6 = kette(672, 22, 67, 0, 1.4);
+
+// Tannen auf einer Kette
+function tannen(pts, n, seed, farbe, gmin, gmax) {
+  const z = rng(seed); let s = "", schnee = "";
+  for (let i = 0; i < n; i++) {
+    const x = z()*W, g = gmin + z()*(gmax-gmin), y = yBei(pts, x) + 3;
+    s += `<path d="M${x} ${y-g}l${g*.3} ${g*.42}h${-g*.12}l${g*.22} ${g*.36}h${-g*.8}l${g*.22} ${-g*.36}h${-g*.12}Z M${x-g*.05} ${y-g*.24}h${g*.1}v${g*.3}h${-g*.1}Z"/>`;
+    schnee += `<path d="M${x} ${y-g}l${g*.2} ${g*.28}l${-g*.1} ${-g*.05}l${-g*.1} ${g*.08}l${-g*.1} ${-g*.08}l${-g*.1} ${g*.05}Z"/>`;
+  }
+  return `<g fill="${farbe}">${s}</g><g fill="#fff" opacity=".92">${schnee}</g>`;
+}
+
+// Route: Wegpunkte (Start, 5 Etappen)
+const P = [[168, 588], [352, 548], [540, 500], [716, 432], [864, 318], [968, 150]];
+function seg(a, b, i) { // sanfte Kurve je Abschnitt
+  const dx = b[0]-a[0], dy = b[1]-a[1];
+  const w = i % 2 ? -1 : 1;
+  return `M${a[0]} ${a[1]}C${a[0]+dx*.35} ${a[1]+dy*.1+w*14},${a[0]+dx*.65} ${a[1]+dy*.9+w*14},${b[0]} ${b[1]}`;
+}
+const segs = P.slice(0,-1).map((a,i) => seg(a, P[i+1], i));
+const D = DATEN, grenzen = [0, ...D.etappen.map(e => e.bei)];
+let aktSeg = grenzen.findIndex((g, i) => D.schritte < grenzen[i+1]); if (aktSeg < 0) aktSeg = 4;
+const tSeg = (D.schritte - grenzen[aktSeg]) / (grenzen[aktSeg+1] - grenzen[aktSeg]);
+
+let sterne = ""; for (let i = 0; i < 90; i++) { const x = r()*W, y = r()*260, g = r(); sterne += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(0.5+g*1.1).toFixed(2)}" opacity="${(0.25+g*0.6*(1-y/300)).toFixed(2)}"/>`; }
+
+// Gipfel (eigener, markanter Berg)
+const G = P[5];
+const gipfel = `
+  <path fill="url(#gBerg)" d="M${G[0]} ${G[1]} L${G[0]+70} ${G[1]+105} L${G[0]+118} ${G[1]+150} L${G[0]+210} ${G[1]+290} L${G[0]+330} ${H} L${G[0]-420} ${H} L${G[0]-250} ${G[1]+300} L${G[0]-150} ${G[1]+200} L${G[0]-104} ${G[1]+170} L${G[0]-52} ${G[1]+78} Z"/>
+  <path fill="#1c1640" opacity=".33" d="M${G[0]} ${G[1]} L${G[0]+70} ${G[1]+105} L${G[0]+118} ${G[1]+150} L${G[0]+210} ${G[1]+290} L${G[0]+330} ${H} L${G[0]+40} ${H} L${G[0]+22} ${G[1]+300} L${G[0]-18} ${G[1]+190} L${G[0]+12} ${G[1]+96} Z"/>
+  <path fill="#fff6ee" d="M${G[0]} ${G[1]} L${G[0]+70} ${G[1]+105} L${G[0]+48} ${G[1]+96} L${G[0]+34} ${G[1]+124} L${G[0]+14} ${G[1]+98} L${G[0]-6} ${G[1]+138} L${G[0]-26} ${G[1]+102} L${G[0]-44} ${G[1]+122} L${G[0]-52} ${G[1]+78} Z"/>
+  <path fill="#c9b9e8" opacity=".75" d="M${G[0]} ${G[1]} L${G[0]+70} ${G[1]+105} L${G[0]+48} ${G[1]+96} L${G[0]+34} ${G[1]+124} L${G[0]+14} ${G[1]+98} L${G[0]+12} ${G[1]+96} Z"/>
+  <g transform="translate(${G[0]} ${G[1]})"><path d="M0 2V-46" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path fill="#fbbf24" d="M1-46c11-6 17 5 30-1v20c-13 6-19-5-30 1Z"/><path fill="#d97706" opacity=".5" d="M17-45c5 1 9 1 14-2v20c-5 3-9 3-14 2Z"/></g>`;
+
+// Schloss Mannheim (stilisiert): langer Barockbau mit Mittelbau und Eckpavillons
+function schloss(x, y, s) {
+  let f = "";
+  const fen = (fx, fy, n, ab, w=4, h=7) => { for (let i=0;i<n;i++) f += `<rect x="${fx+i*ab}" y="${fy}" width="${w}" height="${h}" rx="1"/>`; };
+  fen(34, 38, 7, 8.4); fen(34, 51, 7, 8.4); fen(132, 38, 7, 8.4); fen(132, 51, 7, 8.4);
+  fen(6, 34, 3, 7.5); fen(6, 48, 3, 7.5); fen(198, 34, 3, 7.5); fen(198, 48, 3, 7.5);
+  fen(100, 26, 4, 8.4, 4.5, 9); fen(100, 42, 4, 8.4, 4.5, 8);
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <ellipse cx="113" cy="66" rx="150" ry="16" fill="#ffb86b" opacity=".16"/>
+    <path fill="#3b2a5c" d="M28 22h170l-5-9H33Z"/><rect x="28" y="22" width="170" height="42" fill="#d98b7a"/>
+    <path fill="#3b2a5c" d="M0 20h30l-5-12H5Zm196 0h30l-5-12h-20Z"/><rect x="0" y="20" width="30" height="44" fill="#e59c86"/><rect x="196" y="20" width="30" height="44" fill="#e59c86"/>
+    <path fill="#3b2a5c" d="M92 10h42l-6-13h-30Z"/><rect x="92" y="10" width="42" height="54" fill="#f0ab8e"/>
+    <path fill="#fbe3c0" d="M92 20 113 9l21 11Z"/><rect x="111.800" y="-12" width="2.400" height="10" fill="#fbe3c0"/><path fill="#fbbf24" d="M114.200-12c5-2 7 2 11 0v6c-4 2-6-2-11 0Z"/>
+    <rect x="109" y="52" width="8" height="12" rx="4" fill="#3b2a5c"/>
+    <g fill="#ffe7a6">${f}</g><path fill="#fff" d="M35 13h156l2 4H33Zm-28-5h16l2 5H5Zm196 0h16l2 5h-20ZM99-3h28l2.500 5h-33Z"/>
+    <rect x="-6" y="64" width="238" height="3" fill="#2a1f4a"/>
+  </g>`;
+}
+
+const svg = `
+<svg id="s" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;border-radius:26px">
+<defs>
+  ${ICONS}
+  <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15123a"/><stop offset=".3" stop-color="#3a2a78"/><stop offset=".55" stop-color="#a04f93"/><stop offset=".74" stop-color="#f08c6c"/><stop offset=".9" stop-color="#ffcf8f"/></linearGradient>
+  <radialGradient id="sonne" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6d8"/><stop offset=".28" stop-color="#ffe2a1"/><stop offset=".3" stop-color="#ffcf8f" stop-opacity=".55"/><stop offset="1" stop-color="#ffb26b" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gBerg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6fc0"/><stop offset=".5" stop-color="#6a4fa3"/><stop offset="1" stop-color="#4a3684"/></linearGradient>
+  ${[["l1","#c98bb5","#b0709f"],["l2","#a678b8","#8659a3"],["l3","#9c8fd6","#7566b8"],["l4","#bdb6ee","#8e86d2"],["l5","#dcdaff","#a9a6e6"],["l6","#f4f4ff","#c3c2f2"]].map(([id,a,b]) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join("")}
+  <filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="gl2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+  <filter id="sch" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0a0820" flood-opacity=".5"/></filter>
+  <pattern id="steil" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="5" height="10" fill="#ff5a4e"/><rect x="5" width="5" height="10" fill="#ffd166"/></pattern>
+  <linearGradient id="glas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2360" stop-opacity=".82"/><stop offset="1" stop-color="#151233" stop-opacity=".9"/></linearGradient>
+  <linearGradient id="fort" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#818cf8"/><stop offset=".54" stop-color="#818cf8"/><stop offset=".55" stop-color="#fbbf24"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+</defs>
+<rect width="${W}" height="${H}" fill="url(#himmel)"/>
+<g fill="#fff">${sterne}</g>
+<circle cx="560" cy="292" r="170" fill="url(#sonne)"/>
+<path d="${pfad(k1)}" fill="url(#l1)" opacity=".8"/>
+${gipfel}
+<path d="${pfad(k2)}" fill="url(#l2)"/>
+<rect y="300" width="${W}" height="120" fill="#ffb98a" opacity=".1" filter="url(#gl2)"/>
+<path d="${pfad(k3)}" fill="url(#l3)"/>
+${tannen(k3, 50, 5, "#4f3f8f", 8, 14)}
+<path d="${pfad(k4)}" fill="url(#l4)"/>
+<g id="stadt"></g>${tannen(k4, 40, 9, "#3b2f7a", 12, 22)}
+<path d="${pfad(k5)}" fill="url(#l5)"/>
+${tannen(k5, 24, 15, "#2a2263", 18, 34)}
+<g id="schloss"></g>
+<path d="${pfad(k6)}" fill="url(#l6)"/>
+${tannen(k6, 15, 21, "#1c1750", 30, 56)}
+
+<!-- Route -->
+<g fill="none" stroke-linecap="round">
+  ${segs.map((d,i) => `<path id="seg${i}" d="${d}" stroke="#2a2263" stroke-opacity=".7" stroke-width="3.500" stroke-dasharray="1 9"/>`).join("")}
+  <path d="${segs[3]}" stroke="url(#steil)" stroke-width="7" opacity=".95"/>
+  <g id="gegangen"></g>
+</g>
+<g id="marken"></g>
+
+<!-- Kopf -->
+<g transform="translate(34 46)">
+  <text font-size="12" font-weight="700" letter-spacing="2.2" fill="#ffd9a0">TEAM-EXPEDITION</text>
+  <text y="38" font-size="32" font-weight="800" letter-spacing="-.8" fill="#fff" style="font-family:'Inter Display',Inter">Zum Gipfel Klausurfrei</text>
+  <text y="62" font-size="14" fill="#d9d0f5">Von Mannheim durch den Winter. Jede richtige Antwort ist ein Schritt.</text>
+</g>
+<g transform="translate(${W-34} 40)" text-anchor="end">
+  <rect x="-150" y="-18" width="150" height="34" rx="17" fill="#0e0b28" fill-opacity=".45" stroke="#fff" stroke-opacity=".18"/>
+  <text x="-75" y="4.500" text-anchor="middle" font-size="13.500" font-weight="650" fill="#fff">noch ${D.tage} Tage · bis 21.12.</text>
+</g>
+
+<!-- Leiste unten -->
+<g transform="translate(24 ${H-108})" filter="url(#sch)">
+  <rect width="${W-48}" height="88" rx="22" fill="url(#glas)" stroke="#fff" stroke-opacity=".14"/>
+  <g transform="translate(22 44)">
+    <circle r="21" fill="#818cf8"/><circle r="21" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><text y="6" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" x="0">T</text>
+    <text x="32" y="-3" font-size="14" font-weight="650" fill="#fff">Tom</text><text x="32" y="15" font-size="12.500" fill="#c8c1ee">${zahl(D.tom)} Schritte</text>
+    <g transform="translate(140 0)"><circle r="21" fill="#fbbf24"/><circle r="21" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><text y="6" text-anchor="middle" font-size="17" font-weight="800" fill="#3b2a00">F</text>
+    <text x="32" y="-3" font-size="14" font-weight="650" fill="#fff">Fynn</text><text x="32" y="15" font-size="12.500" fill="#c8c1ee">${zahl(D.fynn)} Schritte</text></g>
+  </g>
+  <g transform="translate(330 0)">
+    <text y="30" font-size="12" fill="#c8c1ee"><tspan font-size="19" font-weight="800" fill="#fff">${zahl(D.schritte)}</tspan> von ${zahl(D.ziel)} Schritten</text>
+    <text x="500" y="30" text-anchor="end" font-size="12" fill="#c8c1ee">noch <tspan font-weight="700" fill="#fff">${zahl(D.etappen[aktSeg].bei - D.schritte)}</tspan> bis ${D.etappen[aktSeg].name}</text>
+    <rect y="44" width="500" height="12" rx="6" fill="#fff" fill-opacity=".12"/>
+    <rect y="44" width="${500*D.schritte/D.ziel}" height="12" rx="6" fill="url(#fort)"/>
+    ${D.etappen.map(e => { const x = 500*e.bei/D.ziel, da = D.schritte >= e.bei; return `<g transform="translate(${x} 50)"><path d="M0-9 9 0 0 9-9 0Z" fill="${da ? "#fff" : "#2b2360"}" stroke="${da ? "#fff" : "#8f86c9"}" stroke-width="1.500"/><text y="24" text-anchor="${e.nr===5?"end":"middle"}" x="${e.nr===5?9:0}" font-size="10.500" font-weight="600" fill="${da ? "#fff" : "#a59dd6"}">${e.nr}</text></g>`; }).join("")}
+  </g>
+  <g transform="translate(${W-48-318} 14)">
+    <rect width="154" height="60" rx="14" fill="#fff" fill-opacity=".07"/>
+    <text x="14" y="23" font-size="10.500" font-weight="700" letter-spacing="1.200" fill="#ffd9a0">NÄCHSTE BELOHNUNG</text>
+    <use href="#i-rahmen" x="14" y="31" width="18" height="18" color="#c4b5fd"/><text x="38" y="45" font-size="13.500" font-weight="650" fill="#fff">Team-Rahmen</text>
+    <g transform="translate(164 0)"><rect width="140" height="60" rx="14" fill="#ff5a4e" fill-opacity=".16" stroke="#ff8a6e" stroke-opacity=".5"/>
+    <text x="14" y="23" font-size="10.500" font-weight="700" letter-spacing="1.200" fill="#ffb49e">STEILHANG ×2</text>
+    <use href="#i-berg" x="14" y="31" width="18" height="18" color="#ff8a6e"/><text x="38" y="45" font-size="13.500" font-weight="650" fill="#fff">${D.steilhang}</text></g>
+  </g>
+</g>
+</svg>`;
+document.getElementById("szene").innerHTML = svg;
+const s = document.getElementById("s");
+// Schloss auf Kette 5 setzen
+document.getElementById("schloss").innerHTML = schloss(58, 520, 1.0);
+
+// Mannheim: Wasserturm und Fernmeldeturm als Wegmarken
+document.getElementById("stadt").innerHTML = `
+  <g transform="translate(${P[1][0]-64} ${P[1][1]-26}) scale(1.15)">
+    <path fill="#f1c29a" d="M-9 30-7-6H7l2 36Z"/><path fill="#c98f70" d="M0-6h7l2 36H0Z"/><path fill="#fbd9b4" d="M-12-13h24v7h-24Z"/><path fill="#d9a482" d="M0-13h12v7H0Z"/><path fill="#f1c29a" d="M-9.500-22h19v9h-19Z"/><path fill="#c98f70" d="M0-22h9.500v9H0Z"/>
+    <path fill="#63b8a6" d="M-11.500-22Q0-46 11.500-22Z"/><path fill="#3f8f84" d="M0-34q9 4 11.500 12H0Z"/><path fill="#fff" d="M-8-27.500Q0-40 8-27.500q-4-2.500-8-.500q-4-2-8 .500Z"/><path d="M0-34v-8" stroke="#fbd9b4" stroke-width="1.600"/><circle cy="-43" r="2" fill="#ffd772"/>
+    <path fill="#5a3f7a" d="M-2.500 30v-9a2.500 2.500 0 0 1 5 0v9ZM-5 2h3v6h-3Zm7 0h3v6H2Z"/><path fill="#ffe7a6" d="M-6-19.500h3v4h-3Zm4.500 0h3v4h-3Zm4.500 0h3v4h-3Z"/></g>
+  <g transform="translate(${P[2][0]+70} ${P[2][1]-18})" fill="#4a3f96">
+    <path d="M-3 40-1.200-70h2.400L3 40Z"/><path d="M-11-52h22l-3 9H-8Z"/><path d="M-.800-70h1.600v-26h-1.600Z" fill="#e2574c"/><circle cy="-97" r="2.200" fill="#ff5a4e"/><path d="M-10-50h20v2h-20Z" fill="#ffe7a6"/><path d="M-11.500-54.500h23v2.500h-23Z" fill="#fff"/></g>`;
+// Schneefall
+{ const q = rng(12); let f = ""; for (let i = 0; i < 170; i++) f += `<circle cx="${(q()*W).toFixed(0)}" cy="${(q()*H).toFixed(0)}" r="${(0.800+q()*2).toFixed(1)}" opacity="${(0.25+q()*.6).toFixed(2)}"/>`;
+  document.getElementById("gegangen").parentNode.insertAdjacentHTML("beforebegin", `<g fill="#fff">${f}</g>`); }
+// Gegangener Weg + Marken
+let geg = "", marken = "";
+for (let i = 0; i < 5; i++) {
+  const el = document.getElementById("seg"+i), L = el.getTotalLength();
+  if (i < aktSeg) geg += `<path d="${segs[i]}" stroke="#ffb347" stroke-width="14" opacity=".5" filter="url(#gl)"/><path d="${segs[i]}" stroke="#b45309" stroke-width="7.500" opacity=".55"/><path d="${segs[i]}" stroke="#ffcf5c" stroke-width="4.500"/>`;
+  if (i === aktSeg) { geg += `<path d="${segs[i]}" stroke="#ffb347" stroke-width="14" opacity=".5" filter="url(#gl)" stroke-dasharray="${L*tSeg} ${L}"/><path d="${segs[i]}" stroke="#b45309" stroke-width="7.500" opacity=".55" stroke-dasharray="${L*tSeg} ${L}"/><path d="${segs[i]}" stroke="#ffcf5c" stroke-width="4.500" stroke-dasharray="${L*tSeg} ${L}"/>`; }
+}
+document.getElementById("gegangen").innerHTML = geg;
+const seite = [null, "u", "u", "o", "l", "l"];
+D.etappen.forEach((e, i) => {
+  const [x, y] = P[i+1], da = D.schritte >= e.bei, gip = e.nr === 5;
+  const bw = Math.max(e.name.length * 7.6 + 26, e.lohn.length * 6.6 + 50, 118), bh = 62;
+  let lx = x - bw/2, ly = y + 24;
+  if (seite[i+1] === "o") ly = y - bh - 24;
+  if (seite[i+1] === "l") { lx = x - bw - 26; ly = y - bh/2; }
+  if (gip) { lx = x + 46; ly = y - 34; }
+  marken += `
+  ${gip ? "" : `<g transform="translate(${x} ${y})">
+    ${da ? `<circle r="20" fill="#ffb347" opacity=".5" filter="url(#gl)"/>` : ""}
+    <circle r="15" fill="${da ? "#fff3cf" : "#241b52"}" stroke="${da ? "#fff" : "#a99be0"}" stroke-width="2" ${da ? "" : 'stroke-dasharray="3 3"'}/>
+    <use href="#i-zelt" x="-9" y="-10" width="18" height="18" color="${da ? "#c2410c" : "#a99be0"}" style="--tuer:${da ? "#7c2d12" : "#241b52"}"/>
+  </g>`}
+  <g transform="translate(${lx} ${ly})" filter="url(#sch)">
+    <rect width="${bw}" height="${bh}" rx="13" fill="${da ? "#fff" : "#1a1440"}" fill-opacity="${da ? 1 : .8}" stroke="#fff" stroke-opacity="${da ? 0 : .2}"/>
+    <text x="12" y="18" font-size="9.500" font-weight="700" letter-spacing="1" fill="${da ? "#7c6fc4" : "#a99be0"}">ETAPPE ${e.nr}</text>
+    ${da ? `<use href="#i-haken" x="${bw-24}" y="7" width="13" height="13" color="#16a34a"/>` : `<text x="${bw-12}" y="18" text-anchor="end" font-size="9.500" font-weight="600" fill="#a99be0">${zahl(e.bei)}</text>`}
+    <text x="12" y="35" font-size="13.500" font-weight="700" fill="${da ? "#1e1b4b" : "#fff"}">${e.name}</text>
+    <use href="#${lohnIcon(e.art)}" x="12" y="41.500" width="13" height="13" color="${da ? "#7c6fc4" : "#c4b5fd"}"/>
+    <text x="30" y="52.500" font-size="11.500" font-weight="550" fill="${da ? "#6b7385" : "#d9d0f5"}">${e.lohn}</text>
+  </g>`;
+});
+// Spielfiguren
+const elA = document.getElementById("seg"+aktSeg), La = elA.getTotalLength();
+const pt = elA.getPointAtLength(La*tSeg), pt2 = elA.getPointAtLength(La*tSeg - 34);
+const figur = (x, y, f, b, tf) => `<g transform="translate(${x} ${y})" filter="url(#sch)"><path d="M0 0c-7-9-15-14-15-25a15 15 0 0 1 30 0c0 11-8 16-15 25Z" fill="#fff"/><circle cy="-25" r="11.500" fill="${f}"/><text y="-20" text-anchor="middle" font-size="13" font-weight="800" fill="${tf}">${b}</text></g>`;
+marken += `<circle cx="${pt.x}" cy="${pt.y}" r="26" fill="#fff" opacity=".28" filter="url(#gl)"/>` + figur(pt2.x, pt2.y, "#fbbf24", "F", "#3b2a00") + figur(pt.x, pt.y, "#818cf8", "T", "#fff");
+// Steilhang-Schild
+const sm = document.getElementById("seg3").getPointAtLength(document.getElementById("seg3").getTotalLength()*.5);
+marken += `<g transform="translate(${sm.x+16} ${sm.y+2})" filter="url(#sch)"><rect width="132" height="26" rx="13" fill="#ff5a4e"/><use href="#i-berg" x="9" y="5" width="16" height="16" color="#fff"/><text x="30" y="17.500" font-size="12" font-weight="700" fill="#fff">Steilhang · ×2</text></g>`;
+document.getElementById("marken").innerHTML = marken;
+
+document.getElementById("bosse").innerHTML = D.bosse.map(b => `
+  <div class="boss"><div class="kopf">
+    <svg class="wappen" viewBox="0 0 48 48"><path d="M24 2 44 9v15c0 12-9 19-20 22C13 43 4 36 4 24V9Z" fill="${b.farbe}" fill-opacity=".18" stroke="${b.farbe}" stroke-width="1.500"/><use href="#b-${b.id}" x="10" y="9" width="28" height="28" color="${b.farbe}" style="--auge:#171a2c"/></svg>
+    <div><div class="n">${b.name}</div><div class="f">${b.fach} · ${b.datum}</div></div></div>
+    <div class="hz">${[0,1,2,3,4].map(i => `<svg viewBox="0 0 24 24"><use href="#i-herz" color="${i < b.herzen ? "#fb7185" : "#3a3560"}"/></svg>`).join("")}<span>${b.herzen}/5 Herzen</span></div>
+  </div>`).join("");
+</script>

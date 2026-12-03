@@ -1,0 +1,213 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  body{margin:0;background:#0e1017;font-family:Inter,sans-serif;color:#fff}
+  #bild{width:1280px;padding:28px;box-sizing:border-box;background:#0e1017}
+  .tafel{position:relative;border-radius:26px;overflow:hidden;display:grid;grid-template-columns:1fr 338px;border:1px solid #ffffff14;
+    background:radial-gradient(700px 500px at 30% 60%,#24407a,transparent 75%),linear-gradient(160deg,#16244d,#0d1430)}
+  .karte{position:relative}
+  .karte svg{display:block}
+  .titel{position:absolute;left:30px;top:26px}
+  .ober{font-size:12px;font-weight:700;letter-spacing:.18em;color:#ffd772}
+  h1{margin:6px 0 4px;font:800 32px/1.1 'Inter Display',Inter;letter-spacing:-.025em}
+  .unter{font-size:14px;color:#b7c3e6;max-width:330px;line-height:1.4}
+  .legende{position:absolute;left:30px;bottom:24px;display:flex;gap:8px}
+  .pille{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;padding:7px 12px;border-radius:99px;background:#0a1028b3;border:1px solid #ffffff1f;backdrop-filter:blur(6px)}
+  .pille i{width:10px;height:10px;border-radius:50%}
+  .seite{background:linear-gradient(180deg,#121a3acc,#0b1026e6);border-left:1px solid #ffffff14;padding:26px 22px 22px;display:flex;flex-direction:column;gap:16px}
+  .lage{font-size:11px;font-weight:700;letter-spacing:.16em;color:#8f9cc8;text-transform:uppercase}
+  .gross{font:800 40px/1 'Inter Display',Inter;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+  .gross small{font:500 13px Inter;letter-spacing:0;color:#b7c3e6;margin-left:6px}
+  .bal{height:10px;border-radius:9px;background:#ffffff14;overflow:hidden;display:flex;margin-top:10px}
+  .zwei{display:flex;justify-content:space-between;font-size:12px;color:#b7c3e6;margin-top:7px}
+  .zwei b{color:#fff;font-weight:650}
+  .zwei i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .liste{display:flex;flex-direction:column;gap:6px}
+  .z{display:flex;align-items:center;gap:10px;border-radius:13px;padding:7px 10px;background:#ffffff0a;border:1px solid transparent;font-size:13px}
+  .z .f{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:12.5px;background:#ffffff14;color:#b7c3e6}
+  .z.da .f{background:linear-gradient(180deg,#ffe9a6,#f0b23a);color:#3d2a00}
+  .z.jetzt{border-color:#ffd77266;background:#ffd77214}
+  .z.jetzt .f{background:#fff;color:#16244d}
+  .z b{font-weight:650;display:block;line-height:1.15}
+  .z span{font-size:11px;color:#9fabd2}
+  .z em{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:600;color:#cfd8f5;display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .z em svg{width:14px;height:14px;color:#c4b5fd}
+  .steil{display:flex;align-items:center;gap:10px;border-radius:13px;padding:9px 12px;background:linear-gradient(135deg,#ff5a4e33,#ffb34726);border:1px solid #ff8a6e80;font-size:12.5px;color:#ffd9c7}
+  .steil svg{width:20px;height:20px;color:#ff8a6e;flex:none}
+  .steil b{color:#fff}
+  .b{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:3px 2px}
+  .b>svg{width:26px;height:26px;flex:none}
+  .b b{font-weight:650;display:block;line-height:1.15}
+  .b span{font-size:10.5px;color:#9fabd2}
+  .b .hz{margin-left:auto;display:flex;gap:1.5px}
+  .b .hz svg{width:12px;height:12px}
+</style>
+<div id="bild">
+  <svg width="0" height="0" style="position:absolute"><defs id="defs"></defs></svg>
+  <div class="tafel">
+    <div class="karte" id="karte">
+      <div class="titel"><div class="ober">TEAM-EXPEDITION</div><h1>Winterfeldzug Mannheim</h1><div class="unter">Von den Quadraten durch den Winter zum Gipfel Klausurfrei. Jede richtige Antwort ist ein Schritt.</div></div>
+      <div class="legende"><div class="pille"><i style="background:#818cf8"></i>Tom</div><div class="pille"><i style="background:#fbbf24"></i>Fynn</div><div class="pille"><i style="background:#ff5a4e"></i>Steilhang ×2</div><div class="pille"><i style="background:#141a33;box-shadow:0 0 0 1.5px #8f9cc8 inset"></i>Boss-Festung</div></div>
+    </div>
+    <div class="seite" id="seite"></div>
+  </div>
+</div>
+<script src="shared.js"></script>
+<script>
+const D = DATEN; document.getElementById("defs").innerHTML = ICONS;
+const MW = 884, MH = 664, R = 41, SQ = 0.62, w = Math.sqrt(3) * R, rh = 1.5 * R * SQ, X0 = 52, Y0 = 176, BASIS = 18;
+const mitte = (c, r) => [X0 + c * w + (r & 1 ? w / 2 : 0), Y0 + r * rh];
+const ROUTE = [[1,10],[2,10],[2,9],[3,8],[4,8],[4,7],[5,7],[6,7],[7,6],[7,5],[8,5],[9,4],[9,3],[10,2]];
+const ETAPPE_IDX = [3, 7, 10, 12, 13];
+const FLUSS = [[3,2],[3,3],[4,4],[4,5],[5,6],[5,7],[5,8],[5,9],[6,10],[6,11],[0,7],[0,8],[0,9],[0,10],[0,11],[1,11]];
+const BOSS = { "3,10": 0, "7,8": 1, "5,5": 2, "9,6": 3, "11,3": 4 };
+const key = (c, r) => c + "," + r, rIdx = new Map(ROUTE.map((p, i) => [key(...p), i])), fl = new Set(FLUSS.map(p => key(...p)));
+const z = rng(42);
+const gr = [0, ...D.etappen.map(e => e.bei)], akt = D.etappen.findIndex(e => D.schritte < e.bei);
+const rIdxAkt = (akt ? ETAPPE_IDX[akt-1] : 0) + ((D.schritte - gr[akt]) / (gr[akt+1] - gr[akt])) * (ETAPPE_IDX[akt] - (akt ? ETAPPE_IDX[akt-1] : 0));
+const mix = (a, b, t) => { const h = (s) => [1,3,5].map(i => parseInt(s.slice(i, i+2), 16)); const A = h(a), B = h(b); return "#" + A.map((v, i) => Math.round(v + (B[i]-v)*t).toString(16).padStart(2, "0")).join(""); };
+
+// Kacheln bestimmen
+const gipfel = mitte(10, 2), tiles = [];
+for (let r = 0; r < 12; r++) for (let c = 0; c < 12; c++) {
+  const [x, y] = mitte(c, r), k = key(c, r);
+  let dmin = 1e9, naechst = 0;
+  ROUTE.forEach((p, i) => { const [px, py] = mitte(...p); const d = Math.hypot((x-px)/w, (y-py)/rh*0.87); if (d < dmin) { dmin = d; naechst = i; } });
+  let dfl = 1e9; FLUSS.forEach(p => { const [px, py] = mitte(...p); dfl = Math.min(dfl, Math.hypot((x-px)/w, (y-py)/rh*0.87)); });
+  const zufall = z();
+  if (!(dmin < 2.05 + zufall * 0.75 || fl.has(k) || k in BOSS || k === "3,7" || k === "6,8")) continue;
+  const dg = Math.hypot((x-gipfel[0])/w, (y-gipfel[1])/rh*0.87), ds = Math.hypot((x-mitte(1,10)[0])/w, (y-mitte(1,10)[1])/rh*0.87);
+  let typ = "wiese", h = 8 + Math.round(zufall*3);
+  if (fl.has(k)) { typ = "wasser"; h = 2; }
+  else if (dg < 0.5) { typ = "gipfel"; h = 86; }
+  else if (dg < 1.3) { typ = "schnee"; h = 50 + Math.round(zufall*10); }
+  else if (dg < 2.3) { typ = "fels"; h = 30 + Math.round(zufall*10); }
+  else if (dg < 3.3) { typ = zufall > .5 ? "fels" : "wald"; h = 18 + Math.round(zufall*6); }
+  else if (ds < 2.3) { typ = "stadt"; h = 8; }
+  else if (dg < 6.8 && zufall > .28) { typ = "wald"; h = 10 + Math.round(zufall*4); }
+  if (k === "3,7") typ = "markt"; if (k === "6,8") typ = "turm";
+  if (rIdx.has(k) && typ === "wasser") typ = "bruecke";
+  if (rIdx.has(k) && typ === "wald") typ = "wiese";
+  tiles.push({ c, r, x, y, k, typ, h, naechst, dmin, zufall, nebel: naechst > ETAPPE_IDX[akt] + 0.5 && dg > 0.5 });
+}
+const F = { wiese: ["#f3f7ff","#c9d6f2","#b1c0e4"], wald: ["#e6eefc","#c9d6f2","#b1c0e4"], stadt: ["#f6ecdd","#c9d6f2","#b1c0e4"], markt: ["#f6ecdd","#c9d6f2","#b1c0e4"], turm: ["#f3f7ff","#c9d6f2","#b1c0e4"], wasser: ["#7fd0f2","#4fa3d9","#3f8cc6"], bruecke: ["#7fd0f2","#4fa3d9","#3f8cc6"], fels: ["#b3abc9","#857ba3","#6c628c"], schnee: ["#f6f8ff","#c7cdef","#a9b1dd"], gipfel: ["#f6f8ff","#c7cdef","#a9b1dd"] };
+const NEBEL = "#232d5c";
+const hex = (x, y, h) => [0,1,2,3,4,5].map(i => { const a = (60*i - 90) * Math.PI/180; return [x + R*Math.cos(a), y + R*Math.sin(a)*SQ - h]; });
+const P = (pts) => pts.map(p => p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+
+function baum(x, y, s, t) { const g1 = mix("#2f8f58", NEBEL, t), g2 = mix("#1f6f48", NEBEL, t);
+  return `<path fill="${mix("#6b4a2f", NEBEL, t)}" d="M${x-1.2*s} ${y}h${2.4*s}v${-4*s}h${-2.4*s}Z"/><path fill="${g1}" d="M${x} ${y-22*s}l${7*s} ${11*s}h${-3*s}l${5*s} ${8*s}h${-18*s}l${5*s} ${-8*s}h${-3*s}Z"/><path fill="${g2}" d="M${x} ${y-22*s}l${7*s} ${11*s}h${-3*s}l${5*s} ${8*s}h${-9*s}Z"/><path fill="${mix("#ffffff", NEBEL, t*.6)}" d="M${x} ${y-22*s}l${4.500*s} ${7*s}l${-2.500*s} ${-1.500*s}l${-2*s} ${2*s}l${-2*s} ${-2*s}l${-2.500*s} ${1.500*s}Z"/><path fill="${mix("#ffffff", NEBEL, t*.6)}" opacity=".9" d="M${x-7*s} ${y-9.500*s}l${3*s} ${-1.500*s}l${2*s} ${1.500*s}l${2*s} ${-1.500*s}l${2*s} ${1.500*s}l${3*s} ${-1*s}l${2*s} ${1*s}l${-1*s} ${-1.500*s}h${-12*s}Z"/>`; }
+function haus(x, y, s, dach, t) { const w1 = mix("#fff3dc", NEBEL, t), w2 = mix("#d9c2a0", NEBEL, t), d1 = mix(dach, NEBEL, t), d2 = mix(mix(dach, "#000000", .22), NEBEL, t);
+  return `<path fill="${w1}" d="M${x-8*s} ${y}v${-9*s}l${8*s} ${3*s}v${9*s}Z"/><path fill="${w2}" d="M${x} ${y+3*s}v${-9*s}l${8*s} ${-3*s}v${9*s}Z"/><path fill="${d1}" d="M${x-9*s} ${y-8.500*s}l${5*s} ${-8*s}l${8*s} ${3*s}l${-4*s} ${8.300*s}Z"/><path fill="${d2}" d="M${x} ${y-5.200*s}l${4*s} ${-8.300*s}l${5*s} ${5*s}Z"/><path fill="${mix("#ffffff", NEBEL, t*.6)}" d="M${x-7.500*s} ${y-10.500*s}l${3.500*s} ${-6*s}l${8*s} ${3*s}l${-2*s} ${4*s}Z"/><path fill="${mix("#ffd772", NEBEL, t*.7)}" d="M${x-5.500*s} ${y-5*s}l${3*s} ${1.100*s}v${3.500*s}l${-3*s} ${-1.100*s}Z"/>`; }
+function fels(x, y, s, t) { return `<path fill="${mix("#8c82aa", NEBEL, t)}" d="M${x-9*s} ${y}l${3*s} ${-9*s}l${6*s} ${-4*s}l${7*s} ${8*s}l${2*s} ${5*s}Z"/><path fill="${mix("#cfc8e3", NEBEL, t)}" d="M${x-6*s} ${y-9*s}l${6*s} ${-4*s}l${1*s} ${7*s}l${-5*s} ${3*s}Z"/>`; }
+function wasserturm(x, y) { return `<ellipse cx="${x}" cy="${y+1}" rx="15" ry="5.500" fill="#000" opacity=".2"/>
+  <path fill="#f1c29a" d="M${x-7} ${y}l1.500-24h11l1.500 24Z"/><path fill="#c98f70" d="M${x} ${y-24}h5.500l1.500 24h-7Z"/>
+  <path fill="#fbd9b4" d="M${x-9.500} ${y-29}h19v5.500h-19Z"/><path fill="#d9a482" d="M${x} ${y-29}h9.500v5.500H${x}Z"/><path fill="#f1c29a" d="M${x-7.500} ${y-36}h15v7h-15Z"/><path fill="#c98f70" d="M${x} ${y-36}h7.500v7H${x}Z"/>
+  <path fill="#63b8a6" d="M${x-9} ${y-36}q9-19 18 0Z"/><path fill="#3f8f84" d="M${x} ${y-45.500}q7 3 9 9.500h-9Z"/><path fill="#fff" d="M${x-6} ${y-40.500}q6-9 12 0q-3-2-6-.500q-3-1.500-6 .500Z"/>
+  <path d="M${x} ${y-45}v-6" stroke="#fbd9b4" stroke-width="1.400"/><circle cx="${x}" cy="${y-52}" r="1.600" fill="#ffd772"/>
+  <path fill="#5a3f7a" d="M${x-2} ${y}v-7a2 2 0 0 1 4 0v7ZM${x-4} ${y-17}h2.500v4h-2.500Zm5.500 0h2.500v4h-2.500Z"/>`; }
+function fernmeldeturm(x, y, t) { const b1 = mix("#dfe6f7", NEBEL, t), b2 = mix("#aab4d6", NEBEL, t);
+  return `<ellipse cx="${x}" cy="${y+1}" rx="11" ry="4" fill="#000" opacity=".2"/><path fill="${b1}" d="M${x-3} ${y}l1.800-62h2.400l1.800 62Z"/><path fill="${b2}" d="M${x} ${y-62}h1.200l1.800 62h-3Z"/>
+  <path fill="${b1}" d="M${x-9} ${y-50}h18l-2.500 7h-13Z"/><path fill="${b2}" d="M${x} ${y-50}h9l-2.500 7H${x}Z"/><path fill="${mix("#ffd772", NEBEL, t)}" d="M${x-8} ${y-48.500}h16v1.600h-16Z"/><path fill="${mix("#ffffff", NEBEL, t*.5)}" d="M${x-9.500} ${y-52}h19v2.200h-19Z"/>
+  <path d="M${x} ${y-62}v-20" stroke="${mix("#e2574c", NEBEL, t)}" stroke-width="1.800"/><path d="M${x} ${y-70}v-5" stroke="#fff" stroke-width="1.800"/><circle cx="${x}" cy="${y-83}" r="1.800" fill="#ff5a4e"/>`; }
+function bude(x, y, f) { return `<path fill="#fff3dc" d="M${x-8} ${y}v-8l8 3v8Z"/><path fill="#d9c2a0" d="M${x} ${y+3}v-8l8-3v8Z"/><path fill="#ffd772" d="M${x-6} ${y-4.500}l4.500 1.700v3l-4.500-1.700Z"/>
+  <path fill="${f}" d="M${x-10} ${y-7.500}l6-7 8 3-4 7.500Z"/><path fill="#fff" d="M${x-7} ${y-11}l3-3.500 8 3-2 3.800Z"/><path fill="${mix(f,"#000000",.25)}" d="M${x} ${y-4}l4-7.500 6 4.500Z"/>`; }
+function weihnachtsmarkt(x, y) { return `<ellipse cx="${x}" cy="${y+4}" rx="26" ry="9" fill="#ffb347" opacity=".22"/>${bude(x-17, y-2, "#e2574c")}${bude(x+16, y, "#3f8f84")}
+  <path fill="#6b4a2f" d="M${x-1.500} ${y+12}h3v-5h-3Z"/><path fill="#1f6f48" d="M${x} ${y-26}l8 13h-3.500l6.500 10h-4l6 10h-26l6-10h-4l6.500-10h-3.500Z"/><path fill="#2f8f58" d="M${x} ${y-26}l-8 13h3.500l-6.500 10h4l-6 10h13Z"/>
+  <path fill="#ffd772" d="M${x} ${y-33}l1.800 3.800 4.200.500-3.100 2.800.800 4.100-3.700-2-3.700 2 .800-4.100-3.100-2.800 4.200-.500Z"/>
+  <g fill="#ff5a4e"><circle cx="${x-3}" cy="${y-10}" r="1.500"/><circle cx="${x+5}" cy="${y-2}" r="1.500"/><circle cx="${x-7}" cy="${y+3}" r="1.500"/></g><g fill="#ffe9a6"><circle cx="${x+2}" cy="${y-14}" r="1.400"/><circle cx="${x-5}" cy="${y-4}" r="1.400"/><circle cx="${x+7}" cy="${y+4}" r="1.400"/><circle cx="${x}" cy="${y+2}" r="1.400"/></g>`; }
+function zelt(x, y, st, nr, nurFahne) { const an = st === "da", f = an ? ["#ff8a3d","#d9621c"] : st === "jetzt" ? ["#ffffff","#cfd6f0"] : ["#8089b5","#646c98"], fl = an ? "#ffd772" : st === "jetzt" ? "#ffffff" : "#8f9cc8";
+  return (nurFahne ? "" : `<ellipse cx="${x}" cy="${y+1}" rx="17" ry="6" fill="#000" opacity=".22"/>
+  <path fill="${f[0]}" d="M${x-14} ${y}L${x-1} ${y-20}L${x+3} ${y+3}Z"/><path fill="${f[1]}" d="M${x-1} ${y-20}L${x+14} ${y-1}L${x+3} ${y+3}Z"/><path fill="#00000055" d="M${x-7} ${y+1}L${x-2} ${y-9}L${x+1} ${y+2.500}Z"/><path fill="#fff" d="M${x-1} ${y-20}l-4.500 7 3-1.200 2 2.200 1.800-2.500 3 1.500Z"/>`) + `
+  <path d="M${x+15} ${y+1}V${y-36}" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path fill="${fl}" d="M${x+16} ${y-36}h20l-5 7 5 7h-20Z"/><text x="${x+24}" y="${y-24.500}" text-anchor="middle" font-size="10.500" font-weight="800" fill="${an ? "#3d2a00" : "#16244d"}" font-family="Inter">${nr}</text>
+  ${an && !nurFahne ? `<circle cx="${x-17}" cy="${y+3}" r="3" fill="#ffd772"/><circle cx="${x-17}" cy="${y+3}" r="7" fill="#ffb347" opacity=".35"/>` : ""}`; }
+function schlossBau(x, y) { return `<g transform="translate(${x-40} ${y-36})">
+  <ellipse cx="40" cy="38" rx="46" ry="9" fill="#000" opacity=".2"/>
+  <path fill="#e7a58f" d="M6 14h68v24H6Z"/><path fill="#5a3f7a" d="M4 14h72l-5-8H9Z"/>
+  <path fill="#f2b9a0" d="M0 10h14v28H0Zm66 0h14v28H66Z"/><path fill="#5a3f7a" d="M-1 10h16l-3-9H2Zm66 0h16l-3-9H68Z"/>
+  <path fill="#f7c9b0" d="M31 4h18v34H31Z"/><path fill="#5a3f7a" d="M29 5 40-6 51 5Z"/>
+  <path d="M40-6v-12" stroke="#fff" stroke-width="1.600"/><path fill="#ffd772" d="M40.800-18h10l-3 3.500 3 3.500h-10Z"/>
+  <g fill="#7a4a6a"><path d="M18 19h3v5h-3Zm6 0h3v5h-3Zm28 0h3v5h-3Zm6 0h3v5h-3ZM18 28h3v5h-3Zm6 0h3v5h-3Zm28 0h3v5h-3Zm6 0h3v5h-3ZM4 16h3v5H4Zm0 9h3v5H4Zm69-9h3v5h-3Zm0 9h3v5h-3ZM35 11h3v6h-3Zm7 0h3v6h-3Z"/><path d="M37 38v-8a3 3 0 0 1 6 0v8Z"/></g></g>`; }
+function festung(x, y, b, t) { const s1 = mix("#3b4268", NEBEL, t*.5), s2 = mix("#262c4d", NEBEL, t*.5);
+  return `<ellipse cx="${x}" cy="${y+2}" rx="18" ry="6" fill="#000" opacity=".3"/>
+  <path fill="${s1}" d="M${x-12} ${y}v-26h4v4h4v-4h4v30Z"/><path fill="${s2}" d="M${x} ${y+4}v-30h4v4h4v-4h4v26Z"/>
+  <path fill="#0b0f24" d="M${x-3} ${y+3}v-9a3 3 0 0 1 6 0v8Z"/>
+  <path d="M${x} ${y-26}v-22" stroke="#cfd6f0" stroke-width="1.800" stroke-linecap="round"/><path fill="${b.farbe}" d="M${x+1} ${y-48}h17v18l-8.500-5-8.500 5Z"/>
+  <use href="#b-${b.id}" x="${x+3.500}" y="${y-46.500}" width="12" height="12" color="#141a33" style="--auge:${b.farbe}"/>`; }
+function berg(x, y) { return `<path fill="#d9def7" d="M${x-34} ${y+6}L${x-6} ${y-70}L${x+8} ${y+12}Z"/><path fill="#9aa2d6" d="M${x-6} ${y-70}L${x+34} ${y+4}L${x+8} ${y+12}Z"/>
+  <path fill="#ffffff" d="M${x-6} ${y-70}l-13 35 7-4 5 9 4-12 2 0Z"/><path fill="#e6eaff" d="M${x-6} ${y-70}l14 26-6 5-5-9-2 0Z"/>
+  <path d="M${x-6} ${y-69}v-26" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/><path fill="#ffd772" d="M${x-5} ${y-95}c8-4 12 4 22 0v15c-10 4-14-4-22 0Z"/><path fill="#f0a52a" d="M${x+7} ${y-94.500}c4 .500 6 .500 10-.500v15c-4 1-6 1-10 .500Z"/>
+  <circle cx="${x-6}" cy="${y-50}" r="60" fill="#ffe9a6" opacity=".12"/>`; }
+
+tiles.sort((a, b) => a.r - b.r || a.c - b.c);
+let s = "", schatten = "";
+for (const t of tiles) {
+  const nb = t.nebel ? 0.3 : 0, [o, l, re] = F[t.typ].map(f => mix(f, NEBEL, nb));
+  const ob = hex(t.x, t.y, t.h), un = hex(t.x, t.y, -BASIS);
+  const hoch = t.h > 26, wl = hoch ? mix("#857ba3", NEBEL, nb) : l, wr = hoch ? mix("#6c628c", NEBEL, nb) : re;
+  schatten += `<polygon points="${P(hex(t.x, t.y + 16, -BASIS))}"/>`;
+  s += `<polygon points="${P([ob[4], ob[3], un[3], un[4]])}" fill="${wl}"/><polygon points="${P([ob[3], ob[2], un[2], un[3]])}" fill="${wr}"/>`;
+  if (!hoch && t.typ !== "wasser" && t.typ !== "bruecke") { const e1 = hex(t.x, t.y, t.h - 8); s += `<polygon points="${P([e1[4], e1[3], un[3], un[4]])}" fill="${mix("#8a6a4a", NEBEL, nb)}"/><polygon points="${P([e1[3], e1[2], un[2], un[3]])}" fill="${mix("#6f5238", NEBEL, nb)}"/>`; }
+  s += `<polygon points="${P(ob)}" fill="${o}" stroke="${mix(o, "#ffffff", .28)}" stroke-width="1.200"/>`;
+  const ty = t.y - t.h, i = rIdx.get(t.k);
+  if (t.typ === "wasser" || t.typ === "bruecke") s += `<g stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="${t.nebel ? .25 : .6}"><path d="M${t.x-16} ${ty-3}h10M${t.x+2} ${ty+6}h14M${t.x-6} ${ty-11}h8"/></g>` + (t.typ === "wasser" ? `<g fill="${mix("#ffffff", NEBEL, nb*.7)}" opacity=".92"><path d="M${t.x-24} ${ty+5}l8-4 9 3-3 5-10 1Z"/><path d="M${t.x+8} ${ty-9}l9-2 6 4-7 4-8-2Z"/></g>` : "");
+  if (t.typ === "stadt" || t.typ === "markt") s += `<g stroke="${mix("#dcc9a8", NEBEL, nb)}" stroke-width="2.400" opacity=".8"><path d="M${ob[5][0]+4} ${(ob[5][1]+ob[4][1])/2}H${ob[1][0]-4}M${(ob[0][0]+ob[5][0])/2} ${(ob[0][1]+ob[5][1])/2}L${(ob[3][0]+ob[2][0])/2} ${(ob[3][1]+ob[2][1])/2}M${(ob[0][0]+ob[1][0])/2} ${(ob[0][1]+ob[1][1])/2}L${(ob[3][0]+ob[4][0])/2} ${(ob[3][1]+ob[4][1])/2}"/></g>`;
+  // Weg
+  if (i != null) {
+    const st = i > ETAPPE_IDX[2] - .5 && i < ETAPPE_IDX[3] + .5;
+    for (const j of [i-1, i+1]) { if (j < 0 || j >= ROUTE.length) continue; const [nx, ny] = mitte(...ROUTE[j]); const mx = (t.x+nx)/2, my = (t.y+ny)/2 - t.h;
+      const geg = Math.min(i, j) + .5 <= rIdxAkt || (i <= rIdxAkt && j < i);
+      const steil = (Math.min(i,j) >= ETAPPE_IDX[2] && Math.max(i,j) <= ETAPPE_IDX[3]);
+      s += `<path d="M${t.x} ${ty}L${mx} ${my}" stroke="${mix("#5b6aa8", NEBEL, nb)}" stroke-width="${t.typ==="bruecke"?13:9.500}" stroke-linecap="round" opacity=".5"/><path d="M${t.x} ${ty}L${mx} ${my}" stroke="${steil ? "#ff5a4e" : geg ? "#f6a93b" : mix("#8f9cc8", NEBEL, nb*.4)}" stroke-width="${t.typ==="bruecke"?9:5.500}" stroke-linecap="round" ${geg || steil ? "" : 'stroke-dasharray="2 8"'}/>${steil ? `<path d="M${t.x} ${ty}L${mx} ${my}" stroke="#ffd166" stroke-width="5.500" stroke-dasharray="5 7"/>` : ""}`; }
+  }
+  // Deko
+  const zz = rng(t.c * 97 + t.r * 13 + 5);
+  if (t.k in BOSS) s += festung(t.x, ty + 4, D.bosse[BOSS[t.k]], nb);
+  else if (i === 0) s += schlossBau(t.x - 6, ty + 6);
+  else if (ETAPPE_IDX.includes(i) && t.typ !== "gipfel") { const e = ETAPPE_IDX.indexOf(i); s += (e === 0 ? `<g transform="translate(${t.x-10} ${ty+6}) scale(1.4)">${wasserturm(0, 0)}</g>` : "") + zelt(t.x - 4, ty + 3, e < akt ? "da" : e === akt ? "jetzt" : "zu", e + 1, e === 0); }
+  else if (t.typ === "markt") s += weihnachtsmarkt(t.x, ty);
+  else if (t.typ === "turm") s += fernmeldeturm(t.x - 12, ty + 4, nb) + baum(t.x + 14, ty + 8, .9, nb);
+  else if (t.typ === "gipfel") s += berg(t.x, ty + 6);
+  else if (i != null) { if (t.typ === "stadt") s += haus(t.x + 20, ty + 10, .8, "#e2725b", nb); }
+  else if (t.typ === "wald") { [[-17,-3,.85],[13,-7,.95],[-2,9,1.1],[18,9,.8]].forEach(([dx,dy,g]) => { if (zz() > .15) s += baum(t.x+dx+zz()*4, ty+dy+3, g, nb); }); }
+  else if (t.typ === "stadt") { s += haus(t.x-14, ty-2, 1, "#e2725b", nb) + haus(t.x+13, ty+1, .95, zz() > .5 ? "#6d8fd9" : "#e2725b", nb) + haus(t.x-2, ty+13, 1.05, "#d9a441", nb); }
+  else if (t.typ === "fels") { s += fels(t.x-8, ty+4, 1.3, nb) + (zz() > .4 ? fels(t.x+14, ty+10, .9, nb) : "") + (zz() > .6 ? baum(t.x+16, ty-4, .7, nb) : ""); }
+  else if (t.typ === "schnee") { s += fels(t.x-6, ty+6, 1.5, nb*.6) + `<path fill="${mix("#ffffff", NEBEL, nb*.5)}" d="M${t.x-15} ${ty-4}l6-6 6 3 3 6-7-3-4 3Z"/>`; }
+  else if (t.typ === "wiese") { if (zz() > .55) s += baum(t.x-10+zz()*20, ty+6, .85, nb); if (false) s += `<g fill="${mix("#fff7c2", NEBEL, nb)}"><circle cx="${t.x-14}" cy="${ty-4}" r="1.600"/><circle cx="${t.x+12}" cy="${ty+8}" r="1.600"/><circle cx="${t.x+4}" cy="${ty-9}" r="1.600"/></g>`; }
+}
+// Spielfiguren
+const ia = Math.floor(rIdxAkt), tt = rIdxAkt - ia, ta = tiles.find(t => t.k === key(...ROUTE[ia])), tb = tiles.find(t => t.k === key(...ROUTE[ia+1]));
+const fx = ta.x + (tb.x - ta.x) * tt, fy = (ta.y - ta.h) + ((tb.y - tb.h) - (ta.y - ta.h)) * tt;
+const figur = (x, y, f, b, tf) => `<g transform="translate(${x} ${y})" filter="url(#sch)"><path d="M0 0c-7-9-15-14-15-25a15 15 0 0 1 30 0c0 11-8 16-15 25Z" fill="#fff"/><circle cy="-25" r="11.500" fill="${f}"/><text y="-20" text-anchor="middle" font-size="13" font-weight="800" fill="${tf}" font-family="Inter">${b}</text></g>`;
+const lab = (c, r, txt, dx=0, dy=0, rot=0) => { const [x, y] = mitte(c, r); return `<text x="${x+dx}" y="${y+dy}" text-anchor="middle" transform="rotate(${rot} ${x+dx} ${y+dy})">${txt}</text>`; };
+const LABELS = lab(0, 8, "RHEIN", 2, 4, 0) + lab(5, 9, "NECKAR", 6, 2, 58) + lab(2, 11, "QUADRATE", 10, 30) + lab(7, 9, "ODENWALD", 30, 34) + lab(1, 10, "SCHLOSS", -6, 34) + lab(3, 7, "WASSERTURM", 6, -52);
+// Wolken über dem Nebelgebiet
+const wolke = (x, y, g, o) => `<g opacity="${o}" fill="#dfe6ff"><ellipse cx="${x}" cy="${y}" rx="${46*g}" ry="${13*g}"/><ellipse cx="${x-20*g}" cy="${y-9*g}" rx="${22*g}" ry="${12*g}"/><ellipse cx="${x+14*g}" cy="${y-13*g}" rx="${26*g}" ry="${15*g}"/></g>`;
+document.getElementById("karte").insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${MW} ${MH}" width="${MW}" height="${MH}"><defs>
+  <filter id="sch" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#050a20" flood-opacity=".55"/></filter>
+  <filter id="w1" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+  <filter id="w2" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>
+  <pattern id="netz" width="46" height="46" patternUnits="userSpaceOnUse"><path d="M46 0H0V46" fill="none" stroke="#fff" stroke-opacity=".035"/></pattern></defs>
+  <rect width="${MW}" height="${MH}" fill="url(#netz)"/>
+  <g fill="#030716" opacity=".55" filter="url(#w1)">${schatten}</g>
+  ${s}
+  <g filter="url(#w2)">${wolke(636, 240, .9, .4)}${wolke(865, 392, .9, .36)}${wolke(560, 118, .7, .3)}</g>
+  ${(() => { const q = rng(9); let f = ""; for (let i = 0; i < 150; i++) f += `<circle cx="${(q()*MW).toFixed(0)}" cy="${(q()*MH).toFixed(0)}" r="${(0.8+q()*1.700).toFixed(1)}" opacity="${(0.25+q()*.55).toFixed(2)}"/>`; return `<g fill="#fff">${f}</g>`; })()}
+  <g font-family="Inter" font-size="10.500" font-weight="700" letter-spacing="3" fill="#fff" opacity=".8" style="paint-order:stroke" stroke="#16244d" stroke-width="3" stroke-opacity=".55">${LABELS}</g>
+  <circle cx="${fx}" cy="${fy}" r="20" fill="#fff" opacity=".35" filter="url(#w2)"/>
+  ${figur(fx - 15, fy + 3, "#fbbf24", "F", "#3b2a00")}${figur(fx + 6, fy - 2, "#818cf8", "T", "#fff")}
+  <g transform="translate(${MW-64} ${MH-62})" opacity=".55"><circle r="26" fill="none" stroke="#fff" stroke-opacity=".5"/><path d="M0-22 6 0 0 22-6 0Z" fill="#fff" opacity=".5"/><path d="M0-22 6 0H-6Z" fill="#ffd772"/><text y="-30" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Inter">N</text></g>
+</svg>`);
+
+document.getElementById("seite").innerHTML = `
+  <div><div class="lage">Lagebericht · noch ${D.tage} Tage</div>
+    <div class="gross" style="margin-top:10px">${zahl(D.schritte)}<small>von ${zahl(D.ziel)} Schritten</small></div>
+    <div class="bal"><i style="width:${D.tom/D.ziel*100}%;background:#818cf8"></i><i style="width:${D.fynn/D.ziel*100}%;background:#fbbf24"></i></div>
+    <div class="zwei"><span><i style="background:#818cf8"></i>Tom <b>${zahl(D.tom)}</b></span><span><i style="background:#fbbf24"></i>Fynn <b>${zahl(D.fynn)}</b></span></div></div>
+  <div><div class="lage" style="margin-bottom:8px">Etappen</div><div class="liste">
+    ${D.etappen.map((e, i) => `<div class="z ${i < akt ? "da" : i === akt ? "jetzt" : ""}"><div class="f">${e.nr}</div><div><b>${e.name}</b><span>${i < akt ? "erreicht" : i === akt ? `noch ${zahl(e.bei - D.schritte)} Schritte` : `ab ${zahl(e.bei)}`}</span></div><em><svg viewBox="0 0 24 24"><use href="#${lohnIcon(e.art)}"/></svg>${e.lohn}</em></div>`).join("")}
+  </div></div>
+  <div class="steil"><svg viewBox="0 0 24 24"><use href="#i-berg"/></svg><div><b>Steilhang: ${D.steilhang}</b><br>Euer schwächstes Fach zählt doppelt.</div></div>
+  <div><div class="lage" style="margin-bottom:6px">Boss-Festungen</div>
+    ${D.bosse.map(b => `<div class="b"><svg viewBox="0 0 48 48"><path d="M24 2 44 9v15c0 12-9 19-20 22C13 43 4 36 4 24V9Z" fill="${b.farbe}" fill-opacity=".2" stroke="${b.farbe}" stroke-width="2"/><use href="#b-${b.id}" x="11" y="10" width="26" height="26" color="${b.farbe}" style="--auge:#121a3a"/></svg><div><b>${b.name}</b><span>${b.fach} · ${b.datum}</span></div><div class="hz">${[0,1,2,3,4].map(i => `<svg viewBox="0 0 24 24"><use href="#i-herz" color="${i < b.herzen ? "#fb7185" : "#2c3560"}"/></svg>`).join("")}</div></div>`).join("")}
+  </div>`;
+</script>

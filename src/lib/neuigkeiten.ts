@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03e",
+    datum: "2026-12-03",
+    titel: "ECTS-Leiste, eigene Noten und Notenvergleich",
+    punkte: [
+      "🎓 Im Profil zeigt eine Leiste, wie viele der 180 ECTS du schon hast, was diese Klausurenphase dazukommen kann und wo die Orientierungsprüfung (44 ECTS) liegt.",
+      "✍️ Noten selbst eintragen (Fach, Note, ECTS), z. B. Finanzmathematik. Der Schnitt rechnet sich daraus.",
+      "🔒 Deine Noten sieht nur du. Wenn du im Profil „darf meine Noten sehen“ einschaltest, gibt es im Duell-Bereich einen Notenvergleich.",
+    ],
+    link: { href: "/profil", label: "Zum Profil" },
+  },
+  {
     id: "2026-12-03d",
     datum: "2026-12-03",
     titel: "Level, Bosse, Tages-Quiz und dein Profil",

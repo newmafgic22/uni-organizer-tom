@@ -10,7 +10,7 @@ import { ladeLetzte } from "@/lib/gruppeDaten";
 import { ladeSpielstand } from "@/lib/spielDaten";
 import { fuehrend, lerntGerade, staerkenVon, zuletztText, type Platz } from "@/lib/gruppe";
 import { eigenerStand, gewinner, summe, zufallsAuswahl } from "@/lib/duell";
-import { kurzTitel } from "@/lib/lernen";
+import { anzeigeName, kurzTitel } from "@/lib/lernen";
 import { dauer } from "@/lib/fortschritt";
 import { fmtDatum } from "@/lib/zeit";
 import { quizKaestchen } from "@/lib/spiel";
@@ -20,7 +20,14 @@ export const dynamic = "force-dynamic";
 export default async function DuellSeite() {
   const { supabase, user } = await requireUser();
   if (!user) return null;
-  const [st, letzte] = await Promise.all([ladeSpielstand(supabase, user.id), ladeLetzte(supabase)]);
+  const [st, letzte, notenRpc, teilenRpc] = await Promise.all([
+    ladeSpielstand(supabase, user.id),
+    ladeLetzte(supabase),
+    supabase.rpc("gruppe_noten"),
+    supabase.rpc("gruppe_noten_teilen"),
+  ]);
+  const geteilteNoten = ((notenRpc.data ?? []) as { user_id: string; titel: string; note: number; ects: number }[]).map((n) => ({ ...n, note: Number(n.note), ects: Number(n.ects) }));
+  const teilen = new Map(((teilenRpc.data ?? []) as { user_id: string; teilt: boolean }[]).map((t) => [t.user_id, t.teilt]));
   const mitglieder = st?.mitglieder ?? [];
 
   if (!st || mitglieder.length < 2) {
@@ -341,6 +348,9 @@ export default async function DuellSeite() {
           );
         })}
 
+        {/* Notenvergleich (nur freigegebene Noten) */}
+        {[...teilen.values()].some(Boolean) && <NotenVergleich personen={personen} noten={geteilteNoten} teilen={teilen} />}
+
         {/* Abzeichen */}
         <section className="karte flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -475,5 +485,78 @@ function WochenBalken({ plaetze, farbe }: { plaetze: Platz[]; farbe: Map<string,
         ))}
       </div>
     </div>
+  );
+}
+
+function NotenVergleich({ personen, noten, teilen }: { personen: Person[]; noten: { user_id: string; titel: string; note: number; ects: number }[]; teilen: Map<string, boolean> }) {
+  const schluessel = (t: string) => anzeigeName(t).toLowerCase().replace(/[^a-zäöüß0-9]+/g, " ").trim();
+  const faecher = new Map<string, string>();
+  for (const n of noten) if (!faecher.has(schluessel(n.titel))) faecher.set(schluessel(n.titel), anzeigeName(n.titel));
+  const note = (uid: string, k: string) => noten.find((n) => n.user_id === uid && schluessel(n.titel) === k);
+  const schnitt = (uid: string) => {
+    const b = noten.filter((n) => n.user_id === uid && n.note <= 4);
+    const e = b.reduce((x, n) => x + n.ects, 0);
+    return { ects: e, schnitt: e ? Math.floor((b.reduce((x, n) => x + n.note * n.ects, 0) / e) * 10) / 10 : null };
+  };
+  const fmt = (n: number) => n.toFixed(1).replace(".", ",");
+  return (
+    <section className="karte flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="abschnitt">Notenvergleich</h2>
+        <span className="text-xs text-zinc-400">nur Noten, die jemand im Profil freigegeben hat</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-zinc-100 dark:border-zinc-800">
+              <th className="p-2 text-left font-medium text-zinc-500">Fach</th>
+              {personen.map((p) => (
+                <th key={p.m.id} className="p-2 text-right font-semibold">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Avatar name={p.m.name} farbe={p.farbe} groesse={20} profil={p.profil} />
+                    {p.m.ich ? "Du" : p.m.name}
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[...faecher].map(([k, name]) => {
+              const werte = personen.map((p) => note(p.m.id, k)?.note).filter((x): x is number => x !== undefined);
+              const beste = werte.length > 1 ? Math.min(...werte) : null;
+              return (
+                <tr key={k} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
+                  <td className="p-2">{name}</td>
+                  {personen.map((p) => {
+                    const n = note(p.m.id, k);
+                    return (
+                      <td key={p.m.id} className={`p-2 text-right tabular-nums ${n && beste !== null && n.note === beste && werte.some((w) => w !== beste) ? "font-bold text-emerald-600 dark:text-emerald-400" : ""}`}>
+                        {!teilen.get(p.m.id) ? "🔒" : n ? fmt(n.note) : "–"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+            <tr className="bg-zinc-50 font-semibold dark:bg-zinc-800/50">
+              <td className="p-2">Schnitt · ECTS</td>
+              {personen.map((p) => {
+                const s = schnitt(p.m.id);
+                return (
+                  <td key={p.m.id} className="p-2 text-right tabular-nums">
+                    {!teilen.get(p.m.id) ? "🔒" : s.schnitt === null ? "–" : `${fmt(s.schnitt)} · ${s.ects}`}
+                  </td>
+                );
+              })}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {personen.some((p) => !teilen.get(p.m.id)) && (
+        <p className="text-xs text-zinc-500">
+          🔒 = nicht freigegeben. {personen.find((p) => p.m.ich && !teilen.get(p.m.id)) ? "Deine Noten kannst du im Profil unter „Noten“ freigeben." : ""}
+        </p>
+      )}
+    </section>
   );
 }

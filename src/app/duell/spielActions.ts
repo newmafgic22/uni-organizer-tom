@@ -1,0 +1,176 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/supabase/server";
+import { ladeSpielstand, type Ereignis } from "@/lib/spielDaten";
+import { ladeMitglieder } from "@/lib/gruppeDaten";
+import { mcBewertung } from "@/lib/duell";
+import { profilBereinigen, quizPunkte, stufenName, STUPSER, type Profil, type QuizAntwort } from "@/lib/spiel";
+import type { KatalogFrage } from "@/lib/lernen";
+import { tagKey } from "@/lib/zeit";
+
+type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+export type Hinweis = Pick<Ereignis, "id" | "art" | "emoji" | "titel" | "text" | "xp" | "user_id" | "an"> & { vonName?: string };
+export type MeinLevel = { level: number; emoji: string; titel: string; prozent: number };
+
+type Neu = { schluessel: string; art: Ereignis["art"]; emoji: string; titel: string; text?: string; xp?: number; still?: boolean };
+
+/**
+ * Prüft, was seit dem letzten Mal neu erreicht wurde (Abzeichen-Stufen, Level, Challenges, Boss-Herzen, Pokal),
+ * speichert es als Ereignis (für Feed und Einblendung) und gibt alle noch nicht gezeigten Hinweise zurück.
+ */
+export async function pruefeErfolge(): Promise<{ hinweise: Hinweis[]; level: MeinLevel | null }> {
+  const { supabase, user } = await requireUser();
+  if (!user) return { hinweise: [], level: null };
+  const st = await ladeSpielstand(supabase, user.id).catch(() => null);
+  if (!st) return { hinweise: await ungesehen(supabase, user.id), level: null };
+  const ich = st.plaetze.find((p) => p.mitglied.ich);
+  const lv = st.level.get(user.id) ?? null;
+  if (!ich || !lv) return { hinweise: await ungesehen(supabase, user.id), level: null };
+
+  const neu: Neu[] = [];
+  for (const a of ich.abzeichen)
+    for (let s = 1; s <= a.stufe; s++)
+      neu.push({
+        schluessel: `abz:${a.id}:${s}`,
+        art: "abzeichen",
+        emoji: a.emoji,
+        titel: `${stufenName(a.titel, s)} freigeschaltet`,
+        text: s < 5 ? `Nächste Stufe: ${a.text}` : "Höchste Stufe erreicht!",
+        still: s < a.stufe,
+      });
+  neu.push({ schluessel: `level:${lv.level}`, art: "level", emoji: lv.emoji, titel: `Level ${lv.level} erreicht`, text: `Titel: ${lv.emoji} ${lv.titel}` });
+  for (const c of [...(st.challenges.proPerson.get(user.id) ?? []), st.challenges.team])
+    if (c.geschafft) neu.push({ schluessel: `ch:${st.montag}:${c.id}`, art: "challenge", emoji: c.emoji, titel: `Challenge geschafft: ${c.titel}`, text: `+${c.xp} Bonus-XP${c.team ? " für euch beide" : ""}` });
+  for (const b of st.bosse)
+    for (let h = 1; h <= b.stand.herzenWeg; h++)
+      neu.push({
+        schluessel: `boss:${b.fach.id}:${h}`,
+        art: "boss",
+        emoji: b.emoji,
+        titel: h >= 5 ? `${b.name} (${b.fach.name}) besiegt!` : `${b.name}: Herz ${h}/5 zerschlagen`,
+        text: `+100 XP · ${b.fach.name}`,
+        xp: 100,
+        still: h < b.stand.herzenWeg,
+      });
+  for (const s of st.pokale.get(user.id) ?? []) neu.push({ schluessel: `pokal:${s.id}`, art: "pokal", emoji: "🏆", titel: `Saison-Pokal gewonnen: ${s.name}`, text: "Glückwunsch, Champion!" });
+
+  const { data: vorhanden } = await supabase.from("spiel_ereignisse").select("schluessel").eq("user_id", user.id).neq("art", "stupser");
+  const schon = new Set((vorhanden ?? []).map((x) => x.schluessel as string));
+  const ersterLauf = schon.size === 0; // alles bisher Erreichte still übernehmen, sonst gäbe es eine Flut an Einblendungen
+  const fehlt = neu.filter((n) => !schon.has(n.schluessel));
+  // Level: nur das aktuelle zeigen
+  if (fehlt.length) {
+    await supabase.from("spiel_ereignisse").upsert(
+      fehlt.map((n) => ({
+        user_id: user.id,
+        art: n.art,
+        schluessel: n.schluessel,
+        emoji: n.emoji,
+        titel: n.titel,
+        text: n.text ?? null,
+        xp: n.xp ?? 0,
+        gesehen: ersterLauf || !!n.still,
+        feed: !ersterLauf && !n.still,
+      })),
+      { onConflict: "user_id,schluessel", ignoreDuplicates: true },
+    );
+  }
+  return { hinweise: await ungesehen(supabase, user.id), level: { level: lv.level, emoji: lv.emoji, titel: lv.titel, prozent: lv.prozent } };
+}
+
+async function ungesehen(supabase: Db, ich: string): Promise<Hinweis[]> {
+  const { data } = await supabase
+    .from("spiel_ereignisse")
+    .select("id, art, emoji, titel, text, xp, user_id, an")
+    .or(`and(user_id.eq.${ich},gesehen.eq.false,art.neq.stupser),and(an.eq.${ich},gesehen.eq.false)`)
+    .order("created_at")
+    .limit(10);
+  const liste = (data ?? []) as Hinweis[];
+  if (liste.some((h) => h.art === "stupser")) {
+    const m = await ladeMitglieder(supabase, ich);
+    for (const h of liste) h.vonName = m.find((x) => x.id === h.user_id)?.name;
+  }
+  return liste;
+}
+
+/** Nur die offenen Hinweise (schnell, z. B. wenn ein Stupser live ankommt) */
+export async function offeneHinweise(): Promise<Hinweis[]> {
+  const { supabase, user } = await requireUser();
+  return user ? ungesehen(supabase, user.id) : [];
+}
+
+export async function gesehen(ids: string[]) {
+  const { supabase, user } = await requireUser();
+  if (!user || !ids.length) return;
+  await supabase.from("spiel_ereignisse").update({ gesehen: true }).in("id", ids.slice(0, 50));
+}
+
+// ---------- Anstupsen ----------
+
+export async function stupsen(an: string, art: string): Promise<{ ok: boolean; fehler?: string }> {
+  const { supabase, user } = await requireUser();
+  const s = STUPSER[art];
+  if (!user || !s) return { ok: false };
+  const m = await ladeMitglieder(supabase, user.id);
+  if (!m.some((x) => x.id === an && !x.ich)) return { ok: false, fehler: "Person nicht gefunden" };
+  const { data: letzte } = await supabase
+    .from("spiel_ereignisse")
+    .select("created_at")
+    .eq("user_id", user.id)
+    .eq("an", an)
+    .eq("art", "stupser")
+    .gte("created_at", new Date(Date.now() - 5 * 60000).toISOString())
+    .limit(1);
+  if (letzte?.length) return { ok: false, fehler: "Gerade erst gestupst. In ein paar Minuten wieder." };
+  const { error } = await supabase
+    .from("spiel_ereignisse")
+    .insert({ user_id: user.id, art: "stupser", schluessel: `stupser:${Date.now()}`, emoji: s.emoji, titel: s.text, an });
+  if (error) return { ok: false, fehler: error.message };
+  revalidatePath("/duell");
+  return { ok: true };
+}
+
+// ---------- Tages-Quiz ----------
+
+export async function quizAntwort(idx: number, gewaehlt: number[], ms: number): Promise<{ ok: boolean; b?: QuizAntwort["b"]; fertig?: boolean }> {
+  const { supabase, user } = await requireUser();
+  if (!user) return { ok: false };
+  const heute = tagKey(new Date());
+  const besitzer = (user.app_metadata?.besitzer as string | undefined) || user.id;
+  const { data: tf } = await supabase.from("tagesquiz_fragen").select("fragen").eq("besitzer", besitzer).eq("tag", heute).maybeSingle();
+  const fragen = (tf?.fragen ?? []) as { t: string; n: number }[];
+  const ref = fragen[idx];
+  if (!ref) return { ok: false };
+  const { data: zeile } = await supabase.from("tagesquiz").select("antworten, fertig").eq("user_id", user.id).eq("tag", heute).maybeSingle();
+  const bisher = ((zeile?.antworten ?? []) as QuizAntwort[]).slice();
+  if (zeile?.fertig || bisher.length !== idx) return { ok: false };
+  const { data: th } = await supabase.from("lernthemen").select("katalog").eq("id", ref.t).maybeSingle();
+  const f = ((th?.katalog as KatalogFrage[] | null) ?? [])[ref.n];
+  if (!f?.optionen?.length) return { ok: false };
+  const b = mcBewertung(f.optionen, gewaehlt);
+  const neu = [...bisher, { b, ms: Math.max(0, Math.min(Math.round(ms), 600_000)), g: gewaehlt }];
+  const fertig = neu.length >= fragen.length;
+  const satz = { user_id: user.id, tag: heute, antworten: neu, fertig, punkte: quizPunkte(neu), ms: neu.reduce((s, a) => s + a.ms, 0) };
+  const { error } = zeile ? await supabase.from("tagesquiz").update(satz).eq("user_id", user.id).eq("tag", heute).eq("fertig", false) : await supabase.from("tagesquiz").insert(satz);
+  if (error) return { ok: false };
+  // zählt auch fürs normale Lernen (Wiederholen, Schwächen, Rangliste)
+  await supabase.from("antworten").insert({ user_id: user.id, thema_id: ref.t, art: "katalog", nr: ref.n, afb: f.afb ?? null, bewertung: b });
+  if (fertig) revalidatePath("/duell");
+  return { ok: true, b, fertig };
+}
+
+// ---------- Profil ----------
+
+export async function profilSpeichern(p: Profil): Promise<{ ok: boolean }> {
+  const { supabase, user } = await requireUser();
+  if (!user) return { ok: false };
+  const st = await ladeSpielstand(supabase, user.id);
+  const ich = st?.plaetze.find((x) => x.mitglied.ich);
+  if (!st || !ich) return { ok: false };
+  const sauber = profilBereinigen(p, { level: st.level.get(user.id)?.level ?? 1, abzeichen: ich.abzeichen, pokale: st.pokale.get(user.id)?.length ?? 0 });
+  const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, profil: sauber }, { onConflict: "user_id" });
+  revalidatePath("/profil");
+  revalidatePath("/duell");
+  return { ok: !error };
+}

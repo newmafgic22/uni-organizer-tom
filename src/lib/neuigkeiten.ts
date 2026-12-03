@@ -13,6 +13,19 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03d",
+    datum: "2026-12-03",
+    titel: "Level, Bosse, Tages-Quiz und dein Profil",
+    punkte: [
+      "⭐ Level mit Titeln (vom 🐣 Ersti bis zur 👑 Uni-Legende) und Abzeichen in 5 Stufen, z. B. 🦉 Nachteule I bis V. Neues erscheint klein unten rechts.",
+      "🧩 Tages-Quiz: jeden Tag 3 gleiche Fragen für euch beide, ein Versuch, Ergebnis wie bei Wordle. Dazu Wochen-Challenges mit Bonus-XP.",
+      "🐉 Klausur-Bosse: jede Klausur ist ein Boss, den ihr zusammen besiegt. Jede Frage, die sitzt, ist ein Treffer.",
+      "🏆 Saison-Pokal bis 21.12., Aktivitäts-Feed und 👋 Anstupsen.",
+      "🙂 Neue Profilseite mit deinen Zahlen und Noten. Avatar, Farbe, Rahmen und Titel schaltest du mit Leveln und Abzeichen frei.",
+    ],
+    link: { href: "/duell", label: "Zum Duell" },
+  },
+  {
     id: "2026-12-03c",
     datum: "2026-12-03",
     titel: "Viele neue Abzeichen",

@@ -2,36 +2,28 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { Avatar, PERSONEN_FARBEN } from "@/components/Avatar";
 import { DuellStarten, FragenDuellKnopf, type KursWahl } from "@/components/DuellStarten";
-import { requireUser } from "@/lib/supabase/server";
-import { ladeLetzte, ladeMitglieder, ladeRpcSeiten } from "@/lib/gruppeDaten";
-import { KEINE_EXTRAS, fuehrend, lerntGerade, rangliste, type Extras, sitztProKurs, staerkenVon, zuletztText, type Platz, type TagZeile, type ZeitZeile } from "@/lib/gruppe";
-import { eigenerStand, gewinner, summe, zufallsAuswahl, type Duell, type DuellAntwort } from "@/lib/duell";
-import { anzeigeName, kurzTitel } from "@/lib/lernen";
-import { kurz, kursFarbe } from "@/lib/farben";
-import { dauer } from "@/lib/fortschritt";
-import { fmtDatum, tagKey, wochenStart } from "@/lib/zeit";
 import { DuellKnoepfe } from "@/components/DuellKnoepfe";
+import { Stupsen } from "@/components/Stupsen";
+import { AbzeichenChip, BossKarte, ChallengeZeile, FeedListe, LevelBalken, type Person } from "@/components/Spiel";
+import { requireUser } from "@/lib/supabase/server";
+import { ladeLetzte } from "@/lib/gruppeDaten";
+import { ladeSpielstand } from "@/lib/spielDaten";
+import { fuehrend, lerntGerade, staerkenVon, zuletztText, type Platz } from "@/lib/gruppe";
+import { eigenerStand, gewinner, summe, zufallsAuswahl } from "@/lib/duell";
+import { kurzTitel } from "@/lib/lernen";
+import { dauer } from "@/lib/fortschritt";
+import { fmtDatum } from "@/lib/zeit";
+import { quizKaestchen } from "@/lib/spiel";
 
 export const dynamic = "force-dynamic";
-
-type ThemaZeile = { id: string; titel: string; course_id: string; katalog_anzahl: number | null; courses: { name: string } | null };
 
 export default async function DuellSeite() {
   const { supabase, user } = await requireUser();
   if (!user) return null;
-  const heute = tagKey(new Date());
-  const montag = wochenStart();
-  const [mitglieder, tage, zeiten, { data: dz }, { data: th }, letzte, stunden] = await Promise.all([
-    ladeMitglieder(supabase, user.id),
-    ladeRpcSeiten<TagZeile>(supabase, "gruppe_tage", { p_seit: "2026-01-01T00:00:00Z" }),
-    ladeRpcSeiten<ZeitZeile>(supabase, "gruppe_lernzeit", { p_seit: "2026-01-01" }),
-    supabase.from("duelle").select("*").order("created_at", { ascending: false }).limit(60),
-    supabase.from("lernthemen").select("id, titel, course_id, katalog_anzahl, courses(name)").eq("status", "fertig").order("titel"),
-    ladeLetzte(supabase),
-    ladeRpcSeiten<{ user_id: string; stunde: number; anzahl: number }>(supabase, "gruppe_stunden", {}),
-  ]);
+  const [st, letzte] = await Promise.all([ladeSpielstand(supabase, user.id), ladeLetzte(supabase)]);
+  const mitglieder = st?.mitglieder ?? [];
 
-  if (mitglieder.length < 2) {
+  if (!st || mitglieder.length < 2) {
     return (
       <>
         <Nav />
@@ -48,87 +40,54 @@ export default async function DuellSeite() {
   }
 
   const farbe = new Map(mitglieder.map((m, i) => [m.id, PERSONEN_FARBEN[i % PERSONEN_FARBEN.length]]));
+  const personen: Person[] = mitglieder.map((m) => ({ m, farbe: farbe.get(m.id)!, profil: st.profile.get(m.id) }));
+  const profil = (id: string) => st.profile.get(id);
   const ich = mitglieder.find((m) => m.ich)!;
   const andere = mitglieder.filter((m) => !m.ich);
-
-  // Duelle + ihre Antworten
-  const duelle = (dz ?? []) as Duell[];
-  const ids = duelle.map((d) => d.id);
-  const { data: da } = ids.length ? await supabase.from("duell_antworten").select("*").in("duell_id", ids) : { data: [] };
-  const antworten = (da ?? []) as DuellAntwort[];
+  const { duelle, duellAntworten: antworten, siege, plaetze } = st;
   const vonDuell = (id: string) => antworten.filter((a) => a.duell_id === id);
   const fertige = duelle.filter((d) => d.status === "fertig");
-  const siege = new Map<string, number>();
-  for (const d of fertige) {
-    const g = gewinner(d, vonDuell(d.id));
-    if (g) siege.set(g, (siege.get(g) ?? 0) + 1);
-  }
   const laufende = duelle.filter((d) => d.status === "laeuft" || (d.status === "offen" && Date.now() - Date.parse(d.created_at) < 30 * 60000));
 
-
-  // Themen und Kurse
-  const themen = (th ?? []) as unknown as ThemaZeile[];
-  // Kurze Namen (VWL, WiPäd …); Vorlesung und Übungsgruppe mit gleichem Namen zusammenfassen
-  const kursName = new Map<string, string>();
-  for (const t of themen) if (t.courses) kursName.set(t.course_id, kurz(anzeigeName(t.courses.name)));
-  const gruppeVon = new Map<string, string>(); // Kurs-ID → erste Kurs-ID mit gleichem Namen
-  for (const [id, name] of kursName) gruppeVon.set(id, [...kursName].find(([, n]) => n === name)![0]);
-  const kurse: KursWahl[] = [...kursName].filter(([id]) => gruppeVon.get(id) === id).map(([id, name]) => ({
-    id,
-    name,
-    farbe: kursFarbe(name),
-    themen: themen
-      .filter((t) => gruppeVon.get(t.course_id) === id)
-      .map((t) => ({ id: t.id, titel: kurzTitel(t.titel), fragen: t.katalog_anzahl ?? 0 })),
+  // Kurse fürs Duell-Starten
+  const kurse: KursWahl[] = st.faecher.map((f) => ({
+    id: f.id,
+    name: f.name,
+    farbe: f.farbe,
+    themen: st.themen.filter((t) => st.gruppeVon.get(t.course_id) === f.id).map((t) => ({ id: t.id, titel: kurzTitel(t.titel), fragen: t.katalog_anzahl ?? 0 })),
   }));
-  const proKurs = sitztProKurs(
-    themen.map((t) => ({ id: t.id, course_id: gruppeVon.get(t.course_id) ?? t.course_id, anzahl: t.katalog_anzahl ?? 0 })),
-    letzte,
-    mitglieder.map((m) => m.id),
-  );
-  const themaIds = new Set(themen.map((t) => t.id));
-
-  // Zusatzwerte für Abzeichen
-  const extras = new Map<string, Extras>();
-  for (const m of mitglieder) {
-    const e: Extras = { ...KEINE_EXTRAS };
-    for (const st of stunden.filter((x) => x.user_id === m.id)) {
-      if (st.stunde < 5) e.nacht += st.anzahl;
-      else if (st.stunde < 8) e.frueh += st.anzahl;
-    }
-    for (const d of fertige.filter((x) => m.id === x.von || m.id === x.gegen)) {
-      e.duelle++;
-      const a = vonDuell(d.id).filter((x) => x.user_id === m.id);
-      if (a.length === d.fragen.length && a.every((x) => x.bewertung === "richtig")) e.perfekt++;
-    }
-    e.blitz = antworten.filter((x) => x.user_id === m.id && x.bewertung === "richtig" && x.gewaehlt && x.ms !== null && x.ms < 3000).length;
-    e.bestesFach = Math.max(0, ...[...proKurs.values()].filter((k) => k.gesamt >= 20).map((k) => Math.round(((k.sitzt.get(m.id) ?? 0) / k.gesamt) * 100)));
-    const proTag = new Map<string, number>();
-    for (const z of zeiten.filter((x) => x.user_id === m.id)) proTag.set(z.tag, (proTag.get(z.tag) ?? 0) + z.sekunden);
-    e.lernzeitBesterTag = Math.max(0, ...proTag.values());
-    extras.set(m.id, e);
-  }
-  // Vorlesung + Übungsgruppe als ein Fach zählen
-  const tageFach = tage.map((t) => ({ ...t, course_id: gruppeVon.get(t.course_id) ?? t.course_id }));
-  const plaetze = rangliste(mitglieder, tageFach, zeiten, siege, heute, montag, extras);
+  const themaIds = new Set(st.themen.map((t) => t.id));
   const sortiert = [...plaetze].sort((a, b) => b.xpWoche - a.xpWoche);
+  const quizHeute = (id: string) => st.quiz.find((q) => q.user_id === id && q.tag === st.heute && q.fertig);
+  const ichQuiz = quizHeute(user.id);
+  const meineCh = st.challenges.proPerson.get(user.id) ?? [];
+  const saison = st.saison;
+  const saisonListe = saison ? [...mitglieder].sort((a, b) => (saison.punkte.get(b.id) ?? 0) - (saison.punkte.get(a.id) ?? 0)) : [];
 
   return (
     <>
       <Nav />
       <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6 sm:px-6 lg:py-10">
-        <header>
-          <h1 className="seitentitel">Duell & Rangliste</h1>
-          <p className="mt-1 text-sm text-zinc-500">Wer lernt mehr, wer weiß mehr? Die Wochenwertung startet jeden Montag neu.</p>
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="seitentitel">Duell & Rangliste</h1>
+            <p className="mt-1 text-sm text-zinc-500">Wer lernt mehr, wer weiß mehr? Die Wochenwertung startet jeden Montag neu.</p>
+          </div>
+          <Link href="/profil" className="knopf-2 !py-1.5">
+            <Avatar name={ich.name} farbe={farbe.get(ich.id)!} groesse={22} profil={profil(ich.id)} /> Mein Profil
+          </Link>
         </header>
 
-        {/* Wer ist gerade da? */}
-        <div className="flex flex-wrap gap-2">
+        {/* Wer ist gerade da? + Anstupsen */}
+        <div className="flex flex-wrap items-center gap-2">
           {mitglieder.map((m) => (
             <span key={m.id} className="chip !gap-2 !py-1 !pl-1 !pr-3">
-              <Avatar name={m.name} farbe={farbe.get(m.id)!} groesse={22} online={lerntGerade(m.zuletzt)} />
+              <Avatar name={m.name} farbe={farbe.get(m.id)!} groesse={22} online={lerntGerade(m.zuletzt)} profil={profil(m.id)} />
               {m.ich ? "Du" : m.name}: {lerntGerade(m.zuletzt) ? "lernt gerade" : `zuletzt ${zuletztText(m.zuletzt)}`}
             </span>
+          ))}
+          {andere.map((m) => (
+            <Stupsen key={m.id} an={m.id} name={m.name} />
           ))}
         </div>
 
@@ -170,6 +129,116 @@ export default async function DuellSeite() {
           </section>
         )}
 
+        {/* Tages-Quiz + Level */}
+        <div className="grid gap-3 lg:grid-cols-5">
+          <Link href="/duell/tagesquiz" className={`karte karte-link flex flex-col gap-2 lg:col-span-2 ${ichQuiz ? "" : "ring-2 ring-accent-400"}`}>
+            <div className="flex items-center gap-2">
+              <span className="text-2xl">🧩</span>
+              <p className="font-semibold">Tages-Quiz</p>
+              {(st.quizSerie.get(user.id) ?? 0) > 1 && <span className="chip ml-auto !text-[11px]">🔥 {st.quizSerie.get(user.id)} Tage</span>}
+            </div>
+            <p className="text-sm text-zinc-500">{ichQuiz ? "Heute gespielt. Morgen gibt es 3 neue Fragen." : "3 Fragen, für euch gleich, ein Versuch. Bis zu 80 XP."}</p>
+            <div className="mt-auto flex flex-col gap-1">
+              {mitglieder.map((m) => {
+                const q = quizHeute(m.id);
+                return (
+                  <p key={m.id} className="flex items-center gap-2 text-sm">
+                    <Avatar name={m.name} farbe={farbe.get(m.id)!} groesse={20} profil={profil(m.id)} />
+                    <span className="w-10 truncate text-zinc-500">{m.ich ? "Du" : m.name}</span>
+                    {q ? (ichQuiz || m.ich ? <span className="tracking-wider">{quizKaestchen(q.antworten)}</span> : <span className="text-zinc-500">hat gespielt 👀</span>) : <span className="text-zinc-400">noch offen</span>}
+                  </p>
+                );
+              })}
+            </div>
+            {!ichQuiz && <span className="knopf mt-1 self-start">Jetzt spielen</span>}
+          </Link>
+          <section className="karte flex flex-col gap-4 lg:col-span-3">
+            <h2 className="abschnitt">Level</h2>
+            {plaetze.map((p) => (
+              <div key={p.mitglied.id} className="flex items-center gap-3">
+                <Avatar name={p.mitglied.name} farbe={farbe.get(p.mitglied.id)!} groesse={40} profil={profil(p.mitglied.id)} />
+                <div className="min-w-0 flex-1">
+                  <p className="mb-0.5 text-xs font-medium text-zinc-500">
+                    {p.mitglied.ich ? "Du" : p.mitglied.name} · {p.xpGesamt.toLocaleString("de-DE")} XP gesamt{profil(p.mitglied.id)?.titel ? ` · ${profil(p.mitglied.id)!.titel}` : ""}
+                  </p>
+                  <LevelBalken lv={st.level.get(p.mitglied.id)!} farbe={farbe.get(p.mitglied.id)} klein={!p.mitglied.ich} />
+                </div>
+              </div>
+            ))}
+          </section>
+        </div>
+
+        {/* Saison-Pokal */}
+        {saison && (
+          <section className="karte relative flex flex-col gap-3 overflow-hidden bg-gradient-to-br from-amber-50 to-white dark:from-amber-500/10 dark:to-zinc-900">
+            <span className="pointer-events-none absolute -top-4 -right-2 text-8xl opacity-15">🏆</span>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h2 className="abschnitt">🏆 {saison.saison.name}</h2>
+              <span className="text-sm text-zinc-500">
+                bis {new Date(`${saison.saison.ende}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" })} · {saison.tageRest === 0 ? "letzter Tag!" : `noch ${saison.tageRest} ${saison.tageRest === 1 ? "Tag" : "Tage"}`}
+              </span>
+            </div>
+            <div className="flex flex-col gap-2">
+              {saisonListe.map((m, i) => {
+                const pkt = saison.punkte.get(m.id) ?? 0;
+                const max = Math.max(1, ...saison.punkte.values());
+                return (
+                  <div key={m.id} className="flex items-center gap-3">
+                    <span className="w-6 text-center text-lg">{pkt > 0 ? (i === 0 ? "🥇" : i === 1 ? "🥈" : "🥉") : ""}</span>
+                    <Avatar name={m.name} farbe={farbe.get(m.id)!} groesse={28} profil={profil(m.id)} />
+                    <span className="w-14 truncate text-sm font-medium">{m.ich ? "Du" : m.name}</span>
+                    <span className="balken h-3 flex-1">
+                      <span className="absolute inset-y-0 left-0 rounded-full transition-all" style={{ width: `${(pkt / max) * 100}%`, background: farbe.get(m.id) }} />
+                    </span>
+                    <span className="w-20 text-right text-sm font-bold tabular-nums">{pkt.toLocaleString("de-DE")} XP</span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-xs text-zinc-500">Alle XP der Klausurenphase zählen (Fragen, Challenges, Tages-Quiz, Boss-Herzen). Wer am Ende vorn liegt, bekommt den Pokal fürs Profil und den Champion-Rahmen.</p>
+          </section>
+        )}
+
+        {/* Klausur-Bosse */}
+        {st.bosse.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <div>
+              <h2 className="abschnitt">Klausur-Bosse</h2>
+              <p className="text-sm text-zinc-500">
+                Jede Klausur ist ein Boss, den ihr zusammen schlagt. Jede Frage, die bei einem von euch sitzt, ist ein Treffer. Vergesst ihr etwas, heilt er sich. Bei 75 % ist er besiegt, jedes der 5 Herzen bringt euch beiden 100 XP.
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {st.bosse.map((b) => (
+                <BossKarte key={b.fach.id} b={b} personen={personen} ichId={user.id} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Wochen-Challenges */}
+        <section className="karte flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="abschnitt">Wochen-Challenges</h2>
+            <span className="text-xs text-zinc-400">neue Challenges jeden Montag · Ziele wachsen mit eurem Tempo</span>
+          </div>
+          <div className="flex flex-col gap-2">
+            {meineCh.map((c) => (
+              <ChallengeZeile key={c.id} c={c} />
+            ))}
+          </div>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">Team-Challenge (XP für euch beide)</p>
+          <ChallengeZeile c={st.challenges.team} />
+          {andere.map((m) => {
+            const seine = st.challenges.proPerson.get(m.id) ?? [];
+            return (
+              <p key={m.id} className="text-xs text-zinc-500">
+                {m.name}: {seine.filter((c) => c.geschafft).length}/{seine.length} geschafft
+              </p>
+            );
+          })}
+        </section>
+
         <DuellStarten gegner={andere.map((m) => ({ id: m.id, name: m.name }))} kurse={kurse} />
 
         {/* Wochen-Rangliste */}
@@ -180,7 +249,7 @@ export default async function DuellSeite() {
               <div key={p.mitglied.id} className={`karte relative flex items-center gap-4 overflow-hidden ${i === 0 && p.xpWoche > 0 ? "ring-2 ring-amber-400" : ""}`}>
                 <span className="absolute top-3 right-4 text-3xl font-black text-zinc-100 dark:text-zinc-800">#{i + 1}</span>
                 <span className="relative">
-                  <Avatar name={p.mitglied.name} farbe={farbe.get(p.mitglied.id)!} groesse={56} online={lerntGerade(p.mitglied.zuletzt)} />
+                  <Avatar name={p.mitglied.name} farbe={farbe.get(p.mitglied.id)!} groesse={56} online={lerntGerade(p.mitglied.zuletzt)} profil={profil(p.mitglied.id)} />
                   {i === 0 && p.xpWoche > 0 && <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-2xl">👑</span>}
                 </span>
                 <div className="relative min-w-0">
@@ -189,7 +258,8 @@ export default async function DuellSeite() {
                     {p.xpWoche.toLocaleString("de-DE")} <span className="text-base font-semibold text-zinc-400">XP</span>
                   </p>
                   <p className="text-xs text-zinc-500">
-                    {p.serie > 0 ? `🔥 ${p.serie} ${p.serie === 1 ? "Tag" : "Tage"} Serie · ` : ""}
+                    Lvl {st.level.get(p.mitglied.id)?.level} · {p.bonusWoche > 0 ? `davon ${p.bonusWoche} Bonus · ` : ""}
+                    {p.serie > 0 ? `🔥 ${p.serie} ${p.serie === 1 ? "Tag" : "Tage"} · ` : ""}
                     {p.siege} {p.siege === 1 ? "Duellsieg" : "Duellsiege"}
                   </p>
                 </div>
@@ -198,23 +268,29 @@ export default async function DuellSeite() {
           </div>
           <Vergleich plaetze={plaetze} farbe={farbe} />
           <WochenBalken plaetze={plaetze} farbe={farbe} />
-          <p className="text-xs text-zinc-400">XP: gewusst 10, teilweise 5, nicht gewusst 2 (Fleiß zählt auch). Quizduell-Antworten zählen mit.</p>
+          <p className="text-xs text-zinc-400">XP: gewusst 10, teilweise 5, nicht gewusst 2 (Fleiß zählt auch). Dazu Bonus-XP aus Challenges, Tages-Quiz und Boss-Herzen. Quizduell-Antworten zählen mit.</p>
+        </section>
+
+        {/* Aktivitäts-Feed */}
+        <section className="karte flex flex-col gap-3">
+          <h2 className="abschnitt">Was bei euch los war</h2>
+          <FeedListe eintraege={st.feed.slice(0, 30)} personen={personen} />
         </section>
 
         {/* Wer weiß mehr – je Fach */}
-        {proKurs.size > 0 && (
+        {st.faecher.some((f) => f.fragen > 0) && (
           <section className="karte flex flex-col gap-3">
             <h2 className="abschnitt">Wer weiß mehr? (Fragen, die sitzen)</h2>
-            {[...proKurs]
-              .filter(([, k]) => k.gesamt > 0)
-              .map(([kid, k]) => (
-                <div key={kid} className="flex flex-col gap-1">
+            {st.faecher
+              .filter((f) => f.fragen > 0)
+              .map((f) => (
+                <div key={f.id} className="flex flex-col gap-1">
                   <p className="flex items-center gap-1.5 text-sm font-medium">
-                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: kursFarbe(kursName.get(kid) ?? "") }} />
-                    {kursName.get(kid) ?? "Kurs"} <span className="text-xs font-normal text-zinc-400">· {k.gesamt} Fragen</span>
+                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: f.farbe }} />
+                    {f.name} <span className="text-xs font-normal text-zinc-400">· {f.fragen} Fragen</span>
                   </p>
                   {mitglieder.map((m) => {
-                    const pr = Math.round(((k.sitzt.get(m.id) ?? 0) / k.gesamt) * 100);
+                    const pr = Math.round(((st.sitztFach.get(f.id)?.get(m.id) ?? 0) / f.fragen) * 100);
                     return (
                       <div key={m.id} className="flex items-center gap-2 text-xs">
                         <span className="w-12 truncate text-zinc-500">{m.ich ? "Du" : m.name}</span>
@@ -267,26 +343,28 @@ export default async function DuellSeite() {
 
         {/* Abzeichen */}
         <section className="karte flex flex-col gap-3">
-          <h2 className="abschnitt">Abzeichen</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="abschnitt">Abzeichen</h2>
+            <span className="text-xs text-zinc-400">jedes in 5 Stufen: Bronze, Silber, Gold, Platin, Diamant</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
             {plaetze.map((p) => (
               <div key={p.mitglied.id}>
                 <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                  <Avatar name={p.mitglied.name} farbe={farbe.get(p.mitglied.id)!} groesse={22} />
-                  {p.mitglied.ich ? "Du" : p.mitglied.name} · {p.abzeichen.filter((a) => a.hat).length}/{p.abzeichen.length}
+                  <Avatar name={p.mitglied.name} farbe={farbe.get(p.mitglied.id)!} groesse={22} profil={profil(p.mitglied.id)} />
+                  {p.mitglied.ich ? "Du" : p.mitglied.name} · {p.abzeichen.reduce((s, a) => s + a.stufe, 0)}/{p.abzeichen.length * 5} Stufen
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {p.abzeichen.map((a) => (
-                    <span key={a.id} title={`${a.text}${a.stand ? ` (${a.stand})` : ""}`} className={`chip !py-1 ${a.hat ? "!bg-amber-100 !text-amber-900 dark:!bg-amber-500/15 dark:!text-amber-200" : "opacity-45 grayscale"}`}>
-                      {a.emoji} {a.titel}
-                      {a.stand && <span className="text-[10px] font-normal tabular-nums opacity-80">{a.stand}</span>}
-                    </span>
-                  ))}
+                  {[...p.abzeichen]
+                    .sort((a, b) => b.stufe - a.stufe || b.prozent - a.prozent)
+                    .map((a) => (
+                      <AbzeichenChip key={a.id} a={a} />
+                    ))}
                 </div>
               </div>
             ))}
           </div>
-          <p className="text-xs text-zinc-400">Tipp: mit der Maus über ein Abzeichen fahren, um zu sehen, wofür es das gibt.</p>
+          <p className="text-xs text-zinc-400">Tipp: mit der Maus über ein Abzeichen fahren, um alle Stufen zu sehen. Alles im Detail auf deiner Profilseite.</p>
         </section>
 
         {/* Duell-Bilanz */}
@@ -297,7 +375,7 @@ export default async function DuellSeite() {
               {mitglieder.map((m, i) => (
                 <span key={m.id} className="flex items-center gap-2">
                   {i > 0 && <span className="text-zinc-300">:</span>}
-                  <Avatar name={m.name} farbe={farbe.get(m.id)!} groesse={26} />
+                  <Avatar name={m.name} farbe={farbe.get(m.id)!} groesse={26} profil={profil(m.id)} />
                   {siege.get(m.id) ?? 0}
                 </span>
               ))}

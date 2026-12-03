@@ -45,6 +45,10 @@ body {
 @media (min-width: 1024px) {
   body:has(.seitenleiste) { padding-left: 15rem; }
 }
+/* Fokus-Modus: nur Frage/Karte und Timer, keine Navigation */
+html.fokus-modus .seitenleiste, html.fokus-modus [data-nav], html.fokus-modus [data-fokus-aus] { display: none !important; }
+html.fokus-modus body { padding-left: 0 !important; padding-bottom: 0 !important; }
+html.fokus-modus main { max-width: 48rem; padding-top: 2.5rem; }
 /* Handy: Platz für die Navigationsleiste unten */
 @media (max-width: 639px) {
   body:has(.seitenleiste) { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }

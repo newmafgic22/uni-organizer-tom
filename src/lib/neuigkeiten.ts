@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03k",
+    datum: "2026-12-03",
+    titel: "Mindmaps, Lernzeit-Heatmap und Fokus-Modus",
+    punkte: [
+      "🧠 Mindmap für jedes Fach (unter Lernen beim Fach): Kapitel, Themen und Unterpunkte zum Auf- und Zuklappen, ↗ springt direkt in die Zusammenfassung.",
+      "📊 Neue Seite „Lernzeit“: wann du lernst, an welchen Tagen und zu welcher Uhrzeit dir die Fragen am besten gelingen.",
+      "🎯 Fokus-Modus beim Abfragen und bei Karteikarten: Vollbild ohne Menüs, nur die Frage und dein Lern-Timer. Esc beendet ihn.",
+      "🚆 „Offline speichern“ nimmt jetzt auch Karteikarten, Formelsammlungen und Mindmaps mit. Karteikarten, die du offline lernst, werden nachgereicht.",
+    ],
+    link: { href: "/lernen/statistik", label: "Zur Lernzeit" },
+  },
+  {
     id: "2026-12-03j",
     datum: "2026-12-03",
     titel: "Formelsammlung und Rechentrainer",

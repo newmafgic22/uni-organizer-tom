@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { FokusKnopf } from "@/components/LernHinweise";
+import { kartenSenden, merkeKarte } from "@/lib/offline";
 import Link from "next/link";
 import { karteBewerten } from "@/app/lernen/karteikarten/actions";
 import { lernzeitPlus } from "@/app/lernen/actions";
@@ -68,15 +70,26 @@ export function Karteikasten({ karten, ende }: { karten: KastenKarte[]; ende?: R
     return () => (clearInterval(id), document.removeEventListener("visibilitychange", versteckt), zeitSenden());
   }, [zeitSenden]);
 
+  // offline gemerkte Bewertungen nachreichen
+  useEffect(() => {
+    const los = () => kartenSenden((a) => karteBewerten(a.quelle as Parameters<typeof karteBewerten>[0], a.schluessel, a.courseId, a.bewertung));
+    los();
+    window.addEventListener("online", los);
+    return () => window.removeEventListener("online", los);
+  }, []);
+
   const bewerten = useCallback(
     (b: "richtig" | "falsch") => {
       if (!k || idx === undefined || weg) return;
       const sek = Math.min((Date.now() - letzte.current) / 1000, 120);
       letzte.current = Date.now();
       if (k.courseId) zeitProKurs.current.set(k.courseId, (zeitProKurs.current.get(k.courseId) ?? 0) + sek);
-      karteBewerten(k.quelle, k.schluessel, k.courseId, b)
-        .then((r) => !r.ok && setFehler(true))
-        .catch(() => setFehler(true));
+      // offline: merken und später nachreichen
+      if (typeof navigator !== "undefined" && !navigator.onLine) merkeKarte({ quelle: k.quelle, schluessel: k.schluessel, courseId: k.courseId, bewertung: b });
+      else
+        karteBewerten(k.quelle, k.schluessel, k.courseId, b)
+          .then((r) => !r.ok && setFehler(true))
+          .catch(() => merkeKarte({ quelle: k.quelle, schluessel: k.schluessel, courseId: k.courseId, bewertung: b }));
       setErgebnis((alt) => {
         const m = new Map(alt);
         const e = m.get(idx) ?? { richtig: 0, falsch: 0 };
@@ -184,6 +197,9 @@ export function Karteikasten({ karten, ende }: { karten: KastenKarte[]; ende?: R
         <button className="chip hover:bg-zinc-200 dark:hover:bg-zinc-700" onClick={umdrehen} title="Rückseite zuerst zeigen (z. B. Definition → Begriff)">
           ⇄ {umgekehrt ? "Rückseite zuerst" : "Vorderseite zuerst"}
         </button>
+        <span className="hidden sm:contents">
+          <FokusKnopf />
+        </span>
       </div>
 
       {/* Karte mit Flip */}

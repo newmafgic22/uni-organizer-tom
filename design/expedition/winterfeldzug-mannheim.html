@@ -10,7 +10,7 @@
   .ober{font-size:12px;font-weight:700;letter-spacing:.18em;color:#ffd772}
   h1{margin:6px 0 4px;font:800 32px/1.1 'Inter Display',Inter;letter-spacing:-.025em}
   .unter{font-size:14px;color:#b7c3e6;max-width:330px;line-height:1.4}
-  .legende{position:absolute;left:30px;bottom:24px;display:flex;gap:8px}
+  .legende{position:absolute;right:22px;top:26px;display:flex;gap:8px}
   .pille{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;padding:7px 12px;border-radius:99px;background:#0a1028b3;border:1px solid #ffffff1f;backdrop-filter:blur(6px)}
   .pille i{width:10px;height:10px;border-radius:50%}
   .seite{background:linear-gradient(180deg,#121a3acc,#0b1026e6);border-left:1px solid #ffffff14;padding:26px 22px 22px;display:flex;flex-direction:column;gap:16px}
@@ -45,7 +45,7 @@
   <svg width="0" height="0" style="position:absolute"><defs id="defs"></defs></svg>
   <div class="tafel">
     <div class="karte" id="karte">
-      <div class="titel"><div class="ober">TEAM-EXPEDITION</div><h1>Winterfeldzug Mannheim</h1><div class="unter">Vom Karlsplatz über den Weihnachtsmarkt zum Schloss, wo die Klausuren warten.</div></div>
+      <div class="titel"><div class="ober">TEAM-EXPEDITION</div><h1>Winterfeldzug Mannheim</h1></div>
       <div class="legende"><div class="pille"><i style="background:#818cf8"></i>Tom</div><div class="pille"><i style="background:#fbbf24"></i>Fynn</div><div class="pille"><i style="background:#ff5a4e"></i>Steilhang ×2</div><div class="pille"><i style="background:#141a33;box-shadow:0 0 0 1.5px #8f9cc8 inset"></i>Boss-Festung</div></div>
     </div>
     <div class="seite" id="seite"></div>
@@ -54,13 +54,14 @@
 <script src="shared.js"></script>
 <script>
 const D = DATEN; document.getElementById("defs").innerHTML = ICONS;
-const MW = 884, MH = 664, R = 41, SQ = 0.62, w = Math.sqrt(3) * R, rh = 1.5 * R * SQ, X0 = 52, Y0 = 150, BASIS = 18;
+const MW = 884, MH = 664, R = 41, SQ = 0.62, w = Math.sqrt(3) * R, rh = 1.5 * R * SQ, X0 = 52, Y0 = 142, BASIS = 18;
 const mitte = (c, r) => [X0 + c * w + (r & 1 ? w / 2 : 0), Y0 + r * rh];
-const ROUTE = [[2,11],[3,10],[4,10],[4,9],[5,8],[6,8],[6,7],[7,6],[8,6],[8,5],[9,4],[8,4],[7,4],[6,4],[5,4],[4,5],[4,6]];
-const ETAPPE_IDX = [2, 6, 10, 14, 16];
-const FLUSS = [[3,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],[1,9],[1,10],[1,11],[1,5],[1,6],[1,7],[1,8],[0,9],[0,10],[5,1],[6,1],[7,1],[8,1],[9,1],[10,2],[11,2],[11,3]];
-const BOSS = { "6,10": 0, "8,8": 1, "9,7": 2, "7,2": 3, "3,4": 4 };
-const NAMEN = ["Neckarau", "Hauptbahnhof", "Wasserturm", "Planken", "Schloss"];
+const ROUTE = [[8,12],[7,11],[7,10],[6,10],[6,9],[6,8],[6,7],[7,6],[6,5],[5,5],[5,4],[4,4],[3,5],[3,6],[3,7]];
+const ETAPPE_IDX = [2, 5, 7, 11, 14];
+const NECKAR = [[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[6,3],[7,3],[8,3],[9,4],[10,4],[10,5],[11,5]];
+const FLUSS = [...NECKAR,[0,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8],[1,9],[1,10],[1,11],[2,12],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[0,11],[1,12]];
+const BOSS = { "9,10": 0, "4,9": 1, "8,8": 2, "8,5": 3, "2,5": 4 };
+const NAMEN = ["Neckarau", "Hauptbahnhof", "Wasserturm", "Paradeplatz", "Schloss"];
 DATEN.etappen.forEach((e, i) => e.name = NAMEN[i]);
 const key = (c, r) => c + "," + r, rIdx = new Map(ROUTE.map((p, i) => [key(...p), i])), fl = new Set(FLUSS.map(p => key(...p)));
 const z = rng(42);
@@ -69,24 +70,28 @@ const rIdxAkt = (akt ? ETAPPE_IDX[akt-1] : 0) + ((D.schritte - gr[akt]) / (gr[ak
 const mix = (a, b, t) => { const h = (s) => [1,3,5].map(i => parseInt(s.slice(i, i+2), 16)); const A = h(a), B = h(b); return "#" + A.map((v, i) => Math.round(v + (B[i]-v)*t).toString(16).padStart(2, "0")).join(""); };
 
 // Kacheln bestimmen
-const gipfel = mitte(4, 6), tiles = [];
+const gipfel = mitte(3, 7), tiles = [];
 const nah = (x, y, c, r) => Math.hypot((x-mitte(c,r)[0])/w, (y-mitte(c,r)[1])/rh*0.87);
-for (let r = 0; r < 12; r++) for (let c = 0; c < 12; c++) {
+const WALD = new Set(["2,9","3,9","2,10","3,10","2,11","3,11","4,11","3,12","9,6","10,6","10,7","9,7","2,8"]);
+for (let r = 0; r < 13; r++) for (let c = 0; c < 12; c++) {
   const [x, y] = mitte(c, r), k = key(c, r);
   let dmin = 1e9, naechst = 0;
   ROUTE.forEach((p, i) => { const d = nah(x, y, ...p); if (d < dmin) { dmin = d; naechst = i; } });
   const zufall = z();
-  const extra = k in BOSS || k === "10,4" || k === "10,5";
-  if (!(dmin < 1.75 + zufall * 0.7 || fl.has(k) || extra)) continue;
-  if (r < 2 && !fl.has(k)) continue;
-  const dg = nah(x, y, 4, 6);
-  let typ = zufall > .42 ? "wald" : "wiese", h = 8 + Math.round(zufall*3);
+  const extra = k in BOSS || k === "8,6" || k === "9,5" || WALD.has(k);
+  if (!(dmin < 1.9 + zufall * 0.6 || fl.has(k) || extra)) continue;
+  // nichts nördlich des Neckars
+  if (!fl.has(k) && NECKAR.some(([nc, nr]) => nr > r && Math.abs(mitte(nc, nr)[0] - x) < w * .8)) continue;
+  if (!fl.has(k) && r < 3) continue;
+  const dg = nah(x, y, 3, 7);
+  let typ = zufall > .5 ? "wald" : "wiese", h = 8 + Math.round(zufall*3);
   if (fl.has(k)) { typ = "wasser"; h = 2; }
-  else if (Math.min(nah(x, y, 5, 4), nah(x, y, 7, 4)) < 1.6 || nah(x, y, 4, 10) < 1.3 || nah(x, y, 6, 7) < 1.1 || nah(x, y, 4, 6) < 1.1) { typ = "stadt"; h = 8; }
-  if (k === "10,4") typ = "markt"; if (k === "10,5") typ = "turm";
+  else if (WALD.has(k)) typ = "wald";
+  else if (nah(x, y, 4, 5) < 2.1 || nah(x, y, 7, 11) < 1.5 || nah(x, y, 6, 8) < 1.2 || nah(x, y, 4, 8) < .8) { typ = "stadt"; h = 8; }
+  if (k === "8,6") typ = "markt"; if (k === "9,5") typ = "turm";
   if (rIdx.has(k) && typ !== "wasser") { typ = "stadt"; h = 8; }
-  if (k === "4,6") typ = "ziel";
-  tiles.push({ c, r, x, y, k, typ, h, naechst, dmin, zufall, nebel: naechst > ETAPPE_IDX[akt] + 0.5 && dg > 0.5 && !(k in BOSS && false) });
+  if (k === "3,7") typ = "ziel";
+  tiles.push({ c, r, x, y, k, typ, h, naechst, dmin, zufall, nebel: naechst > ETAPPE_IDX[akt] + 0.5 && dg > 0.5 });
 }
 const F = { wiese: ["#f3f7ff","#c9d6f2","#b1c0e4"], wald: ["#e6eefc","#c9d6f2","#b1c0e4"], stadt: ["#f6ecdd","#c9d6f2","#b1c0e4"], ziel: ["#fff3cf","#c9d6f2","#b1c0e4"], markt: ["#f6ecdd","#c9d6f2","#b1c0e4"], turm: ["#f3f7ff","#c9d6f2","#b1c0e4"], wasser: ["#7fd0f2","#4fa3d9","#3f8cc6"], bruecke: ["#7fd0f2","#4fa3d9","#3f8cc6"], fels: ["#b3abc9","#857ba3","#6c628c"], schnee: ["#f6f8ff","#c7cdef","#a9b1dd"], gipfel: ["#f6f8ff","#c7cdef","#a9b1dd"] };
 const NEBEL = "#232d5c";
@@ -192,7 +197,7 @@ const ia = Math.floor(rIdxAkt), tt = rIdxAkt - ia, ta = tiles.find(t => t.k === 
 const fx = ta.x + (tb.x - ta.x) * tt, fy = (ta.y - ta.h) + ((tb.y - tb.h) - (ta.y - ta.h)) * tt;
 const figur = (x, y, f, b, tf) => `<g transform="translate(${x} ${y})" filter="url(#sch)"><path d="M0 0c-7-9-15-14-15-25a15 15 0 0 1 30 0c0 11-8 16-15 25Z" fill="#fff"/><circle cy="-25" r="11.500" fill="${f}"/><text y="-20" text-anchor="middle" font-size="13" font-weight="800" fill="${tf}" font-family="Inter">${b}</text></g>`;
 const lab = (c, r, txt, dx=0, dy=0, rot=0) => { const [x, y] = mitte(c, r); const bw = txt.length * 9.400 + 14; return `<rect x="${x+dx-bw/2}" y="${y+dy-13}" width="${bw}" height="19" rx="9.500" fill="#0a1028" fill-opacity=".72" stroke="none"/><text x="${x+dx+1.500}" y="${y+dy+.500}" text-anchor="middle">${txt}</text>`; };
-const LABELS = lab(1, 7, "RHEIN", 18, 4, 0) + lab(8, 1, "NECKAR", 0, 5, 0) + lab(2, 11, "KARLSPLATZ", 6, 38) + lab(4, 10, "NECKARAU", 44, 34) + lab(3, 8, "WALDPARK", 0, 30) + lab(6, 7, "HAUPTBAHNHOF", 30, 36) + lab(9, 4, "WASSERTURM", 4, -84) + lab(5, 4, "PLANKEN", 0, -50) + lab(4, 6, "SCHLOSS", -4, 42);
+const LABELS = lab(0, 7, "RHEIN", 22, 4) + lab(4, 2, "NECKAR", 0, 5) + lab(8, 12, "KARLSPLATZ", 30, 38) + lab(7, 10, "NECKARAU", 76, 6) + lab(3, 10, "WALDPARK", -18, 34) + lab(6, 8, "HAUPTBAHNHOF", -96, 6) + lab(7, 6, "WASSERTURM", 4, -86) + lab(4, 5, "QUADRATE", 0, 6) + lab(10, 6, "LUISENPARK", -6, 36) + lab(3, 7, "SCHLOSS", -4, 44);
 // Wolken über dem Nebelgebiet
 const wolke = (x, y, g, o) => `<g opacity="${o}" fill="#dfe6ff"><ellipse cx="${x}" cy="${y}" rx="${46*g}" ry="${13*g}"/><ellipse cx="${x-20*g}" cy="${y-9*g}" rx="${22*g}" ry="${12*g}"/><ellipse cx="${x+14*g}" cy="${y-13*g}" rx="${26*g}" ry="${15*g}"/></g>`;
 document.getElementById("karte").insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${MW} ${MH}" width="${MW}" height="${MH}"><defs>
@@ -203,7 +208,7 @@ document.getElementById("karte").insertAdjacentHTML("afterbegin", `<svg viewBox=
   <rect width="${MW}" height="${MH}" fill="url(#netz)"/>
   <g fill="#030716" opacity=".55" filter="url(#w1)">${schatten}</g>
   ${s}
-  <g filter="url(#w2)">${wolke(300, 300, .8, .3)}${wolke(520, 232, .7, .28)}</g>
+  <g filter="url(#w2)">${wolke(250, 330, .8, .28)}${wolke(430, 262, .7, .26)}</g>
   ${(() => { const q = rng(9); let f = ""; for (let i = 0; i < 150; i++) { const fx0 = q()*MW, fy0 = q()*MH; if (fx0 < 450 && fy0 < 170) continue; f += `<circle cx="${fx0.toFixed(0)}" cy="${fy0.toFixed(0)}" r="${(0.8+q()*1.700).toFixed(1)}" opacity="${(0.25+q()*.55).toFixed(2)}"/>`; } return `<g fill="#fff">${f}</g>`; })()}
   <g font-family="Inter" font-size="10.500" font-weight="700" letter-spacing="3" fill="#fff" opacity=".95">${LABELS}</g>
   <circle cx="${fx}" cy="${fy}" r="20" fill="#fff" opacity=".35" filter="url(#w2)"/>

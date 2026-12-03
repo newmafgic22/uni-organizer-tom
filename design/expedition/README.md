@@ -6,7 +6,7 @@ Die Datei ist ein eigenständiger Entwurf (im Browser öffnen, `shared.js` liegt
 
 Zum Einbau als React-Komponente:
 
-- `ROUTE`: Sechseck-Koordinaten des Wegs (Spalte, Zeile; ungerade Zeilen nach rechts versetzt). `ETAPPE_IDX`: Position der 5 Etappen auf dem Weg. Start Karlsplatz, dann Neckarau, Hauptbahnhof, Wasserturm (Weihnachtsmarkt auf dem Nachbarfeld), Planken, Ziel Schloss.
+- `ROUTE`: Sechseck-Koordinaten des Wegs (Spalte, Zeile; ungerade Zeilen nach rechts versetzt). `ETAPPE_IDX`: Position der 5 Etappen auf dem Weg. Start Karlsplatz, dann Neckarau, Hauptbahnhof, Wasserturm (Weihnachtsmarkt auf dem Nachbarfeld), über die Planken zum Paradeplatz, Ziel Schloss. Die Lage folgt dem echten Stadtplan (Norden oben): Rhein im Westen, Neckar im Norden mit Mündung oben links, Neckarau im Süden.
 - `FLUSS`: Rhein (links) und Neckar (oben). `BOSS`: Felder der fünf Boss-Festungen, Reihenfolge wie `DATEN.bosse`.
 - `DATEN` in `shared.js` sind Platzhalter (Schritte, Etappen-Schwellen, Belohnungen, Boss-Herzen) und werden durch die echten Werte ersetzt.
 - Der Abschnitt Etappe 3 bis 4 ist als Steilhang rot-gelb markiert. Felder hinter der nächsten Etappe liegen im Nebel (`nebel`), das Schloss bleibt sichtbar.

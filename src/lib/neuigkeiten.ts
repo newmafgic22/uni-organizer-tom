@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-03f",
+    id: "2026-12-03g",
     datum: "2026-12-03",
     titel: "Münzen und Shop",
     punkte: [
@@ -23,6 +23,18 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "🎲 Quizduelle mit Wette: Münzen setzen und optional einen echten Einsatz, z. B. einen Kaffee.",
     ],
     link: { href: "/shop", label: "Zum Shop" },
+  },
+  {
+    id: "2026-12-03f",
+    datum: "2026-12-03",
+    titel: "Karteikarten",
+    punkte: [
+      "🗂️ Neu unter Lernen: Karteikarten. Antippen dreht die Karte um, dann nach rechts wischen = gewusst, nach links = nochmal (am PC Leertaste und Pfeiltasten).",
+      "📖 Alle Fachbegriffe sind schon als Karten da. ✨ Dazu schreibt die App zu jedem Thema kurze Lernkarten, VWL zuerst.",
+      "✍️ Eigene Karten schreiben: die sieht auch dein Lernpartner, ändern kann sie nur, wer sie geschrieben hat.",
+      "📦 Lernkartei: Was sitzt, kommt seltener, was nicht sitzt, kommt gleich nochmal. Jede Karte zählt XP und fürs Tagesziel.",
+    ],
+    link: { href: "/lernen/karteikarten", label: "Zu den Karteikarten" },
   },
   {
     id: "2026-12-03e",

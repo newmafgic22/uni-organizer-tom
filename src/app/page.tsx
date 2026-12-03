@@ -39,6 +39,7 @@ export default async function Start() {
     { data: einst },
     { data: lz },
     neu,
+    { data: kartenZeiten },
   ] = await Promise.all([
     ladeTermine(supabase, von, bisKlausur),
     // Lerntools (z. B. CoTutor), Tests und Übungen, die der Sync gefunden hat
@@ -57,13 +58,15 @@ export default async function Start() {
     supabase.from("lernzeit").select("tag, course_id, sekunden"),
     // „Was ist neu“: eigene Abfrage, damit ein Fehler (z. B. Spalte fehlt) nichts anderes stört
     supabase.from("user_settings").select("neuigkeiten_gesehen").maybeSingle(),
+    // Karteikarten zählen fürs Tagesziel mit (ohne Tabelle einfach leer)
+    supabase.from("karten_antworten").select("created_at").gte("created_at", seit).limit(20000),
   ]);
   const tagesziel = (einst as { tagesziel?: number } | null)?.tagesziel ?? 30;
   // Willkommens-Tour beim ersten Öffnen (z. B. neuer Account)
   const tourZeigen = !(einst as { hilfe_gesehen?: boolean } | null)?.hilfe_gesehen;
   // Nach einem Update einmal „Was ist neu“ zeigen (nicht gleichzeitig mit der Tour)
   const neuigkeiten = tourZeigen || neu.error ? [] : ungesehen((neu.data as { neuigkeiten_gesehen?: string | null } | null)?.neuigkeiten_gesehen);
-  const tage = proTag((letzte ?? []).map((a) => a.created_at));
+  const tage = proTag([...(letzte ?? []), ...(kartenZeiten ?? [])].map((a) => a.created_at));
   const lernzeitHeute = (lz ?? []).filter((x) => x.tag === heute).reduce((s, x) => s + x.sekunden, 0);
   const lerntools: LinkEintrag[] = lk ?? [];
   const kursNamen = Object.fromEntries((kn ?? []).map((k) => [k.id, anzeigeName(k.name)]));

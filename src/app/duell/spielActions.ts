@@ -3,11 +3,13 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/server";
 import { ladeSpielstand, type Ereignis } from "@/lib/spielDaten";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
-import { mcBewertung } from "@/lib/duell";
+import { gewinner, mcBewertung } from "@/lib/duell";
 import { profilBereinigen, shopWert, quizPunkte, stufenName, STUPSER, type Profil, type QuizAntwort } from "@/lib/spiel";
 import type { KatalogFrage } from "@/lib/lernen";
 import { tagKey } from "@/lib/zeit";
-import { stickerVon, type Kauf } from "@/lib/shop";
+import { artikel, stickerVon, type Kauf } from "@/lib/shop";
+import { GEHEIME, GEHEIM_XP, MEILENSTEINE, meilensteinSkins, type GeheimKontext } from "@/lib/geheim";
+import { SAMMEL_FAECHER, SAMMEL_ITEMS, album, sammelItem } from "@/lib/sammeln";
 
 type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
@@ -54,6 +56,36 @@ export async function pruefeErfolge(): Promise<{ hinweise: Hinweis[]; level: Mei
         xp: 100,
         still: h < b.stand.herzenWeg,
       });
+  // Meilensteine (Level 5/10/20): Skins + Münzen geschenkt
+  const meilensteine = MEILENSTEINE.filter((m) => lv.level >= m.level);
+  for (const m of meilensteine) {
+    const skins = meilensteinSkins(m.level);
+    neu.push({ schluessel: `meilenstein:${m.level}`, art: "meilenstein", emoji: "🎖️", titel: `Meilenstein Level ${m.level}!`, text: `${skins.map((a) => `${a.emoji} ${a.name}`).join(", ")} + ${m.muenzen} 🪙` });
+  }
+  if (meilensteine.length)
+    await supabase
+      .from("spiel_funde")
+      .upsert(meilensteine.map((m) => ({ user_id: user.id, art: "meilenstein", schluessel: `meilenstein:${m.level}`, inhalt: {}, muenzen: m.muenzen })), { onConflict: "user_id,schluessel", ignoreDuplicates: true });
+
+  // Geheime Abzeichen
+  const meineFunde = st.funde.filter((f) => f.user_id === user.id);
+  const albumIch = album(meineFunde, user.id);
+  const { data: sims } = await supabase.from("simulationen").select("punkte, gesamt").eq("user_id", user.id);
+  const meineDuelle = st.duelle.filter((d) => d.status === "fertig" && [d.von, d.gegen].includes(user.id));
+  const gewinnerVon = (d: (typeof meineDuelle)[number]) => gewinner(d, st.duellAntworten.filter((a) => a.duell_id === d.id));
+  const kontext: GeheimKontext = {
+    simPerfekt: (sims ?? []).some((x) => Number(x.gesamt) > 0 && Number(x.punkte) >= Number(x.gesamt)),
+    comboRekord: Math.max(0, ...st.ereignisse.filter((e) => e.user_id === user.id && e.art === "combo").map((e) => Number(e.text) || 0)),
+    legendaerGefunden: [...albumIch.keys()].some((id) => sammelItem(id)?.seltenheit === "legendaer"),
+    fachKomplett: SAMMEL_FAECHER.some((f) => SAMMEL_ITEMS.filter((x) => x.fach === f.key).every((x) => albumIch.has(x.id))),
+    jackpot: st.kaeufe.some((k) => k.user_id === user.id && artikel(k.artikel)?.exklusiv),
+    geisterstunde: st.stunden.some((x) => x.user_id === user.id && x.stunde === 3 && x.anzahl > 0),
+    unentschieden: meineDuelle.some((d) => !gewinnerVon(d) && st.duellAntworten.some((a) => a.duell_id === d.id)),
+    wettGewinnMax: Math.max(0, ...meineDuelle.filter((d) => (d.einsatz ?? 0) > 0 && gewinnerVon(d) === user.id).map((d) => d.einsatz ?? 0)),
+  };
+  for (const g of GEHEIME.filter((x) => x.erreicht(kontext)))
+    neu.push({ schluessel: `geheim:${g.id}`, art: "abzeichen", emoji: g.emoji, titel: `Geheimes Abzeichen: ${g.name}`, text: `${g.text} · +${GEHEIM_XP} XP`, xp: GEHEIM_XP });
+
   for (const s of st.pokale.get(user.id) ?? []) neu.push({ schluessel: `pokal:${s.id}`, art: "pokal", emoji: "🏆", titel: `Saison-Pokal gewonnen: ${s.name}`, text: "Glückwunsch, Champion!" });
 
   const { data: vorhanden } = await supabase.from("spiel_ereignisse").select("schluessel").eq("user_id", user.id).neq("art", "stupser");

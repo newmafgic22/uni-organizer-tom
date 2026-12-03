@@ -15,6 +15,10 @@ import { dauer } from "@/lib/fortschritt";
 import { fmtDatum } from "@/lib/zeit";
 import { quizKaestchen } from "@/lib/spiel";
 import { stickerVon } from "@/lib/shop";
+import { SAMMEL_ITEMS, SELTENHEIT, album } from "@/lib/sammeln";
+import { Gluecksrad } from "@/components/Gluecksrad";
+import { aktiveEvents, endspurtFach } from "@/lib/events";
+import { boxStatus } from "@/app/duell/boxActions";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +75,12 @@ export default async function DuellSeite() {
   const meineCh = st.challenges.proPerson.get(user.id) ?? [];
   const saison = st.saison;
   const sticker = stickerVon(st.kaeufe, user.id);
+  const box = await boxStatus();
+  const endspurtId = endspurtFach(st.heute, st.faecher.filter((f) => f.klausur).map((f) => ({ id: f.id, tag: f.klausur! })));
+  const endspurtName = st.faecher.find((f) => f.id === endspurtId)?.name;
+  const albumIch = album(st.funde, user.id);
+  const wt = new Date(`${st.heute}T12:00:00Z`).getUTCDay();
+  const rueckblickNeu = wt === 0 || wt === 1;
   const saisonListe = saison ? [...mitglieder].sort((a, b) => (saison.punkte.get(b.id) ?? 0) - (saison.punkte.get(a.id) ?? 0)) : [];
 
   return (
@@ -89,6 +99,37 @@ export default async function DuellSeite() {
             <Avatar name={ich.name} farbe={farbe.get(ich.id)!} groesse={22} profil={profil(ich.id)} /> Mein Profil
           </Link>
         </header>
+
+        {/* Laufende Events */}
+        {aktiveEvents(st.heute).length > 0 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {aktiveEvents(st.heute).map((ev) => {
+              const inhalt = (
+                <>
+                  <span className="text-3xl">{ev.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <b className="block">
+                      Event: {ev.name} <span className="text-xs font-medium opacity-80">bis {ev.ende.slice(8)}.{ev.ende.slice(5, 7)}.</span>
+                    </b>
+                    <span className="block text-sm opacity-90">
+                      {ev.id.startsWith("endspurt") && endspurtName ? `Heute zählt ${endspurtName} doppelt (×2 XP), eure nächste Klausur.` : ev.text}
+                    </span>
+                  </span>
+                </>
+              );
+              const cls = `flex items-center gap-3 rounded-2xl bg-gradient-to-r p-4 text-white shadow-sm ${ev.farbe}`;
+              return ev.link ? (
+                <Link key={ev.id} href={ev.link} className={`${cls} transition hover:brightness-110`}>
+                  {inhalt}
+                </Link>
+              ) : (
+                <div key={ev.id} className={cls}>
+                  {inhalt}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Wer ist gerade da? + Anstupsen */}
         <div className="flex flex-wrap items-center gap-2">
@@ -181,6 +222,38 @@ export default async function DuellSeite() {
               </div>
             ))}
           </section>
+        </div>
+
+        {/* Tagesbox, Sammelalbum, Wochen-Rückblick */}
+        <div className="grid gap-3 md:grid-cols-3">
+          {box && <Gluecksrad start={box} />}
+          <Link href="/duell/album" className="karte karte-link flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h2 className="abschnitt">📒 Sammelalbum</h2>
+              <span className="chip !text-[11px]">
+                {albumIch.size}/{SAMMEL_ITEMS.length}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {SAMMEL_ITEMS.filter((x) => albumIch.has(x.id))
+                .slice(-10)
+                .map((x) => (
+                  <span key={x.id} className="grid h-10 w-10 place-items-center rounded-lg text-2xl" style={{ background: `${SELTENHEIT[x.seltenheit].farbe}33` }} title={x.name}>
+                    {x.emoji}
+                  </span>
+                ))}
+              {!albumIch.size && <span className="text-sm text-zinc-500">Noch leer. Jede richtige Antwort kann eine Karte aus dem Fach bringen.</span>}
+            </div>
+            <p className="mt-auto text-xs text-zinc-500">
+              {andere.map((m) => `${m.name}: ${album(st.funde, m.id).size}`).join(" · ")}
+            </p>
+          </Link>
+          <Link href="/duell/rueckblick" className={`karte karte-link flex flex-col gap-2 overflow-hidden ${rueckblickNeu ? "bg-gradient-to-br from-indigo-600 to-fuchsia-600 !text-white" : ""}`}>
+            <h2 className={`abschnitt ${rueckblickNeu ? "!text-white/80" : ""}`}>📼 Deine Woche</h2>
+            <p className="text-2xl font-black leading-tight">{rueckblickNeu ? "Dein Rückblick ist da!" : "Wochen-Rückblick"}</p>
+            <p className={`text-sm ${rueckblickNeu ? "text-white/85" : "text-zinc-500"}`}>Fragen, Trefferquote, stärkster Tag, Combo-Rekord und wer vorne lag. Neu jeden Sonntag.</p>
+            <span className={`mt-auto self-start ${rueckblickNeu ? "rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-zinc-900" : "knopf-2"}`}>Ansehen ▶</span>
+          </Link>
         </div>
 
         {/* Saison-Pokal */}

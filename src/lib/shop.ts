@@ -18,6 +18,12 @@ export type Artikel = {
   /** CSS (Rahmen, Hintergrund, Namensfarbe) bzw. Wert (Titel, Sticker-Liste, Boss-Schaden) */
   wert?: string;
   schaden?: number;
+  /** nicht kaufbar, nur aus der Tagesbox */
+  exklusiv?: boolean;
+  /** nicht kaufbar, gibt es ab diesem Level geschenkt */
+  meilenstein?: number;
+  /** nur in diesem Zeitraum kaufbar (Event), danach behält man es */
+  saison?: { ab: string; bis: string; name: string };
 };
 
 export const KATEGORIEN: { id: Kategorie; titel: string; text: string }[] = [
@@ -32,6 +38,15 @@ export const KATEGORIEN: { id: Kategorie; titel: string; text: string }[] = [
   { id: "joker", titel: "Duell-Joker", text: "Einmal pro Frage im Quizduell einsetzen" },
   { id: "boss", titel: "Boss-Items", text: "Extra-Schaden gegen einen Klausur-Boss" },
 ];
+
+const ADVENT = { ab: "2026-12-01", bis: "2026-12-26", name: "Adventszeit" };
+
+/** Kann man den Artikel heute kaufen? */
+export function kaufbar(a: Artikel, heute: string) {
+  if (a.exklusiv || a.meilenstein) return false;
+  if (a.saison && (heute < a.saison.ab || heute > a.saison.bis)) return false;
+  return true;
+}
 
 export const ARTIKEL: Artikel[] = [
   // Rahmen
@@ -71,6 +86,27 @@ export const ARTIKEL: Artikel[] = [
   { id: "sticker-hype", kategorie: "sticker", name: "Hype", emoji: "🚀", preis: 60, text: "🚀 💯 🎉 💪", wert: "🚀|Ab geht's!;💯|Hundert Prozent!;🎉|Party, gut gemacht!;💪|Wir schaffen das!" },
   { id: "sticker-trash", kategorie: "sticker", name: "Trash-Talk", emoji: "😏", preis: 80, text: "😏 🥱 🤡 💀", wert: "😏|Zu einfach.;🥱|War das alles?;🤡|Netter Versuch!;💀|Ich hab dich zerstört." },
   // Verbrauch
+  // Exklusiv: nur aus der Tagesbox (Glücksrad)
+  { id: "rahmen-diamant", kategorie: "rahmen", name: "Diamant", emoji: "💎", preis: 0, exklusiv: true, text: "Funkelt wie ein Diamant", wert: "conic-gradient(#e0f2fe,#a5f3fc,#f0abfc,#fef9c3,#bae6fd,#e0f2fe)" },
+  { id: "hg-sterne", kategorie: "hintergrund", name: "Sternenhimmel", emoji: "✨", preis: 0, exklusiv: true, text: "Nachthimmel voller Sterne", wert: "radial-gradient(circle at 20% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 70% 60%,#fff 0 1px,transparent 2px),radial-gradient(circle at 45% 80%,#fde68a 0 1.5px,transparent 2.5px),radial-gradient(circle at 85% 20%,#fff 0 1px,transparent 2px),linear-gradient(160deg,#020617,#1e1b4b 60%,#4c1d95)" },
+  { id: "name-holo", kategorie: "namensfarbe", name: "Hologramm", emoji: "🪩", preis: 0, exklusiv: true, text: "Schimmert in allen Farben", wert: "linear-gradient(90deg,#67e8f9,#a78bfa,#f472b6,#fde68a,#67e8f9)" },
+  { id: "ani-schweben", kategorie: "animation", name: "Schweben", emoji: "🎈", preis: 0, exklusiv: true, text: "Schwebt sanft auf und ab", wert: "avatar-schweben" },
+  { id: "titel-glueckskind", kategorie: "titel", name: "🎰 Glückskind", emoji: "🎰", preis: 0, exklusiv: true, text: "Hat das Glücksrad geknackt", wert: "🎰 Glückskind" },
+
+  // Meilensteine: gibt es nur geschenkt ab Level 5 / 10 / 20
+  { id: "rahmen-aufsteiger", kategorie: "rahmen", name: "Aufsteiger", emoji: "🎖️", preis: 0, meilenstein: 5, text: "Für Level 5", wert: "linear-gradient(135deg,#a7f3d0,#0ea5e9,#6366f1,#a7f3d0)" },
+  { id: "hg-gipfel", kategorie: "hintergrund", name: "Gipfelglühen", emoji: "🏔️", preis: 0, meilenstein: 10, text: "Für Level 10", wert: "linear-gradient(180deg,#fde68a 0%,#fb7185 35%,#7c3aed 70%,#1e1b4b 100%)" },
+  { id: "titel-veteran", kategorie: "titel", name: "🎖️ Lern-Veteran", emoji: "🎖️", preis: 0, meilenstein: 10, text: "Für Level 10", wert: "🎖️ Lern-Veteran" },
+  { id: "ani-aura", kategorie: "animation", name: "Aura", emoji: "🌟", preis: 0, meilenstein: 20, text: "Für Level 20: leuchtet golden", wert: "avatar-aura" },
+  { id: "name-legende", kategorie: "namensfarbe", name: "Legende", emoji: "👑", preis: 0, meilenstein: 20, text: "Für Level 20", wert: "linear-gradient(90deg,#fde047,#f59e0b,#fff7ae,#f59e0b,#fde047)" },
+
+  // Event: Adventszeit (nur im Dezember kaufbar)
+  { id: "rahmen-lichterkette", kategorie: "rahmen", name: "Lichterkette", emoji: "🎄", preis: 150, saison: ADVENT, text: "Rot, Grün und Gold", wert: "repeating-conic-gradient(#dc2626 0 30deg,#16a34a 30deg 60deg,#facc15 60deg 90deg)" },
+  { id: "hg-schnee", kategorie: "hintergrund", name: "Schneegestöber", emoji: "❄️", preis: 120, saison: ADVENT, text: "Winterwunderland", wert: "radial-gradient(circle at 15% 25%,#fff 0 2px,transparent 3px),radial-gradient(circle at 60% 15%,#fff 0 2px,transparent 3px),radial-gradient(circle at 80% 60%,#fff 0 2px,transparent 3px),radial-gradient(circle at 35% 70%,#fff 0 2px,transparent 3px),linear-gradient(160deg,#bfdbfe,#60a5fa 50%,#1e3a8a)" },
+  { id: "ani-glocke", kategorie: "animation", name: "Glöckchen", emoji: "🔔", preis: 120, saison: ADVENT, text: "Schwingt wie eine Glocke", wert: "avatar-glocke" },
+  { id: "titel-elf", kategorie: "titel", name: "🧝 Weihnachtself", emoji: "🧝", preis: 80, saison: ADVENT, text: "Lernt auch an Heiligabend", wert: "🧝 Weihnachtself" },
+  { id: "sticker-advent", kategorie: "sticker", name: "Advent", emoji: "🎅", preis: 60, saison: ADVENT, text: "🎅 🎁 ⛄ 🍪", wert: "🎅|Ho ho ho, lernen!;🎁|Ein Geschenk für dich: ein Duell!;⛄|Eiskalt gewonnen.;🍪|Plätzchenpause verdient!" },
+
   { id: "schutz", kategorie: "schutz", name: "Serien-Schutz", emoji: "🛡️", preis: 100, text: "Zählt gestern für deine Serie mit", verbrauch: true },
   { id: "joker-5050", kategorie: "joker", name: "50:50", emoji: "✂️", preis: 30, text: "Streicht die Hälfte der falschen Antworten (Multiple Choice)", verbrauch: true },
   { id: "joker-zeit", kategorie: "joker", name: "Extra-Zeit", emoji: "⏳", preis: 30, text: "+15 Sekunden (nur bei Herausforderungen)", verbrauch: true },
@@ -99,15 +135,16 @@ export function reserviert(duelle: WettDuell[], person: string) {
   return duelle.filter((d) => ["offen", "laeuft"].includes(d.status) && d.einsatz > 0 && [d.von, d.gegen].includes(person)).reduce((s, d) => s + d.einsatz, 0);
 }
 
-export type Konto = { verdient: number; wetten: number; ausgegeben: number; reserviert: number; stand: number; frei: number };
+export type Konto = { verdient: number; wetten: number; ausgegeben: number; reserviert: number; stand: number; frei: number; geschenkt: number };
 
-export function konto(xpGesamt: number, kaeufe: Kauf[], duelle: WettDuell[], person: string): Konto {
-  const verdient = START_MUENZEN + Math.floor(xpGesamt / XP_JE_MUENZE);
+/** geschenkt: Münzen aus Tagesbox und doppelten Sammel-Items */
+export function konto(xpGesamt: number, kaeufe: Kauf[], duelle: WettDuell[], person: string, geschenkt = 0): Konto {
+  const verdient = START_MUENZEN + Math.floor(xpGesamt / XP_JE_MUENZE) + geschenkt;
   const wetten = wettSaldo(duelle, person);
   const ausgegeben = kaeufe.filter((k) => k.user_id === person).reduce((s, k) => s + k.preis, 0);
   const res = reserviert(duelle, person);
   const stand = verdient + wetten - ausgegeben;
-  return { verdient, wetten, ausgegeben, reserviert: res, stand, frei: stand - res };
+  return { verdient, wetten, ausgegeben, reserviert: res, stand, frei: stand - res, geschenkt };
 }
 
 /** Besitzt die Person diesen dauerhaften Artikel? */

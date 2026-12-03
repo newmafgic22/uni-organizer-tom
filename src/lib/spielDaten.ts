@@ -1,9 +1,11 @@
 // Lädt alles für Gamification (Duell-Seite, Profil, Einblendungen) und rechnet es mit src/lib/spiel.ts + src/lib/gruppe.ts aus.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ladeMitglieder, ladeRpcSeiten } from "@/lib/gruppeDaten";
-import { KEINE_EXTRAS, rangliste, type Bonus, type Extras, type Mitglied, type Platz, type TagZeile, type ZeitZeile } from "@/lib/gruppe";
+import { KEINE_EXTRAS, XP, rangliste, type Bonus, type Extras, type Mitglied, type Platz, type TagZeile, type ZeitZeile } from "@/lib/gruppe";
 import { gewinner, type Duell, type DuellAntwort } from "@/lib/duell";
-import { bossItemSchaden, konto, schutzTage, type Kauf, type Konto } from "@/lib/shop";
+import { artikel, bossItemSchaden, konto, schutzTage, type Kauf, type Konto } from "@/lib/shop";
+import { SELTENHEIT, sammelItem } from "@/lib/sammeln";
+import { endspurtFach } from "@/lib/events";
 import { anzeigeName } from "@/lib/lernen";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
@@ -37,7 +39,7 @@ export type QuizZeile = { user_id: string; tag: string; antworten: QuizAntwort[]
 export type Ereignis = {
   id: string;
   user_id: string;
-  art: "abzeichen" | "level" | "challenge" | "boss" | "stupser" | "pokal" | "quiz";
+  art: "abzeichen" | "level" | "challenge" | "boss" | "stupser" | "pokal" | "quiz" | "pomodoro" | "simulation" | "rechnen" | "combo" | "box" | "sammel" | "rueckblick" | "event" | "meilenstein";
   schluessel: string;
   emoji: string;
   titel: string;
@@ -80,7 +82,16 @@ export type SpielStand = {
   sitztFach: Map<string, Map<string, number>>;
   kaeufe: Kauf[];
   konten: Map<string, Konto>;
+  /** Tagesbox-Gewinne und Sammel-Items */
+  funde: Fund[];
+  /** Antworten je Person, Tag und Fach (Fach = Gruppen-Kurs-ID) */
+  tageFach: TagZeile[];
+  zeiten: ZeitZeile[];
+  /** Antworten je Person und Stunde (für Nacht-/Früh-Abzeichen) */
+  stunden: { user_id: string; stunde: number; anzahl: number }[];
 };
+
+export type Fund = { id: string; user_id: string; art: "box" | "sammel" | "meilenstein"; schluessel: string; inhalt: { id?: string; feld?: string; artikel?: string }; muenzen: number; created_at: string };
 
 const ENDE_TAG = (tag: string) => `${tag}T22:59:00Z`;
 
@@ -101,8 +112,12 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     supabase.from("pruefungstermine").select("titel, beginn").eq("angemeldet", true),
   ]);
   if (!mitglieder.length) return null;
-  const { data: kz } = await supabase.from("shop_kaeufe").select("*").order("created_at");
+  const [{ data: kz }, { data: fz }] = await Promise.all([
+    supabase.from("shop_kaeufe").select("*").order("created_at"),
+    supabase.from("spiel_funde").select("*").order("created_at"),
+  ]);
   const kaeufe = (kz ?? []) as Kauf[];
+  const funde = (fz ?? []) as Fund[];
   const personen = mitglieder.map((m) => m.id);
   const profile = new Map<string, Profil>(((profilRpc.data ?? []) as { id: string; profil: Profil }[]).map((p) => [p.id, p.profil ?? {}]));
 
@@ -208,6 +223,14 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
   // ---- Boss-Herzen u. a. (gespeicherte XP) ----
   for (const e of ereignisse.filter((x) => x.xp > 0)) bonus.get(e.user_id)?.push({ tag: tagKey(new Date(e.created_at)), xp: e.xp, grund: e.titel });
 
+  // ---- Event „Klausur-Endspurt“: Fach der nächsten Klausur zählt doppelt ----
+  const klausurTage = faecher.filter((f) => f.klausur).map((f) => ({ id: f.id, tag: f.klausur! }));
+  for (const t of tageFach) {
+    if (endspurtFach(t.tag, klausurTage) !== t.course_id) continue;
+    const xp = t.richtig * XP.richtig + t.teilweise * XP.teilweise + t.falsch * XP.falsch;
+    if (xp > 0) bonus.get(t.user_id)?.push({ tag: t.tag, xp, grund: "🔥 Endspurt ×2" });
+  }
+
   // ---- Zusatzwerte für Abzeichen ----
   const extras = new Map<string, Extras>();
   for (const m of mitglieder) {
@@ -267,7 +290,7 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     status: d.status === "offen" && Date.now() - Date.parse(d.created_at) > 30 * 60000 ? "abgelaufen" : d.status,
     gewinner: d.status === "fertig" ? gewinner(d, vonDuell(d.id)) : null,
   }));
-  const konten = new Map(plaetze.map((p) => [p.mitglied.id, konto(p.xpGesamt, kaeufe, wettDuelle, p.mitglied.id)]));
+  const konten = new Map(plaetze.map((p) => [p.mitglied.id, konto(p.xpGesamt, kaeufe, wettDuelle, p.mitglied.id, funde.filter((f) => f.user_id === p.mitglied.id).reduce((x, f) => x + f.muenzen, 0))]));
 
   // ---- Tages-Quiz-Serie ----
   const serie = new Map(personen.map((p) => [p, quizSerie(new Set(quiz.filter((q) => q.user_id === p && q.fertig).map((q) => q.tag)), heute)]));
@@ -294,6 +317,16 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
       (g ? `${name(g)} ${g === ichId ? "hast" : "hat"} das Quizduell „${d.titel}“ gegen ${g === d.von ? (d.gegen === ichId ? "dich" : name(d.gegen)) : d.von === ichId ? "dich" : name(d.von)} gewonnen` : `Quizduell „${d.titel}“: unentschieden`) +
       (einsatz && g ? ` und kassiert: ${einsatz}` : "");
     feed.push({ zeit, tag: tagKey(new Date(zeit)), wer: g ?? d.von, emoji: g ? "⚔️" : "🤝", text, link: `/duell/${d.id}` });
+  }
+  for (const f of funde) {
+    if (tagKey(new Date(f.created_at)) < seit) continue;
+    const item = f.art === "sammel" && f.inhalt.id ? sammelItem(f.inhalt.id) : null;
+    if (item && item.seltenheit !== "gewoehnlich")
+      feed.push({ zeit: f.created_at, tag: tagKey(new Date(f.created_at)), wer: f.user_id, emoji: item.emoji, text: `${name(f.user_id)} ${f.user_id === ichId ? "hast" : "hat"} ${SELTENHEIT[item.seltenheit].name.toLowerCase()}es Sammel-Item gefunden: ${item.name}`, link: "/duell/album" });
+    if (f.art === "box" && f.inhalt.artikel) {
+      const a = artikel(f.inhalt.artikel);
+      if (a?.exklusiv) feed.push({ zeit: f.created_at, tag: tagKey(new Date(f.created_at)), wer: f.user_id, emoji: "🎰", text: `${name(f.user_id)}: Glücksrad-Jackpot! ${a.emoji} ${a.name}` });
+    }
   }
   for (const q of quiz.filter((x) => x.fertig && x.tag >= seit))
     feed.push({ zeit: q.created_at, tag: q.tag, wer: q.user_id, emoji: "🧩", text: `${name(q.user_id)}: Tages-Quiz ${quizKaestchen(q.antworten)} in ${Math.round(q.ms / 1000)} s` });
@@ -343,6 +376,10 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     sitztFach,
     kaeufe,
     konten,
+    funde,
+    tageFach,
+    zeiten,
+    stunden,
   };
 }
 

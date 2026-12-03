@@ -4,7 +4,7 @@ import { Avatar, NamensText, PERSONEN_FARBEN } from "@/components/Avatar";
 import { ShopKnopf } from "@/components/ShopKnopf";
 import { requireUser } from "@/lib/supabase/server";
 import { ladeSpielstand } from "@/lib/spielDaten";
-import { ARTIKEL, KATEGORIEN, START_MUENZEN, XP_JE_MUENZE, besitzt, vorrat, type Artikel } from "@/lib/shop";
+import { ARTIKEL, KATEGORIEN, START_MUENZEN, XP_JE_MUENZE, besitzt, kaufbar, vorrat, type Artikel } from "@/lib/shop";
 import { profilBereinigen } from "@/lib/spiel";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +95,7 @@ export default async function ShopSeite() {
             <span className="chip">
               {START_MUENZEN} Start + {(k.verdient - START_MUENZEN).toLocaleString("de-DE")} aus XP
             </span>
+            {k.geschenkt > 0 && <span className="chip">+{k.geschenkt} aus Tagesbox & Funden</span>}
             {k.wetten !== 0 && <span className="chip">{k.wetten > 0 ? `+${k.wetten}` : k.wetten} aus Wetten</span>}
             {k.ausgegeben > 0 && <span className="chip">−{k.ausgegeben} ausgegeben</span>}
             {k.reserviert > 0 && <span className="chip">{k.reserviert} im Einsatz (laufende Duelle)</span>}
@@ -107,7 +108,8 @@ export default async function ShopSeite() {
         </header>
 
         {KATEGORIEN.map((kat) => {
-          const liste = ARTIKEL.filter((a) => a.kategorie === kat.id);
+          // Event-Sachen nach dem Event nur zeigen, wenn man sie hat
+          const liste = ARTIKEL.filter((a) => a.kategorie === kat.id && (!a.saison || kaufbar(a, st.heute) || besitzt(st.kaeufe, user.id, a.id)));
           return (
             <section key={kat.id} className="flex flex-col gap-3">
               <div>
@@ -119,6 +121,8 @@ export default async function ShopSeite() {
                   const hat = !a.verbrauch && besitzt(st.kaeufe, user.id, a.id);
                   const vor = a.kategorie === "joker" ? vorrat(st.kaeufe, user.id, a.id) : 0;
                   const keinBoss = a.kategorie === "boss" && !bossZiele.length;
+                  const lvl = st.level.get(user.id)?.level ?? 1;
+                  const geschenkt = !!a.meilenstein && lvl >= a.meilenstein;
                   return (
                     <div key={a.id} className={`karte flex flex-col gap-3 !p-4 ${hat ? "ring-2 ring-emerald-400/60" : ""}`}>
                       <div className="grid min-h-16 place-items-center">{vorschau(a)}</div>
@@ -130,10 +134,17 @@ export default async function ShopSeite() {
                         {a.kategorie !== "sticker" && <p className="text-xs text-zinc-500">{a.text}</p>}
                         {a.kategorie === "sticker" && <p className="text-xs text-zinc-500">{(a.wert ?? "").split(";").map((s) => s.split("|")[1]).join(" · ")}</p>}
                       </div>
-                      {hat ? (
+                      {a.saison && !hat && <span className="chip self-start !bg-red-100 !text-red-700 dark:!bg-red-500/20 dark:!text-red-300">🎄 nur bis {a.saison.bis.slice(8)}.{a.saison.bis.slice(5, 7)}.</span>}
+                      {hat || geschenkt ? (
                         <Link href={["sticker"].includes(a.kategorie) ? "/duell" : "/profil"} className="knopf-2 w-full">
-                          ✓ Gekauft · {a.kategorie === "sticker" ? "beim Anstupsen" : "im Profil anlegen"}
+                          {hat ? "✓ Gekauft" : "✓ Geschenkt"} · {a.kategorie === "sticker" ? "beim Anstupsen" : "im Profil anlegen"}
                         </Link>
+                      ) : a.exklusiv ? (
+                        <p className="rounded-xl bg-fuchsia-50 px-3 py-2 text-center text-xs font-medium text-fuchsia-700 dark:bg-fuchsia-500/10 dark:text-fuchsia-300">🎰 Nur aus der Tagesbox</p>
+                      ) : a.meilenstein ? (
+                        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">🎖️ Geschenk ab Level {a.meilenstein}</p>
+                      ) : !kaufbar(a, st.heute) ? (
+                        <p className="text-xs text-zinc-400">Event vorbei.</p>
                       ) : keinBoss ? (
                         <p className="text-xs text-zinc-400">Gerade kein Boss aktiv.</p>
                       ) : (

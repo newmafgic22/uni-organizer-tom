@@ -13,6 +13,19 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03l",
+    datum: "2026-12-03",
+    titel: "Glücksrad, Sammelalbum, Combos und Events",
+    punkte: [
+      "🎁 Tagesbox: Wer sein Tagesziel schafft, darf einmal am Glücksrad drehen. Es gibt Münzen, Joker oder seltene Skins, die man nicht kaufen kann.",
+      "📒 Sammelalbum: Bei richtigen Antworten findest du manchmal eine Karte aus dem Fach, von gewöhnlich bis legendär. Doppelte bringen Münzen.",
+      "⚡ Combo: 10 richtige am Stück geben ×1,5 XP, ab 20 sogar ×2.",
+      "📼 „Deine Woche“: jeden Sonntag ein kleiner Rückblick zum Durchtippen.",
+      "🔥 Events: Im Klausur-Endspurt zählt das Fach der nächsten Klausur doppelt, dazu Weihnachts-Skins im Shop. Außerdem neu: geheime Abzeichen und Geschenke bei Level 5, 10 und 20.",
+    ],
+    link: { href: "/duell", label: "Zum Duell" },
+  },
+  {
     id: "2026-12-03k",
     datum: "2026-12-03",
     titel: "Mindmaps, Lernzeit-Heatmap und Fokus-Modus",

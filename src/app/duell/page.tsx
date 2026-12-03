@@ -4,7 +4,7 @@ import { Avatar, PERSONEN_FARBEN } from "@/components/Avatar";
 import { DuellStarten, FragenDuellKnopf, type KursWahl } from "@/components/DuellStarten";
 import { requireUser } from "@/lib/supabase/server";
 import { ladeLetzte, ladeMitglieder, ladeRpcSeiten } from "@/lib/gruppeDaten";
-import { fuehrend, lerntGerade, rangliste, sitztProKurs, staerkenVon, zuletztText, type Platz, type TagZeile, type ZeitZeile } from "@/lib/gruppe";
+import { KEINE_EXTRAS, fuehrend, lerntGerade, rangliste, type Extras, sitztProKurs, staerkenVon, zuletztText, type Platz, type TagZeile, type ZeitZeile } from "@/lib/gruppe";
 import { eigenerStand, gewinner, summe, zufallsAuswahl, type Duell, type DuellAntwort } from "@/lib/duell";
 import { anzeigeName, kurzTitel } from "@/lib/lernen";
 import { kurz, kursFarbe } from "@/lib/farben";
@@ -21,13 +21,14 @@ export default async function DuellSeite() {
   if (!user) return null;
   const heute = tagKey(new Date());
   const montag = wochenStart();
-  const [mitglieder, tage, zeiten, { data: dz }, { data: th }, letzte] = await Promise.all([
+  const [mitglieder, tage, zeiten, { data: dz }, { data: th }, letzte, stunden] = await Promise.all([
     ladeMitglieder(supabase, user.id),
     ladeRpcSeiten<TagZeile>(supabase, "gruppe_tage", { p_seit: "2026-01-01T00:00:00Z" }),
-    ladeRpcSeiten<ZeitZeile>(supabase, "gruppe_lernzeit", { p_seit: montag }),
+    ladeRpcSeiten<ZeitZeile>(supabase, "gruppe_lernzeit", { p_seit: "2026-01-01" }),
     supabase.from("duelle").select("*").order("created_at", { ascending: false }).limit(60),
     supabase.from("lernthemen").select("id, titel, course_id, katalog_anzahl, courses(name)").eq("status", "fertig").order("titel"),
     ladeLetzte(supabase),
+    ladeRpcSeiten<{ user_id: string; stunde: number; anzahl: number }>(supabase, "gruppe_stunden", {}),
   ]);
 
   if (mitglieder.length < 2) {
@@ -64,8 +65,6 @@ export default async function DuellSeite() {
   }
   const laufende = duelle.filter((d) => d.status === "laeuft" || (d.status === "offen" && Date.now() - Date.parse(d.created_at) < 30 * 60000));
 
-  const plaetze = rangliste(mitglieder, tage, zeiten, siege, heute, montag);
-  const sortiert = [...plaetze].sort((a, b) => b.xpWoche - a.xpWoche);
 
   // Themen und Kurse
   const themen = (th ?? []) as unknown as ThemaZeile[];
@@ -88,6 +87,31 @@ export default async function DuellSeite() {
     mitglieder.map((m) => m.id),
   );
   const themaIds = new Set(themen.map((t) => t.id));
+
+  // Zusatzwerte für Abzeichen
+  const extras = new Map<string, Extras>();
+  for (const m of mitglieder) {
+    const e: Extras = { ...KEINE_EXTRAS };
+    for (const st of stunden.filter((x) => x.user_id === m.id)) {
+      if (st.stunde < 5) e.nacht += st.anzahl;
+      else if (st.stunde < 8) e.frueh += st.anzahl;
+    }
+    for (const d of fertige.filter((x) => m.id === x.von || m.id === x.gegen)) {
+      e.duelle++;
+      const a = vonDuell(d.id).filter((x) => x.user_id === m.id);
+      if (a.length === d.fragen.length && a.every((x) => x.bewertung === "richtig")) e.perfekt++;
+    }
+    e.blitz = antworten.filter((x) => x.user_id === m.id && x.bewertung === "richtig" && x.gewaehlt && x.ms !== null && x.ms < 3000).length;
+    e.bestesFach = Math.max(0, ...[...proKurs.values()].filter((k) => k.gesamt >= 20).map((k) => Math.round(((k.sitzt.get(m.id) ?? 0) / k.gesamt) * 100)));
+    const proTag = new Map<string, number>();
+    for (const z of zeiten.filter((x) => x.user_id === m.id)) proTag.set(z.tag, (proTag.get(z.tag) ?? 0) + z.sekunden);
+    e.lernzeitBesterTag = Math.max(0, ...proTag.values());
+    extras.set(m.id, e);
+  }
+  // Vorlesung + Übungsgruppe als ein Fach zählen
+  const tageFach = tage.map((t) => ({ ...t, course_id: gruppeVon.get(t.course_id) ?? t.course_id }));
+  const plaetze = rangliste(mitglieder, tageFach, zeiten, siege, heute, montag, extras);
+  const sortiert = [...plaetze].sort((a, b) => b.xpWoche - a.xpWoche);
 
   return (
     <>
@@ -253,8 +277,9 @@ export default async function DuellSeite() {
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {p.abzeichen.map((a) => (
-                    <span key={a.id} title={a.text} className={`chip !py-1 ${a.hat ? "!bg-amber-100 !text-amber-900 dark:!bg-amber-500/15 dark:!text-amber-200" : "opacity-40 grayscale"}`}>
+                    <span key={a.id} title={`${a.text}${a.stand ? ` (${a.stand})` : ""}`} className={`chip !py-1 ${a.hat ? "!bg-amber-100 !text-amber-900 dark:!bg-amber-500/15 dark:!text-amber-200" : "opacity-45 grayscale"}`}>
                       {a.emoji} {a.titel}
+                      {a.stand && <span className="text-[10px] font-normal tabular-nums opacity-80">{a.stand}</span>}
                     </span>
                   ))}
                 </div>

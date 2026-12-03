@@ -27,7 +27,79 @@ export function anzeigeName(m: { vorname: string | null; email: string | null; b
   return teil ? teil[0].toUpperCase() + teil.slice(1) : "Mitglied";
 }
 
-export type Abzeichen = { id: string; emoji: string; titel: string; text: string; hat: boolean };
+export type Abzeichen = { id: string; emoji: string; titel: string; text: string; hat: boolean; /** z. B. "32/100" */ stand?: string };
+
+/** Zusatzwerte je Person für Abzeichen (aus Duellen, Uhrzeiten, Fächern, Lernzeit) */
+export type Extras = {
+  /** Antworten zwischen 0 und 5 Uhr */
+  nacht: number;
+  /** Antworten zwischen 5 und 8 Uhr */
+  frueh: number;
+  /** Duelle mit allen Fragen gewusst */
+  perfekt: number;
+  /** MC im Duell in unter 3 Sekunden gewusst */
+  blitz: number;
+  /** gespielte Duelle */
+  duelle: number;
+  /** höchster Anteil sitzender Fragen in einem Fach (%) */
+  bestesFach: number;
+  /** meiste Lernzeit an einem Tag (Sekunden) */
+  lernzeitBesterTag: number;
+};
+export const KEINE_EXTRAS: Extras = { nacht: 0, frueh: 0, perfekt: 0, blitz: 0, duelle: 0, bestesFach: 0, lernzeitBesterTag: 0 };
+
+const stand = (ist: number, ziel: number) => `${Math.min(ist, ziel).toLocaleString("de-DE")}/${ziel.toLocaleString("de-DE")}`;
+
+/** Alle Abzeichen mit Fortschritt */
+export function abzeichenVon(p: {
+  fragenGesamt: number;
+  besterTag: number;
+  serie: number;
+  fragenWoche: number;
+  quoteWoche: number | null;
+  siege: number;
+  besteWoche: number;
+  faecherWoche: number;
+  faecherGesamt: number;
+  e: Extras;
+}): Abzeichen[] {
+  const { e } = p;
+  const a = (id: string, emoji: string, titel: string, text: string, ist: number, ziel: number, zeigeStand = true): Abzeichen => ({
+    id,
+    emoji,
+    titel,
+    text,
+    hat: ist >= ziel,
+    stand: zeigeStand && ist < ziel ? stand(ist, ziel) : undefined,
+  });
+  return [
+    // Fleiß
+    a("start", "🌱", "Losgelegt", "Erste 50 Fragen beantwortet", p.fragenGesamt, 50),
+    a("tausend", "📚", "Bücherwurm", "1.000 Fragen beantwortet", p.fragenGesamt, 1000),
+    a("lexikon", "🧠", "Wandelndes Lexikon", "5.000 Fragen beantwortet", p.fragenGesamt, 5000),
+    a("marathon", "💯", "Marathon", "100 Fragen an einem Tag", p.besterTag, 100),
+    a("ultra", "🏃", "Ultramarathon", "250 Fragen an einem Tag", p.besterTag, 250),
+    a("woche", "🗓️", "Wochenkrieger", "500 Fragen in einer Woche", p.besteWoche, 500),
+    a("sitzfleisch", "🪑", "Sitzfleisch", "2 Stunden Lernzeit an einem Tag", Math.floor(e.lernzeitBesterTag / 60), 120),
+    // Dranbleiben
+    a("serie", "🔥", "Dranbleiber", `7 Tage am Stück mind. ${SERIE_MIN} Fragen`, p.serie, 7),
+    a("serie14", "☄️", "Nicht zu stoppen", `14 Tage am Stück mind. ${SERIE_MIN} Fragen`, p.serie, 14),
+    a("nacht", "🦉", "Nachteule", "50 Fragen zwischen Mitternacht und 5 Uhr", e.nacht, 50),
+    a("frueh", "🐦", "Frühaufsteher", "50 Fragen zwischen 5 und 8 Uhr", e.frueh, 50),
+    // Können
+    a("treffer", "🎯", "Scharfschütze", "Diese Woche ≥ 80 % Treffer (mind. 50 Fragen)", p.fragenWoche >= 50 && (p.quoteWoche ?? 0) >= 80 ? 1 : 0, 1, false),
+    a("allrounder", "🧭", "Allrounder", "In einer Woche in 5 verschiedenen Fächern geübt", p.faecherWoche, 5),
+    a("rundreise", "🌍", "Rundreise", "In 6 Fächern jeweils geübt", p.faecherGesamt, 6),
+    a("fach50", "🥉", "Fach-Kenner", "In einem Fach sitzt die Hälfte der Fragen", e.bestesFach, 50),
+    a("fach80", "🎓", "Fach-Profi", "In einem Fach sitzen 80 % der Fragen", e.bestesFach, 80),
+    // Duelle
+    a("duell1", "🤺", "Herausforderer", "Erstes Quizduell gespielt", e.duelle, 1),
+    a("duell", "⚔️", "Duellant", "Erstes Quizduell gewonnen", p.siege, 1),
+    a("koenig", "👑", "Quizkönig", "10 Quizduelle gewonnen", p.siege, 10),
+    a("perfekt", "💎", "Lupenrein", "Ein Quizduell mit allen Fragen gewusst", e.perfekt, 1),
+    a("blitz", "⚡", "Blitzmerker", "10× Multiple Choice im Duell in unter 3 Sekunden gewusst", e.blitz, 10),
+  ];
+}
 
 export type Platz = {
   mitglied: Mitglied;
@@ -64,6 +136,7 @@ export function rangliste(
   siege: Map<string, number>,
   heute: string,
   montag: string,
+  extras: Map<string, Extras> = new Map(),
 ): Platz[] {
   const wochenTage = Array.from({ length: 7 }, (_, i) => plusTage(montag, i));
   return mitglieder.map((m) => {
@@ -82,15 +155,30 @@ export function rangliste(
     const serie = lernSerie(proTag, heute);
     const besterTag = Math.max(0, ...proTag.values());
     const s = siege.get(m.id) ?? 0;
-    const abzeichen: Abzeichen[] = [
-      { id: "start", emoji: "🌱", titel: "Losgelegt", text: "Erste 50 Fragen beantwortet", hat: fragenGesamt >= 50 },
-      { id: "tausend", emoji: "📚", titel: "Bücherwurm", text: "1.000 Fragen beantwortet", hat: fragenGesamt >= 1000 },
-      { id: "marathon", emoji: "💯", titel: "Marathon", text: "100 Fragen an einem Tag", hat: besterTag >= 100 },
-      { id: "serie", emoji: "🔥", titel: "Dranbleiber", text: `7 Tage am Stück mind. ${SERIE_MIN} Fragen`, hat: serie >= 7 },
-      { id: "treffer", emoji: "🎯", titel: "Scharfschütze", text: "Diese Woche ≥ 80 % Treffer (mind. 50 Fragen)", hat: fragenWoche >= 50 && (quoteWoche ?? 0) >= 80 },
-      { id: "duell", emoji: "⚔️", titel: "Duellant", text: "Erstes Quizduell gewonnen", hat: s >= 1 },
-      { id: "koenig", emoji: "👑", titel: "Quizkönig", text: "5 Quizduelle gewonnen", hat: s >= 5 },
-    ];
+    // beste Woche (Montag bis Sonntag) und Fächer
+    const wochen = new Map<string, number>();
+    for (const t of meine) {
+      const d = new Date(`${t.tag}T12:00:00Z`);
+      const mo = plusTage(t.tag, -((d.getUTCDay() + 6) % 7));
+      wochen.set(mo, (wochen.get(mo) ?? 0) + fragenVon(t));
+    }
+    const faecher = (l: TagZeile[]) => {
+      const n = new Map<string, number>();
+      for (const t of l) n.set(t.course_id, (n.get(t.course_id) ?? 0) + fragenVon(t));
+      return [...n.values()].filter((x) => x >= 10).length;
+    };
+    const abzeichen = abzeichenVon({
+      fragenGesamt,
+      besterTag,
+      serie,
+      fragenWoche,
+      quoteWoche,
+      siege: s,
+      besteWoche: Math.max(0, ...wochen.values()),
+      faecherWoche: faecher(woche),
+      faecherGesamt: faecher(meine),
+      e: extras.get(m.id) ?? KEINE_EXTRAS,
+    });
     return {
       mitglied: m,
       xpWoche: woche.reduce((s2, t) => s2 + xpVon(t), 0),

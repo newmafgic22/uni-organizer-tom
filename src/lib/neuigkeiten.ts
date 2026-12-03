@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03m",
+    datum: "2026-12-03",
+    titel: "Neuer Kalender",
+    punkte: [
+      "🗓️ Am PC und iPad quer siehst du die Woche jetzt als Raster mit Uhrzeiten: Vorlesungen gefüllt, Lernblöcke gestrichelt, Klausuren kräftig in Kursfarbe.",
+      "📋 Am iPad hochkant und am Handy gibt es eine aufgeräumte Liste ab heute für die nächsten 14 Tage.",
+      "📆 Neu ist die Monatsansicht: die ganze Klausurenphase auf einen Blick, ein Tipp auf einen Tag zeigt dessen Termine.",
+      "⏳ Oben steht immer, in wie vielen Tagen welche Klausur ist. Lernblöcke haben kurze Titel wie „VWL: 7 Altklausuren“.",
+    ],
+    link: { href: "/kalender", label: "Zum Kalender" },
+  },
+  {
     id: "2026-12-03l",
     datum: "2026-12-03",
     titel: "Glücksrad, Sammelalbum, Combos und Events",

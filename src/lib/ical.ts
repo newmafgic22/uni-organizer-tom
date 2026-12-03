@@ -107,7 +107,8 @@ export async function holeAlle(
 
 const KLAUSUR = /klausur|pr(ü|ue)fung|exam/i;
 /** Portal2 markiert Pruefungen ueber CATEGORIES ("Fachabschl. Prüfung", "Prüfungsleistung") */
-export const istKlausur = (t: Termin) => KLAUSUR.test(t.kategorie ?? "") || KLAUSUR.test(t.titel);
+/** Lernblöcke sind nie Klausuren, auch wenn "Altklausur" im Titel steht */
+export const istKlausur = (t: Termin) => t.quelle !== "lernplan" && (KLAUSUR.test(t.kategorie ?? "") || KLAUSUR.test(t.titel));
 
 // ---------- Export (Abo-Kalender) ----------
 

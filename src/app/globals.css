@@ -296,3 +296,12 @@ html[data-theme="schloss"] body { background-image: radial-gradient(60rem 30rem 
 @keyframes avatar-glocke { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-4deg); } 75% { transform: rotate(0); } }
 .avatar-glocke { animation: avatar-glocke 2.4s ease-in-out infinite; transform-origin: 50% 0; }
 @media (prefers-reduced-motion: reduce) { .avatar-aura, .avatar-glocke { animation: none; } }
+
+/* Kalender: drei Arten von Einträgen, Farbe kommt je Kurs über --c */
+.kal-termin { background: color-mix(in srgb, var(--c) 18%, transparent); border-left: 3px solid var(--c); }
+.kal-lernblock { background: color-mix(in srgb, var(--c) 7%, transparent); border: 1.5px dashed color-mix(in srgb, var(--c) 75%, transparent); }
+.kal-klausur { background: var(--c); color: #10121c; }
+.kal-termin .kal-neben, .kal-lernblock .kal-neben { opacity: 0.65; }
+.kal-klausur .kal-neben { opacity: 0.8; }
+/* Stundenlinien im Wochenraster */
+.kal-spalte { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--h) - 1px), rgb(127 127 127 / 0.14) calc(var(--h) - 1px), rgb(127 127 127 / 0.14) var(--h)); }

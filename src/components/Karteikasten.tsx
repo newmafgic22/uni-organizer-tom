@@ -261,11 +261,16 @@ export function Karteikasten({ karten, ende }: { karten: KastenKarte[]; ende?: R
 }
 
 function Kopf({ k, seite }: { k: KastenKarte; seite: string }) {
+  // Fach steht schon farbig davor → in der Info nicht wiederholen
+  const info = k.info
+    ?.split(" · ")
+    .filter((x) => x !== k.fachName)
+    .join(" · ");
   return (
     <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
       <span className="min-w-0 truncate">
         {QUELLE_EMOJI[k.quelle]} {k.fachName ? <b className="font-semibold" style={{ color: k.farbe }}>{k.fachName}</b> : null}
-        {k.info ? <span className="ml-1">· {k.info}</span> : null}
+        {info ? <span className="ml-1">· {info}</span> : null}
       </span>
       <span className="shrink-0">
         {k.fach === 0 ? "neu" : `Fach ${k.fach}`} · {seite}

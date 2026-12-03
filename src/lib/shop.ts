@@ -71,7 +71,7 @@ export const ARTIKEL: Artikel[] = [
   { id: "sticker-hype", kategorie: "sticker", name: "Hype", emoji: "🚀", preis: 60, text: "🚀 💯 🎉 💪", wert: "🚀|Ab geht's!;💯|Hundert Prozent!;🎉|Party, gut gemacht!;💪|Wir schaffen das!" },
   { id: "sticker-trash", kategorie: "sticker", name: "Trash-Talk", emoji: "😏", preis: 80, text: "😏 🥱 🤡 💀", wert: "😏|Zu einfach.;🥱|War das alles?;🤡|Netter Versuch!;💀|Ich hab dich zerstört." },
   // Verbrauch
-  { id: "schutz", kategorie: "schutz", name: "Serien-Schutz", emoji: "🛡️", preis: 50, text: "Zählt gestern für deine Serie mit", verbrauch: true },
+  { id: "schutz", kategorie: "schutz", name: "Serien-Schutz", emoji: "🛡️", preis: 100, text: "Zählt gestern für deine Serie mit", verbrauch: true },
   { id: "joker-5050", kategorie: "joker", name: "50:50", emoji: "✂️", preis: 30, text: "Streicht die Hälfte der falschen Antworten (Multiple Choice)", verbrauch: true },
   { id: "joker-zeit", kategorie: "joker", name: "Extra-Zeit", emoji: "⏳", preis: 30, text: "+15 Sekunden (nur bei Herausforderungen)", verbrauch: true },
   { id: "joker-doppelt", kategorie: "joker", name: "Doppelte Punkte", emoji: "✖️", preis: 40, text: "Diese Frage zählt doppelt", verbrauch: true },

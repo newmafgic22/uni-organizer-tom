@@ -13,6 +13,13 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03i",
+    datum: "2026-12-03",
+    titel: "Serien-Schutz kostet jetzt 100 Münzen",
+    punkte: ["🛡️ Der Serien-Schutz kostet jetzt 100 statt 50 Münzen, damit eine Serie mehr wert ist. Kaufen kannst du ihn weiterhin so oft du willst."],
+    link: { href: "/shop", label: "Zum Shop" },
+  },
+  {
     id: "2026-12-03h",
     datum: "2026-12-03",
     titel: "Prüfungs-Simulation, Notenrechner, Lern-Timer und mehr",

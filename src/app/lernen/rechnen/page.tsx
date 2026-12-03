@@ -46,8 +46,12 @@ export default async function Rechnen({ searchParams }: { searchParams: Promise<
     if (t.art === "altklausur") {
       ((t.katalog ?? []) as KatalogFrage[]).forEach((k, n) => {
         if (k.optionen?.length && !/\d/.test(k.frage)) return;
-        if (!istRechnung(k.antwort, k.schritte)) return;
-        const a = { aufgabe: k.frage, schritte: k.schritte ?? [], ergebnis: k.antwort };
+        if (!istRechnung(k.antwort + (k.optionen?.map((o) => o.text).join(" ") ?? ""), k.schritte)) return;
+        // Multiple Choice: Antwortmöglichkeiten mit in die Aufgabe, Ergebnis = richtige Option(en)
+        const buchst = (i: number) => String.fromCharCode(65 + i);
+        const opts = k.optionen?.length ? `\n\n${k.optionen.map((o, i) => `**${buchst(i)})** ${o.text}`).join("\n")}` : "";
+        const richtig = k.optionen?.map((o, i) => (o.richtig ? `${buchst(i)}) ${o.text}` : "")).filter(Boolean).join("; ");
+        const a = { aufgabe: k.frage + opts, schritte: k.schritte ?? [], ergebnis: richtig ? `${richtig}${k.antwort ? `\n\n${k.antwort}` : ""}` : k.antwort };
         liste.push({ id: `k-${t.id}-${n}`, quelle: "altklausur", titel: k.quelle ?? titel, gruppe: titel, ...a, h: h(a), ref: { t: t.id, art: "katalog", n, afb: k.afb }, themaId: k.stelle_thema ?? t.id });
       });
     } else {

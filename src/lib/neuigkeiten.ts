@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03c",
+    datum: "2026-12-03",
+    titel: "Viele neue Abzeichen",
+    punkte: [
+      "🏅 Jetzt 21 Abzeichen statt 7, zum Beispiel 🦉 Nachteule, 🐦 Frühaufsteher, 🗓️ Wochenkrieger, 🧭 Allrounder, 🎓 Fach-Profi, 💎 Lupenrein und ⚡ Blitzmerker.",
+      "📈 Bei jedem Abzeichen, das noch fehlt, steht dein Fortschritt dabei (z. B. 32/100).",
+    ],
+    link: { href: "/duell", label: "Zu den Abzeichen" },
+  },
+  {
     id: "2026-12-03b",
     datum: "2026-12-03",
     titel: "Duell & Rangliste: Tom gegen Fynn",

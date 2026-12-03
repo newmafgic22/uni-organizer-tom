@@ -13,6 +13,8 @@ import { kurz, kursFarbe } from "@/lib/farben";
 import { sofortBearbeiten, nochmal, altklausurenEinreihen } from "./actions";
 import { altklausurTermine } from "@/lib/altklausur";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
+import { ladeMitglieder } from "@/lib/gruppeDaten";
+import { PartnerLernt, TimerKnopf } from "@/components/LernHinweise";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +43,12 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
   const neueTitel = mitglied ? new Map<string, string>() : await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
   for (const t of themen) t.titel = neueTitel.get(t.id) ?? t.titel;
   // Lernstand je Thema: wie viele Fragen sitzen (zuletzt gewusst), wie viele geübt
-  const [{ status }, { data: kmats }, faecher] = await Promise.all([
+  const [{ status }, { data: kmats }, faecher, mitglieder] = await Promise.all([
     ladeWiederholen(supabase),
     // Altklausur-Dateien je Kurs (für "Altklausuren aufbereiten")
     supabase.from("materials").select("id, course_id, ordner, dateiname").or("ordner.ilike.*klausur*,dateiname.ilike.*klausur*").limit(1000),
     ladeFaecher(supabase).catch(() => []),
+    user ? ladeMitglieder(supabase, user.id).catch(() => []) : Promise.resolve([]),
   ]);
   const altOffen = new Map<string, number>();
   const themenMaterial = new Set(themen.map((t) => `${t.course_id}`));
@@ -84,7 +87,6 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="seitentitel">Lernen</h1>
-
           </div>
           <div className="flex flex-wrap gap-2">
             <OfflineSpeichern
@@ -97,6 +99,7 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                 ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
               ]}
             />
+            <TimerKnopf faecher={faecher.map((f) => ({ id: f.id, name: kurz(f.name) }))} />
             <Link href="/lernen/karteikarten" className="knopf-2">
               🗂️ Karteikarten
             </Link>
@@ -105,6 +108,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
             </Link>
             <Link href="/lernen/fakten" className="knopf-2">
               Kurs-Fakten
+            </Link>
+            <Link href="/lernen/noten" className="knopf-2">
+              Notenrechner
             </Link>
             {schwach > 0 && (
               <Link href="/lernen/wiederholen?schwach=1" className="knopf-2 !border-red-300 !text-red-600 dark:!border-red-500/40 dark:!text-red-400">
@@ -116,6 +122,7 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
             </Link>
           </div>
         </div>
+        {user && mitglieder.length > 1 && <PartnerLernt personen={mitglieder.map((m) => ({ id: m.id, name: m.name }))} ichId={user.id} />}
         {hinweis === "sofort-voll" && (
           <p className="karte text-sm text-amber-600">Es sind schon 2 Themen vorgezogen. Warte, bis die fertig sind.</p>
         )}
@@ -195,6 +202,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     )}
                     <Link href={`/lernen/probeklausur?kurs=${kid}`} className="knopf-2 !py-1.5">
                       Probeklausur
+                    </Link>
+                    <Link href={`/lernen/simulation?kurs=${kid}`} className="knopf-2 !py-1.5">
+                      📝 Prüfungs-Simulation
                     </Link>
                     {liste.some((t) => t.art === "altklausur" && t.status === "fertig") && (
                       <Link href={`/lernen/altklausuren?kurs=${kid}`} className="knopf-2 !py-1.5">

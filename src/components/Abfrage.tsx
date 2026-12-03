@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { antwortSpeichern, lernzeitPlus } from "@/app/lernen/actions";
-import { StelleKnopf, MeldenKnopf } from "@/components/FrageWerkzeuge";
+import { StelleKnopf, MeldenKnopf, ErklaerKnopf } from "@/components/FrageWerkzeuge";
 import { ausstehendSenden, merkeAusstehend } from "@/lib/offline";
 import { Ring } from "@/components/Ring";
 import type { KiErgebnis } from "@/lib/bewerten";
@@ -542,6 +542,9 @@ export function Abfrage({
           <div className="-mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
             {(k.stelleThemaId ?? k.themaId ?? themaId) && (
               <StelleKnopf themaId={(k.stelleThemaId ?? k.themaId ?? themaId)!} frage={k.frage} antwort={k.antwort} abschnitt={k.abschnitt} />
+            )}
+            {kiDa && (
+              <ErklaerKnopf frage={k.frage} antwort={k.antwort} optionen={k.optionen?.map((o) => `${o.text}${offen ? (o.richtig ? " (richtig)" : " (falsch)") : ""}`)} themaId={k.stelleThemaId ?? k.themaId ?? themaId} abschnitt={k.abschnitt} />
             )}
             {(k.themaId ?? themaId) && <MeldenKnopf themaId={(k.themaId ?? themaId)!} art={k.art ?? "katalog"} nr={k.nr} />}
           </div>

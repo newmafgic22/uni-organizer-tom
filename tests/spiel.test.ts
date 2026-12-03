@@ -106,7 +106,7 @@ test("Profil: nur Freigeschaltetes bleibt", () => {
   assert.ok(f.emojis.find((x) => x.wert === "🦊")!.frei);
   assert.ok(!f.emojis.find((x) => x.wert === "🐼")!.frei);
   assert.ok(f.titel.some((x) => x.wert === "🦉 Nachteule I"));
-  assert.deepEqual(profilBereinigen({ emoji: "🦉", rahmen: "gold", farbe: "#ec4899", titel: "🐣 Ersti" }, e), { emoji: "🦉", rahmen: null, farbe: "#ec4899", titel: "🐣 Ersti" });
+  assert.deepEqual(profilBereinigen({ emoji: "🦉", rahmen: "gold", farbe: "#ec4899", titel: "🐣 Ersti" }, e), { emoji: "🦉", rahmen: null, farbe: "#ec4899", titel: "🐣 Ersti", hintergrund: null, animation: null, namensfarbe: null, theme: null });
 });
 
 test("Boss-Namen passen zu den Kurznamen", async () => {

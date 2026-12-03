@@ -40,7 +40,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de" className={inter.variable}>
+    <html lang="de" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("uni-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}` }} />
+      </head>
       <body className="antialiased min-h-dvh">
         <OfflineHinweis />
         {children}

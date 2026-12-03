@@ -9,7 +9,7 @@ export type KursWahl = { id: string; name: string; farbe: string; themen: { id: 
 const chip = (aktiv: boolean) =>
   `rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${aktiv ? "bg-accent-600 text-white dark:bg-accent-500" : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"}`;
 
-export function DuellStarten({ gegner, kurse, offen: start = false }: { gegner: { id: string; name: string }[]; kurse: KursWahl[]; offen?: boolean }) {
+export function DuellStarten({ gegner, kurse, offen: start = false, muenzen = 0 }: { gegner: { id: string; name: string }[]; kurse: KursWahl[]; offen?: boolean; muenzen?: number }) {
   const router = useRouter();
   const [offen, setOffen] = useState(start);
   const [gegen, setGegen] = useState(gegner[0]?.id ?? "");
@@ -21,6 +21,8 @@ export function DuellStarten({ gegner, kurse, offen: start = false }: { gegner: 
   const [sekunden, setSekunden] = useState(30);
   const [nurMc, setNurMc] = useState(false);
   const [fragenArt, setFragenArt] = useState<"zufall" | "luecken">("zufall");
+  const [einsatz, setEinsatz] = useState(0);
+  const [wette, setWette] = useState("");
   const [fehler, setFehler] = useState("");
   const [laeuft, starten] = useTransition();
 
@@ -47,6 +49,8 @@ export function DuellStarten({ gegner, kurse, offen: start = false }: { gegner: 
       sekunden,
       nurMc,
       fragenArt,
+      einsatz,
+      wette: wette.trim() || undefined,
     };
     starten(async () => {
       const r = await duellAnlegen(e);
@@ -170,6 +174,26 @@ export function DuellStarten({ gegner, kurse, offen: start = false }: { gegner: 
       <p className="text-xs text-zinc-500">
         {verfuegbar} Fragen{nurMc ? " (davon nur die Multiple-Choice-Fragen)" : ""}. Multiple Choice wird automatisch gewertet (plus Tempo-Bonus), offene Fragen schätzt jeder nach dem Aufdecken selbst ein.
       </p>
+      <Zeile titel={`Wette (du hast ${muenzen} 🪙 frei)`}>
+        {[0, 10, 25, 50, 100].map((n) => (
+          <button key={n} className={chip(einsatz === n)} disabled={n > muenzen} onClick={() => setEinsatz(n)}>
+            {n ? `${n} 🪙` : "Ohne"}
+          </button>
+        ))}
+      </Zeile>
+      <input
+        className="eingabe"
+        maxLength={80}
+        placeholder="Echter Einsatz (optional), z. B. ein Kaffee"
+        value={wette}
+        onChange={(e) => setWette(e.target.value)}
+      />
+      {(einsatz > 0 || wette.trim()) && (
+        <p className="text-xs text-zinc-500">
+          {einsatz > 0 && `Beide setzen ${einsatz} Münzen, der Sieger gewinnt die ${einsatz} des anderen. Bei Gleichstand behält jeder seine. `}
+          {wette.trim() && `Wer verliert, schuldet: ${wette.trim()}.`}
+        </p>
+      )}
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
       <button className="knopf !py-3 text-base" disabled={laeuft || !verfuegbar || (art === "themen" && !themen.length)} onClick={los}>
         {laeuft ? "Fragen werden gemischt …" : modus === "live" ? "Live-Duell starten" : "Herausforderung starten"}

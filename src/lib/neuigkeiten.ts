@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03g",
+    datum: "2026-12-03",
+    titel: "Münzen und Shop",
+    punkte: [
+      "🪙 Für je 10 XP gibt es eine Münze (zum Start 100 geschenkt). Im neuen Shop kaufst du Rahmen, Hintergründe, animierte Avatare, Namensfarben, App-Themes, Titel und Sticker.",
+      "🛡️ Serien-Schutz rettet deine Serie, wenn du gestern zu wenig geschafft hast.",
+      "✂️ Duell-Joker: 50:50, +15 Sekunden und doppelte Punkte. 🔥 Boss-Items machen Extra-Schaden.",
+      "🎲 Quizduelle mit Wette: Münzen setzen und optional einen echten Einsatz, z. B. einen Kaffee.",
+    ],
+    link: { href: "/shop", label: "Zum Shop" },
+  },
+  {
     id: "2026-12-03f",
     datum: "2026-12-03",
     titel: "Karteikarten",

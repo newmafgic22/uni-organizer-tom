@@ -1,6 +1,8 @@
 // Gamification: Level, Abzeichen-Stufen I–V, Wochen-Challenges, Tages-Quiz, Saison-Pokal, Klausur-Bosse, Profil-Belohnungen.
 // Reine Funktionen (getestet in tests/spiel.test.ts). Geladen wird in src/lib/spielDaten.ts.
 
+import { ARTIKEL } from "./shop.ts";
+
 function plusTage(key: string, n: number) {
   const d = new Date(`${key}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -453,12 +455,23 @@ export type BossStand = {
   /** Treffer je Person (für den Balken) */
   proPerson: Map<string, number>;
   heute: Map<string, number>;
+  /** davon Extra-Treffer aus Boss-Items */
+  items: number;
 };
 
-export function bossStand(fragen: number, personen: string[], sitzt: Map<string, number>, heute: Map<string, number>, tageBisKlausur: number): BossStand {
+export function bossStand(
+  fragen: number,
+  personen: string[],
+  sitzt: Map<string, number>,
+  heute: Map<string, number>,
+  tageBisKlausur: number,
+  /** Extra-Treffer aus Boss-Items je Person */
+  items: Map<string, number> = new Map(),
+): BossStand {
   const n = Math.max(1, personen.length);
   const voll = fragen * n;
-  const treffer = personen.reduce((s, p) => s + Math.min(fragen, sitzt.get(p) ?? 0), 0);
+  const itemSumme = personen.reduce((s, p) => s + (items.get(p) ?? 0), 0);
+  const treffer = Math.min(voll, personen.reduce((s, p) => s + Math.min(fragen, sitzt.get(p) ?? 0), 0) + itemSumme);
   const noetig = Math.ceil(voll * 0.75);
   const prozent = voll ? Math.floor((treffer / voll) * 1000) / 10 : 0;
   const herzenWeg = HERZEN.filter((h) => prozent >= h).length;
@@ -475,8 +488,9 @@ export function bossStand(fragen: number, personen: string[], sitzt: Map<string,
     herzProzent: herzenWeg >= HERZEN.length ? 100 : Math.floor(((prozent - unten) / (oben - unten)) * 100),
     tage: tageBisKlausur,
     proTag: hp > 0 ? Math.ceil(hp / Math.max(1, tageBisKlausur)) : 0,
-    proPerson: new Map(personen.map((p) => [p, Math.min(fragen, sitzt.get(p) ?? 0)])),
+    proPerson: new Map(personen.map((p) => [p, Math.min(fragen, sitzt.get(p) ?? 0) + (items.get(p) ?? 0)])),
     heute,
+    items: itemSumme,
   };
 }
 
@@ -485,11 +499,21 @@ export const bossLaune = (b: BossStand) =>
 
 // ---------- Profil: Belohnungen zum Freischalten ----------
 
-export type Profil = { emoji?: string | null; rahmen?: string | null; farbe?: string | null; titel?: string | null };
+export type Profil = {
+  emoji?: string | null;
+  rahmen?: string | null;
+  farbe?: string | null;
+  titel?: string | null;
+  /** aus dem Shop */
+  hintergrund?: string | null;
+  animation?: string | null;
+  namensfarbe?: string | null;
+  theme?: string | null;
+};
 
 export type Freischaltung = { id: string; wert: string; name: string; bedingung: string; frei: boolean };
 
-export type Erreicht = { level: number; abzeichen: StufenAbzeichen[]; pokale: number };
+export type Erreicht = { level: number; abzeichen: StufenAbzeichen[]; pokale: number; /** gekaufte Shop-Artikel (IDs) */ gekauft?: string[] };
 
 const hatStufe = (e: Erreicht, id: string, stufe: number) => (e.abzeichen.find((a) => a.id === id)?.stufe ?? 0) >= stufe;
 
@@ -537,18 +561,26 @@ export const FARBEN: { wert: string; name: string; bedingung: string; frei: (e: 
   { wert: "#ca8a04", name: "Gold", bedingung: "Level 15", frei: (e) => e.level >= 15 },
 ];
 
+const shopListe = (e: Erreicht, kat: string): Freischaltung[] =>
+  ARTIKEL.filter((x) => x.kategorie === kat).map((x) => ({ id: x.id, wert: x.wert ?? x.id, name: x.name, bedingung: `Shop: ${x.preis} Münzen`, frei: !!e.gekauft?.includes(x.id) }));
+
 export function freischaltungen(e: Erreicht) {
   const titel: Freischaltung[] = [
     ...TITEL.map((t) => ({ id: `level-${t.ab}`, wert: `${t.emoji} ${t.titel}`, name: `${t.emoji} ${t.titel}`, bedingung: `Level ${t.ab}`, frei: e.level >= t.ab })),
     ...e.abzeichen
       .filter((a) => a.stufe > 0)
       .map((a) => ({ id: `abz-${a.id}`, wert: `${a.emoji} ${stufenName(a.titel, a.stufe)}`, name: `${a.emoji} ${stufenName(a.titel, a.stufe)}`, bedingung: "Abzeichen", frei: true })),
+    ...shopListe(e, "titel"),
   ];
   return {
     emojis: EMOJIS.map(([wert, bedingung, f]) => ({ id: wert, wert, name: wert, bedingung, frei: f(e) })),
-    rahmen: RAHMEN.map((r) => ({ id: r.id, wert: r.id, name: r.name, bedingung: r.bedingung, frei: r.frei(e) })),
+    rahmen: [...RAHMEN.map((r) => ({ id: r.id, wert: r.id, name: r.name, bedingung: r.bedingung, frei: r.frei(e) })), ...shopListe(e, "rahmen").map((x) => ({ ...x, wert: x.id }))],
     farben: FARBEN.map((f) => ({ id: f.wert, wert: f.wert, name: f.name, bedingung: f.bedingung, frei: f.frei(e) })),
     titel,
+    hintergruende: shopListe(e, "hintergrund").map((x) => ({ ...x, wert: x.id })),
+    animationen: shopListe(e, "animation").map((x) => ({ ...x, wert: x.id })),
+    namensfarben: shopListe(e, "namensfarbe").map((x) => ({ ...x, wert: x.id })),
+    themes: shopListe(e, "theme").map((x) => ({ ...x, wert: x.id })),
   };
 }
 
@@ -556,10 +588,22 @@ export function freischaltungen(e: Erreicht) {
 export function profilBereinigen(p: Profil, e: Erreicht): Profil {
   const f = freischaltungen(e);
   const ok = (liste: Freischaltung[], w?: string | null) => (w && liste.some((x) => x.wert === w && x.frei) ? w : null);
-  return { emoji: ok(f.emojis, p.emoji), rahmen: ok(f.rahmen, p.rahmen), farbe: ok(f.farben, p.farbe), titel: ok(f.titel, p.titel) };
+  return {
+    emoji: ok(f.emojis, p.emoji),
+    rahmen: ok(f.rahmen, p.rahmen),
+    farbe: ok(f.farben, p.farbe),
+    titel: ok(f.titel, p.titel),
+    hintergrund: ok(f.hintergruende, p.hintergrund),
+    animation: ok(f.animationen, p.animation),
+    namensfarbe: ok(f.namensfarben, p.namensfarbe),
+    theme: ok(f.themes, p.theme),
+  };
 }
 
-export const rahmenStil = (id?: string | null) => RAHMEN.find((r) => r.id === id && id)?.stil ?? null;
+/** CSS eines Rahmens (freischaltbar oder aus dem Shop) */
+export const rahmenStil = (id?: string | null) => (id ? (RAHMEN.find((r) => r.id === id)?.stil ?? ARTIKEL.find((a) => a.id === id && a.kategorie === "rahmen")?.wert ?? null) : null);
+/** Shop-Wert (CSS-Verlauf, Klasse, Theme-Name) eines Artikels */
+export const shopWert = (id?: string | null) => (id ? (ARTIKEL.find((a) => a.id === id)?.wert ?? null) : null);
 
 // ---------- Anstupsen ----------
 

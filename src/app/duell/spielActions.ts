@@ -4,14 +4,15 @@ import { requireUser } from "@/lib/supabase/server";
 import { ladeSpielstand, type Ereignis } from "@/lib/spielDaten";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { mcBewertung } from "@/lib/duell";
-import { profilBereinigen, quizPunkte, stufenName, STUPSER, type Profil, type QuizAntwort } from "@/lib/spiel";
+import { profilBereinigen, shopWert, quizPunkte, stufenName, STUPSER, type Profil, type QuizAntwort } from "@/lib/spiel";
 import type { KatalogFrage } from "@/lib/lernen";
 import { tagKey } from "@/lib/zeit";
+import { stickerVon, type Kauf } from "@/lib/shop";
 
 type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
 export type Hinweis = Pick<Ereignis, "id" | "art" | "emoji" | "titel" | "text" | "xp" | "user_id" | "an"> & { vonName?: string };
-export type MeinLevel = { level: number; emoji: string; titel: string; prozent: number };
+export type MeinLevel = { level: number; emoji: string; titel: string; prozent: number; muenzen?: number; theme?: string | null };
 
 type Neu = { schluessel: string; art: Ereignis["art"]; emoji: string; titel: string; text?: string; xp?: number; still?: boolean };
 
@@ -76,7 +77,7 @@ export async function pruefeErfolge(): Promise<{ hinweise: Hinweis[]; level: Mei
       { onConflict: "user_id,schluessel", ignoreDuplicates: true },
     );
   }
-  return { hinweise: await ungesehen(supabase, user.id), level: { level: lv.level, emoji: lv.emoji, titel: lv.titel, prozent: lv.prozent } };
+  return { hinweise: await ungesehen(supabase, user.id), level: { level: lv.level, emoji: lv.emoji, titel: lv.titel, prozent: lv.prozent, muenzen: st.konten.get(user.id)?.frei, theme: shopWert(st.profile.get(user.id)?.theme) } };
 }
 
 async function ungesehen(supabase: Db, ich: string): Promise<Hinweis[]> {
@@ -110,8 +111,13 @@ export async function gesehen(ids: string[]) {
 
 export async function stupsen(an: string, art: string): Promise<{ ok: boolean; fehler?: string }> {
   const { supabase, user } = await requireUser();
-  const s = STUPSER[art];
-  if (!user || !s) return { ok: false };
+  if (!user) return { ok: false };
+  let s = STUPSER[art];
+  if (!s) {
+    const { data: kz } = await supabase.from("shop_kaeufe").select("*").eq("user_id", user.id).like("artikel", "sticker-%");
+    s = stickerVon((kz ?? []) as Kauf[], user.id)[art];
+  }
+  if (!s) return { ok: false, fehler: "Diesen Sticker hast du nicht." };
   const m = await ladeMitglieder(supabase, user.id);
   if (!m.some((x) => x.id === an && !x.ich)) return { ok: false, fehler: "Person nicht gefunden" };
   const { data: letzte } = await supabase
@@ -168,7 +174,8 @@ export async function profilSpeichern(p: Profil): Promise<{ ok: boolean }> {
   const st = await ladeSpielstand(supabase, user.id);
   const ich = st?.plaetze.find((x) => x.mitglied.ich);
   if (!st || !ich) return { ok: false };
-  const sauber = profilBereinigen(p, { level: st.level.get(user.id)?.level ?? 1, abzeichen: ich.abzeichen, pokale: st.pokale.get(user.id)?.length ?? 0 });
+  const gekauft = st.kaeufe.filter((k) => k.user_id === user.id).map((k) => k.artikel);
+  const sauber = profilBereinigen(p, { level: st.level.get(user.id)?.level ?? 1, abzeichen: ich.abzeichen, pokale: st.pokale.get(user.id)?.length ?? 0, gekauft });
   const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, profil: sauber }, { onConflict: "user_id" });
   revalidatePath("/profil");
   revalidatePath("/duell");

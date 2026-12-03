@@ -5,6 +5,7 @@ import { anzeigeName as kursName, kurzTitel, type KatalogFrage } from "@/lib/ler
 import { ladeLetzte, ladeMitglieder } from "@/lib/gruppeDaten";
 import { kurz } from "@/lib/farben";
 import { letzteNachPerson } from "@/lib/gruppe";
+import { ladeSpielstand } from "@/lib/spielDaten";
 import {
   COUNTDOWN_MS,
   darfWeiter,
@@ -54,6 +55,9 @@ export type DuellEinstellung = {
   fragenArt: "zufall" | "luecken";
   /** feste Fragen (z. B. "Stärken tauschen") statt Auswahl */
   fragen?: DuellFrage[];
+  /** Wette: Münzen je Person und optional ein echter Einsatz als Text */
+  einsatz?: number;
+  wette?: string;
 };
 
 type ThemaZeile = { id: string; titel: string; course_id: string; katalog: KatalogFrage[] | null; courses: { name: string } | null };
@@ -99,9 +103,19 @@ export async function duellAnlegen(e: DuellEinstellung): Promise<{ id?: string; 
   }
 
   const titel = duellTitel(e, themen);
+  // Wette: beide müssen den Einsatz frei haben
+  const einsatz = Math.max(0, Math.min(10000, Math.round(Number(e.einsatz) || 0)));
+  const wette = e.wette?.trim().slice(0, 80) || null;
+  if (einsatz > 0) {
+    const st = await ladeSpielstand(supabase, user.id);
+    const ich = st?.konten.get(user.id)?.frei ?? 0;
+    const er = st?.konten.get(e.gegen)?.frei ?? 0;
+    if (ich < einsatz) return { fehler: `Du hast nur ${ich} Münzen frei.` };
+    if (er < einsatz) return { fehler: `Dein Gegner hat nur ${er} Münzen frei. Setz höchstens ${er}.` };
+  }
   const { data: neu, error: fehler } = await supabase
     .from("duelle")
-    .insert({ von: user.id, gegen: e.gegen, modus: e.modus, titel, fragen, sekunden, status: e.modus === "live" ? "offen" : "laeuft" })
+    .insert({ von: user.id, gegen: e.gegen, modus: e.modus, titel, fragen, sekunden, status: e.modus === "live" ? "offen" : "laeuft", einsatz, wette })
     .select("id")
     .single();
   if (fehler || !neu) return { fehler: fehler?.message ?? "Duell konnte nicht angelegt werden" };
@@ -134,6 +148,8 @@ export async function revanche(id: string): Promise<{ id?: string; fehler?: stri
     sekunden: d.sekunden,
     nurMc: false,
     fragenArt: "zufall",
+    einsatz: d.einsatz ?? 0,
+    wette: d.wette ?? undefined,
   });
 }
 
@@ -198,6 +214,12 @@ async function frageVon(supabase: Db, d: Duell, idx: number): Promise<{ f: Frage
   return { f, ref };
 }
 
+/** Eingesetzte Joker für diese Frage */
+async function meineJoker(supabase: Db, userId: string, duellId: string, idx: number) {
+  const { data } = await supabase.from("shop_kaeufe").select("artikel").eq("user_id", userId).eq("ziel", `${duellId}:${idx}`);
+  return (data ?? []).map((x) => x.artikel as string);
+}
+
 /** Lernfortschritt: Duell-Antworten zählen wie normales Üben (Wiederholen, Schwächen, Rangliste) */
 async function lernAntwort(supabase: Db, userId: string, ref: DuellFrage, b: Bewertung, afb?: number) {
   await supabase.from("antworten").insert({ user_id: userId, thema_id: ref.t, art: "katalog", nr: ref.n, afb: afb ?? null, bewertung: b });
@@ -216,8 +238,10 @@ export async function einloggen(id: string, idx: number, gewaehlt: number[] | nu
   const { f, ref } = await frageVon(supabase, d, idx);
   if (!ref) return { ok: false };
   const mc = !!f?.optionen?.length;
-  const zeit = ms === null ? null : Math.max(0, Math.min(Math.round(ms), d.sekunden * 1000));
+  const joker = await meineJoker(supabase, user.id, id, idx);
+  const zeit = ms === null ? null : Math.max(0, Math.min(Math.round(ms), (d.sekunden + (joker.includes("joker-zeit") ? 15 : 0)) * 1000));
   const bewertung = mc ? mcBewertung(f!.optionen!, gewaehlt ?? []) : null;
+  const faktor = joker.includes("joker-doppelt") ? 2 : 1;
   const { error } = await supabase.from("duell_antworten").insert({
     duell_id: id,
     user_id: user.id,
@@ -225,8 +249,9 @@ export async function einloggen(id: string, idx: number, gewaehlt: number[] | nu
     gewaehlt: mc ? (gewaehlt ?? []) : null,
     ms: zeit,
     bewertung,
-    punkte: punkteFuer(bewertung, zeit, d.sekunden, mc),
+    punkte: punkteFuer(bewertung, zeit, d.sekunden, mc) * faktor,
     antwort: !mc && text?.trim() ? text.trim().slice(0, 4000) : null,
+    joker: joker.length ? joker.join(",") : null,
   });
   if (error) return { ok: error.code === "23505" }; // schon eingeloggt
   if (bewertung) await lernAntwort(supabase, user.id, ref, bewertung, f?.afb);
@@ -248,7 +273,7 @@ export async function selbstBewerten(id: string, idx: number, b: Bewertung, feed
   );
   const { data } = await supabase
     .from("duell_antworten")
-    .update({ bewertung: b, punkte: punkteFuer(b, null, d.sekunden, false), feedback: feedback?.slice(0, 2000) ?? null })
+    .update({ bewertung: b, punkte: punkteFuer(b, null, d.sekunden, false) * ((await meineJoker(supabase, user.id, id, idx)).includes("joker-doppelt") ? 2 : 1), feedback: feedback?.slice(0, 2000) ?? null })
     .eq("duell_id", id)
     .eq("user_id", user.id)
     .eq("idx", idx)

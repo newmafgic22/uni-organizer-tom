@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
-import { Avatar, PERSONEN_FARBEN } from "@/components/Avatar";
+import { Avatar, NamensText, PERSONEN_FARBEN } from "@/components/Avatar";
 import { LevelBalken } from "@/components/Spiel";
 import { ProfilEditor } from "@/components/ProfilEditor";
 import { NoteLoeschen, NotenEingabe, NotenTeilen } from "@/components/NotenEingabe";
@@ -10,7 +10,7 @@ import { anzeigeName } from "@/lib/lernen";
 import { GESAMT_ECTS, ORIENTIERUNG_ECTS, alleSteckbriefe } from "@/lib/steckbrief";
 import { dauer } from "@/lib/fortschritt";
 import { plusTage } from "@/lib/zeit";
-import { STUFEN, STUFEN_KLASSE, freischaltungen, profilBereinigen, stufenName } from "@/lib/spiel";
+import { STUFEN, STUFEN_KLASSE, freischaltungen, profilBereinigen, shopWert, stufenName } from "@/lib/spiel";
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +38,13 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
   const lv = st.level.get(m.id)!;
   const farbe = PERSONEN_FARBEN[idx % PERSONEN_FARBEN.length];
   const pokale = st.pokale.get(m.id) ?? [];
-  const erreicht = { level: lv.level, abzeichen: p.abzeichen, pokale: pokale.length };
+  const gekauft = st.kaeufe.filter((k) => k.user_id === m.id).map((k) => k.artikel);
+  const erreicht = { level: lv.level, abzeichen: p.abzeichen, pokale: pokale.length, gekauft };
+  const geld = st.konten.get(m.id);
+  const schutz = st.kaeufe.filter((k) => k.user_id === m.id && k.artikel === "schutz").length;
   const profil = profilBereinigen(st.profile.get(m.id) ?? {}, erreicht);
   const andere = st.mitglieder.filter((x) => x.id !== m.id);
+  const hg = shopWert(profil.hintergrund);
 
   // Noten nur für mich selbst (bleiben privat)
   const { data: noten } = eigen ? await supabase.from("pruefungen").select("nummer, titel, note, ects, status").eq("user_id", user.id).not("note", "is", null) : { data: [] };
@@ -92,6 +96,8 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
     ["🏅", "Challenges", `${challengesGesamt} geschafft`],
     ["🐉", "Boss-Herzen", `${p.werte.bossHerzen} zerschlagen`],
     ["🦉", "Nachts gelernt", `${zahl(p.werte.nacht)} Fragen`],
+    ["🪙", "Münzen frei", geld ? zahl(geld.frei) : "–"],
+    ["🛡️", "Serien-Schutz", schutz ? `${schutz}× eingesetzt` : "noch nie"],
   ];
 
   return (
@@ -108,11 +114,13 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
         </div>
 
         {/* Kopf */}
-        <section className="karte relative flex flex-wrap items-center gap-5 overflow-hidden !p-6">
+        <section className="karte relative flex flex-wrap items-center gap-5 overflow-hidden !p-6" style={hg ? { background: hg } : undefined}>
           <span className="pointer-events-none absolute -top-6 -right-4 text-9xl opacity-10">{lv.emoji}</span>
           <Avatar name={m.name} farbe={farbe} groesse={84} profil={profil} />
-          <div className="min-w-0 flex-1">
-            <h1 className="seitentitel">{m.name}</h1>
+          <div className={`min-w-0 flex-1 ${hg ? "rounded-xl bg-white/85 p-3 backdrop-blur dark:bg-zinc-900/80" : ""}`}>
+            <h1 className="seitentitel">
+              <NamensText name={m.name} profil={profil} />
+            </h1>
             <p className="text-sm text-zinc-500">
               {profil.titel ?? `${lv.emoji} ${lv.titel}`}
               {pokale.map((s) => ` · 🏆 ${s.name}`).join("")}
@@ -128,7 +136,7 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
         </section>
 
         {/* Zahlen */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {kacheln.map(([e, t, w]) => (
             <div key={t} className="karte flex flex-col gap-0.5 !p-4">
               <span className="text-xl">{e}</span>

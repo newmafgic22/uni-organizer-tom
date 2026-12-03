@@ -60,7 +60,7 @@ const ROUTE = [[8,12],[7,11],[7,10],[6,10],[6,9],[6,8],[6,7],[7,6],[6,5],[5,5],[
 const ETAPPE_IDX = [2, 5, 7, 11, 14];
 const NECKAR = [[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[6,3],[7,3],[8,3],[9,4],[10,4],[10,5],[11,5]];
 const FLUSS = [...NECKAR,[0,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8],[1,9],[1,10],[1,11],[2,12],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[0,11],[1,12]];
-const BOSS = { "9,10": 0, "4,9": 1, "8,8": 2, "8,5": 3, "2,5": 4 };
+const BOSS = { "9,10": 0, "4,9": 1, "9,8": 2, "8,5": 3, "2,5": 4 };
 const NAMEN = ["Neckarau", "Hauptbahnhof", "Wasserturm", "Paradeplatz", "Schloss"];
 DATEN.etappen.forEach((e, i) => e.name = NAMEN[i]);
 const key = (c, r) => c + "," + r, rIdx = new Map(ROUTE.map((p, i) => [key(...p), i])), fl = new Set(FLUSS.map(p => key(...p)));
@@ -197,7 +197,7 @@ const ia = Math.floor(rIdxAkt), tt = rIdxAkt - ia, ta = tiles.find(t => t.k === 
 const fx = ta.x + (tb.x - ta.x) * tt, fy = (ta.y - ta.h) + ((tb.y - tb.h) - (ta.y - ta.h)) * tt;
 const figur = (x, y, f, b, tf) => `<g transform="translate(${x} ${y})" filter="url(#sch)"><path d="M0 0c-7-9-15-14-15-25a15 15 0 0 1 30 0c0 11-8 16-15 25Z" fill="#fff"/><circle cy="-25" r="11.500" fill="${f}"/><text y="-20" text-anchor="middle" font-size="13" font-weight="800" fill="${tf}" font-family="Inter">${b}</text></g>`;
 const lab = (c, r, txt, dx=0, dy=0, rot=0) => { const [x, y] = mitte(c, r); const bw = txt.length * 9.400 + 14; return `<rect x="${x+dx-bw/2}" y="${y+dy-13}" width="${bw}" height="19" rx="9.500" fill="#0a1028" fill-opacity=".72" stroke="none"/><text x="${x+dx+1.500}" y="${y+dy+.500}" text-anchor="middle">${txt}</text>`; };
-const LABELS = lab(0, 7, "RHEIN", 22, 4) + lab(4, 2, "NECKAR", 0, 5) + lab(8, 12, "KARLSPLATZ", 30, 38) + lab(7, 10, "NECKARAU", 76, 6) + lab(3, 10, "WALDPARK", -18, 34) + lab(6, 8, "HAUPTBAHNHOF", -96, 6) + lab(7, 6, "WASSERTURM", 4, -86) + lab(4, 5, "QUADRATE", 0, 6) + lab(10, 6, "LUISENPARK", -6, 36) + lab(3, 7, "SCHLOSS", -4, 44);
+const LABELS = lab(0, 7, "RHEIN", 22, 4) + lab(4, 2, "NECKAR", 0, 5) + lab(8, 12, "KARLSPLATZ", 30, 38) + lab(7, 10, "NECKARAU", 76, 6) + lab(3, 10, "WALDPARK", -18, 34) + lab(6, 8, "HAUPTBAHNHOF", 92, 6) + lab(7, 6, "WASSERTURM", 4, -86) + lab(4, 5, "QUADRATE", 0, 6) + lab(10, 6, "LUISENPARK", -6, 36) + lab(3, 7, "SCHLOSS", -4, 44);
 // Wolken über dem Nebelgebiet
 const wolke = (x, y, g, o) => `<g opacity="${o}" fill="#dfe6ff"><ellipse cx="${x}" cy="${y}" rx="${46*g}" ry="${13*g}"/><ellipse cx="${x-20*g}" cy="${y-9*g}" rx="${22*g}" ry="${12*g}"/><ellipse cx="${x+14*g}" cy="${y-13*g}" rx="${26*g}" ry="${15*g}"/></g>`;
 document.getElementById("karte").insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${MW} ${MH}" width="${MW}" height="${MH}"><defs>

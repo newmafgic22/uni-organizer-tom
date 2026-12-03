@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { anordnen, type Knoten } from "@/lib/mindmap";
+import { anordnen } from "@/lib/mindmapLayout";
+import type { Knoten } from "@/lib/mindmap";
 
 const FARBEN = ["#6366f1", "#10b981", "#f59e0b", "#ef4444", "#0ea5e9", "#a855f7", "#14b8a6", "#f97316"];
 const B = 196; // Breite eines Knotens

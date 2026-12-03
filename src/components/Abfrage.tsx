@@ -6,6 +6,7 @@ import { ausstehendSenden, merkeAusstehend } from "@/lib/offline";
 import { Ring } from "@/components/Ring";
 import type { KiErgebnis } from "@/lib/bewerten";
 import { PartnerPunkt } from "@/components/PartnerPunkt";
+import { FokusKnopf } from "@/components/LernHinweise";
 
 export type Option = { text: string; richtig: boolean; erklaerung?: string; html?: string; erklaerungHtml?: string };
 
@@ -322,6 +323,7 @@ export function Abfrage({
         <button className={chip(mischen)} onClick={() => (setMischen(!mischen), neueRunde(nurIdx))}>
           Mischen
         </button>
+        <FokusKnopf />
         {mcAnzahl > 0 && mcAnzahl < karten.length && (
           <button className={chip(nurMc)} onClick={() => (setNurMc(!nurMc), neueRunde(nurIdx))}>
             Nur Multiple Choice ({mcAnzahl})

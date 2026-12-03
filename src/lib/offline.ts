@@ -31,3 +31,31 @@ export async function ausstehendSenden(senden: (themaId: string, art: "katalog" 
   schreiben(rest);
   return rest.length;
 }
+
+// Karteikarten-Bewertungen, die offline gegeben wurden
+type KarteAusstehend = { quelle: string; schluessel: string; courseId: string | null; bewertung: "richtig" | "teilweise" | "falsch" };
+const KARTEN = "uni-ausstehende-karten";
+
+export function merkeKarte(a: KarteAusstehend) {
+  try {
+    const l = JSON.parse(localStorage.getItem(KARTEN) ?? "[]") as KarteAusstehend[];
+    localStorage.setItem(KARTEN, JSON.stringify([...l, a].slice(-2000)));
+  } catch {}
+}
+
+export async function kartenSenden(senden: (a: KarteAusstehend) => Promise<{ ok: boolean } | undefined>) {
+  let l: KarteAusstehend[] = [];
+  try {
+    l = JSON.parse(localStorage.getItem(KARTEN) ?? "[]");
+  } catch {}
+  if (!l.length || (typeof navigator !== "undefined" && !navigator.onLine)) return l.length;
+  const rest: KarteAusstehend[] = [];
+  for (const a of l) {
+    const r = await senden(a).catch(() => undefined);
+    if (!r?.ok) rest.push(a);
+  }
+  try {
+    localStorage.setItem(KARTEN, JSON.stringify(rest));
+  } catch {}
+  return rest.length;
+}

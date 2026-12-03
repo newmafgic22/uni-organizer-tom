@@ -136,7 +136,7 @@ export function Nav() {
       </aside>
 
       {/* iPad hoch / kleines Fenster: Leiste oben */}
-      <header className="sticky top-0 z-20 hidden border-b border-zinc-200/80 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:block lg:hidden dark:border-zinc-800 dark:bg-zinc-950/80 print:hidden">
+      <header data-nav className="sticky top-0 z-20 hidden border-b border-zinc-200/80 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:block lg:hidden dark:border-zinc-800 dark:bg-zinc-950/80 print:hidden">
         <nav className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-4">
           <Link href="/" className="mr-3 flex items-center gap-2 font-semibold tracking-tight">
             <Logo />

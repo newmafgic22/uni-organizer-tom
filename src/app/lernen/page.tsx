@@ -96,7 +96,15 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                 "/lernen",
                 "/lernen/wiederholen",
                 "/lernen/wiederholen?neu=1",
-                ...faecher.flatMap((f) => [`/lernen/fach/${f.id}`, ...f.kapitel.map((k) => `/lernen/fach/${f.id}/${k.nr}`)]),
+                "/lernen/karteikarten",
+                "/lernen/formeln",
+                ...faecher.flatMap((f) => [
+                  `/lernen/fach/${f.id}`,
+                  ...f.kapitel.map((k) => `/lernen/fach/${f.id}/${k.nr}`),
+                  `/lernen/mindmap?kurs=${f.id}`,
+                  `/lernen/karteikarten?fach=${f.id}`,
+                  ...(hatFormeln(f.name) ? [`/lernen/formeln?kurs=${f.id}`] : []),
+                ]),
                 ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
               ]}
             />
@@ -112,6 +120,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
             </Link>
             <Link href="/lernen/noten" className="knopf-2">
               Notenrechner
+            </Link>
+            <Link href="/lernen/statistik" className="knopf-2">
+              Lernzeit
             </Link>
             {schwach > 0 && (
               <Link href="/lernen/wiederholen?schwach=1" className="knopf-2 !border-red-300 !text-red-600 dark:!border-red-500/40 dark:!text-red-400">
@@ -207,6 +218,11 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     <Link href={`/lernen/simulation?kurs=${kid}`} className="knopf-2 !py-1.5">
                       📝 Prüfungs-Simulation
                     </Link>
+                    {fach && (
+                      <Link href={`/lernen/mindmap?kurs=${fach.id}`} className="knopf-2 !py-1.5">
+                        🧠 Mindmap
+                      </Link>
+                    )}
                     {fach && hatFormeln(fach.name) && (
                       <>
                         <Link href={`/lernen/formeln?kurs=${fach.id}`} className="knopf-2 !py-1.5">

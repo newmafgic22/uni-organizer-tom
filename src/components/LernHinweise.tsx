@@ -305,3 +305,43 @@ export function PartnerLernt({ personen, ichId }: { personen: { id: string; name
     </div>
   );
 }
+
+// ---------------------------------------------------------------- Fokus-Modus
+
+/** Vollbild ohne Navigation: nur Frage/Karte und Timer. Esc oder Knopf beendet ihn. */
+export function FokusKnopf() {
+  const [an, setAn] = useState(false);
+  const z = useTimer();
+  useEffect(() => {
+    document.documentElement.classList.toggle("fokus-modus", an);
+    if (!an) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("[data-blatt-offen]") && setAn(false);
+    const vollbildWeg = () => !document.fullscreenElement && setAn(false);
+    window.addEventListener("keydown", esc);
+    document.addEventListener("fullscreenchange", vollbildWeg);
+    return () => {
+      window.removeEventListener("keydown", esc);
+      document.removeEventListener("fullscreenchange", vollbildWeg);
+      document.documentElement.classList.remove("fokus-modus");
+    };
+  }, [an]);
+  return (
+    <>
+      <button
+        className={`chip !px-3 !py-1 ${an ? "!bg-zinc-900 !text-white dark:!bg-white dark:!text-zinc-900" : ""}`}
+        onClick={() => {
+          if (!an) document.documentElement.requestFullscreen?.().catch(() => {});
+          else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+          setAn(!an);
+        }}
+      >
+        {an ? "✕ Fokus beenden" : "🎯 Fokus-Modus"}
+      </button>
+      {an && !z && (
+        <button className="chip !px-3 !py-1" onClick={() => timerStarten("", null, 25, 5)}>
+          🍅 25 min starten
+        </button>
+      )}
+    </>
+  );
+}

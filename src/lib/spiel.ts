@@ -424,7 +424,7 @@ export function tageBis(heute: string, ziel: string) {
 
 export const BOSSE: { passt: RegExp; name: string; emoji: string; spruch: string }[] = [
   { passt: /volkswirtschaft|vwl/i, name: "Der Marktdrache", emoji: "🐉", spruch: "Angebot, Nachfrage, Inflation: er speit alles auf einmal." },
-  { passt: /bildungspsych|bw 1/i, name: "Die Lerntheorie-Hydra", emoji: "🐍", spruch: "Für jede vergessene Theorie wachsen ihr zwei Köpfe nach." },
+  { passt: /psycholog|bw 1/i, name: "Die Lerntheorie-Hydra", emoji: "🐍", spruch: "Für jede vergessene Theorie wachsen ihr zwei Köpfe nach." },
   { passt: /analysis/i, name: "Der Ableitungs-Golem", emoji: "🗿", spruch: "Aus Stein gemeißelt, aber nicht stetig differenzierbar." },
   { passt: /quantitativ|qm/i, name: "Der Statistik-Kraken", emoji: "🐙", spruch: "Acht Arme, acht Verteilungen, null Mitleid." },
   { passt: /wirtschaftsp|wipäd/i, name: "Der Didaktik-Titan", emoji: "🏛️", spruch: "Er prüft nicht nur, was ihr wisst, sondern wie ihr es lehren würdet." },

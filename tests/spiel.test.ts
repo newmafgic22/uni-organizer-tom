@@ -108,3 +108,8 @@ test("Profil: nur Freigeschaltetes bleibt", () => {
   assert.ok(f.titel.some((x) => x.wert === "🦉 Nachteule I"));
   assert.deepEqual(profilBereinigen({ emoji: "🦉", rahmen: "gold", farbe: "#ec4899", titel: "🐣 Ersti" }, e), { emoji: "🦉", rahmen: null, farbe: "#ec4899", titel: "🐣 Ersti" });
 });
+
+test("Boss-Namen passen zu den Kurznamen", async () => {
+  const { bossFuer } = await import("../src/lib/spiel.ts");
+  for (const f of ["VWL", "Psychologie", "Analysis", "QM", "WiPäd"]) assert.notEqual(bossFuer(f).name, "Der Klausur-Boss", f);
+});

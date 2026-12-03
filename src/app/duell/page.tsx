@@ -7,7 +7,7 @@ import { ladeLetzte, ladeMitglieder, ladeRpcSeiten } from "@/lib/gruppeDaten";
 import { fuehrend, lerntGerade, rangliste, sitztProKurs, staerkenVon, zuletztText, type Platz, type TagZeile, type ZeitZeile } from "@/lib/gruppe";
 import { eigenerStand, gewinner, summe, zufallsAuswahl, type Duell, type DuellAntwort } from "@/lib/duell";
 import { anzeigeName, kurzTitel } from "@/lib/lernen";
-import { kursFarbe } from "@/lib/farben";
+import { kurz, kursFarbe } from "@/lib/farben";
 import { dauer } from "@/lib/fortschritt";
 import { fmtDatum, tagKey, wochenStart } from "@/lib/zeit";
 import { DuellKnoepfe } from "@/components/DuellKnoepfe";
@@ -69,18 +69,21 @@ export default async function DuellSeite() {
 
   // Themen und Kurse
   const themen = (th ?? []) as unknown as ThemaZeile[];
+  // Kurze Namen (VWL, WiPäd …); Vorlesung und Übungsgruppe mit gleichem Namen zusammenfassen
   const kursName = new Map<string, string>();
-  for (const t of themen) if (t.courses) kursName.set(t.course_id, anzeigeName(t.courses.name));
-  const kurse: KursWahl[] = [...kursName].map(([id, name]) => ({
+  for (const t of themen) if (t.courses) kursName.set(t.course_id, kurz(anzeigeName(t.courses.name)));
+  const gruppeVon = new Map<string, string>(); // Kurs-ID → erste Kurs-ID mit gleichem Namen
+  for (const [id, name] of kursName) gruppeVon.set(id, [...kursName].find(([, n]) => n === name)![0]);
+  const kurse: KursWahl[] = [...kursName].filter(([id]) => gruppeVon.get(id) === id).map(([id, name]) => ({
     id,
     name,
     farbe: kursFarbe(name),
     themen: themen
-      .filter((t) => t.course_id === id)
+      .filter((t) => gruppeVon.get(t.course_id) === id)
       .map((t) => ({ id: t.id, titel: kurzTitel(t.titel), fragen: t.katalog_anzahl ?? 0 })),
   }));
   const proKurs = sitztProKurs(
-    themen.map((t) => ({ id: t.id, course_id: t.course_id, anzahl: t.katalog_anzahl ?? 0 })),
+    themen.map((t) => ({ id: t.id, course_id: gruppeVon.get(t.course_id) ?? t.course_id, anzahl: t.katalog_anzahl ?? 0 })),
     letzte,
     mitglieder.map((m) => m.id),
   );

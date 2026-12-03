@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/server";
 import { anzeigeName as kursName, kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import { ladeLetzte, ladeMitglieder } from "@/lib/gruppeDaten";
+import { kurz } from "@/lib/farben";
 import { letzteNachPerson } from "@/lib/gruppe";
 import {
   COUNTDOWN_MS,
@@ -66,7 +67,14 @@ export async function duellAnlegen(e: DuellEinstellung): Promise<{ id?: string; 
   const sekunden = Math.min(Math.max(Math.round(e.sekunden) || 30, 10), 180);
 
   let q = supabase.from("lernthemen").select("id, titel, course_id, katalog, courses(name)").eq("status", "fertig");
-  if (e.auswahl.art === "kurs") q = q.eq("course_id", e.auswahl.kurs);
+  if (e.auswahl.art === "kurs") {
+    // Vorlesung und Übungsgruppe mit gleichem Kurznamen gehören zusammen
+    const { data: ks } = await supabase.from("courses").select("id, name");
+    const name = (n: string) => kurz(kursName(n));
+    const gewaehlt = (ks ?? []).find((k) => k.id === (e.auswahl as { kurs: string }).kurs);
+    const ids = (ks ?? []).filter((k) => gewaehlt && name(k.name) === name(gewaehlt.name)).map((k) => k.id);
+    q = q.in("course_id", ids.length ? ids : [e.auswahl.kurs]);
+  }
   if (e.auswahl.art === "themen") q = q.in("id", e.auswahl.themen.slice(0, 200));
   const { data, error } = await q;
   if (error) return { fehler: error.message };
@@ -105,9 +113,9 @@ function duellTitel(e: DuellEinstellung, themen: ThemaZeile[]) {
   if (e.fragen?.length) return "Stärken-Duell";
   if (e.auswahl.art === "alle") return "Alle Fächer";
   const kurs = themen[0]?.courses?.name;
-  if (e.auswahl.art === "kurs") return kurs ? kursName(kurs) : "Ein Fach";
+  if (e.auswahl.art === "kurs") return kurs ? kurz(kursName(kurs)) : "Ein Fach";
   if (themen.length === 1) return kurzTitel(themen[0].titel);
-  return `${themen.length} Themen${kurs ? ` · ${kursName(kurs)}` : ""}`;
+  return `${themen.length} Themen${kurs ? ` · ${kurz(kursName(kurs))}` : ""}`;
 }
 
 /** Revanche: gleiche Einstellungen, neue Zufallsfragen aus denselben Themen, Rollen getauscht */

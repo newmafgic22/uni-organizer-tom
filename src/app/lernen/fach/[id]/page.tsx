@@ -105,6 +105,7 @@ export default async function FachSeite({ params }: { params: Promise<{ id: stri
         )}
         <div className="flex flex-wrap gap-2">
           <Link href={`/lernen/wiederholen?neu=1&kurs=${fach.id}`} className="knopf">Fach üben</Link>
+          <Link href={`/lernen/karteikarten?fach=${fach.id}`} className="knopf-2">🗂️ Karteikarten</Link>
           <Link href={`/lernen/probeklausur?kurs=${fach.id}`} className="knopf-2">Probeklausur</Link>
           <Link href={`/lernen/kurs/${fach.id}/druck`} className="knopf-2">Lernzettel (PDF)</Link>
         </div>

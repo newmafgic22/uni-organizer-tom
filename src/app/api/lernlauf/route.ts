@@ -7,6 +7,7 @@ import { altklausurTermine, istLoesung, vorlesungFinden } from "@/lib/altklausur
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
+import { pruefeKiKarten } from "@/lib/karteikarten";
 import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
 import { anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
@@ -50,7 +51,8 @@ export async function POST(req: NextRequest) {
     const gliederungen = (await offeneGliederungen(db).catch(() => [])).length;
     const glossar = await offeneGlossarThemen(db).then((x) => x.length).catch(() => 0);
     const grafiken = await offeneGrafikThemen(db).then((x) => x.length).catch(() => 0);
-    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken });
+    const karten = await offeneKartenThemen(db).then((x) => x.length).catch(() => 0);
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten });
   }
 
   if (body?.aktion === "holen") {
@@ -245,6 +247,47 @@ export async function POST(req: NextRequest) {
         await db.from("glossar").update({ synonyme: g.synonyme, faecher: g.faecher, themen: g.themen, updated_at: new Date().toISOString() }).eq("id", g.id!);
       await db.from("lernthemen").update({ glossar_at: new Date().toISOString() }).in("id", ts.map((t) => t.id));
       return NextResponse.json({ ok: true, neu: neu.length, ergaenzt: geaendert.length });
+    } catch (e) {
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
+  if (body?.aktion === "karten_holen") {
+    // nächstes fertiges Thema ohne KI-Karteikarten (strikte Klausur-Reihenfolge)
+    const offen = await offeneKartenThemen(db).catch(() => []);
+    const erstes = offen[0];
+    if (!erstes) return NextResponse.json({ thema: null });
+    if (body.vor_themen) {
+      const { data: w } = await db.from("lernthemen").select("klausur_am").eq("status", "wartet").lt("versuche", 3).order("klausur_am", { ascending: true, nullsFirst: false }).limit(1);
+      const naechste = w?.[0]?.klausur_am;
+      if (naechste && (!erstes.klausur_am || erstes.klausur_am > naechste)) return NextResponse.json({ thema: null });
+    }
+    await db.from("lernthemen").update({ karten_versuch: new Date().toISOString() }).eq("id", erstes.id);
+    const { data: t } = await db.from("lernthemen").select("id, user_id, titel, zusammenfassung, katalog, courses(name, klausur_info)").eq("id", erstes.id).single();
+    if (!t) return NextResponse.json({ thema: null });
+    const { data: gl } = await db.from("glossar").select("begriff, faecher").eq("user_id", t.user_id);
+    const begriffe = (gl ?? []).filter((g) => ((g.faecher ?? []) as { fach: string }[]).some((f) => f.fach === erstes.fach)).map((g) => g.begriff);
+    const c = t.courses as unknown as { name: string; klausur_info: string | null } | null;
+    return NextResponse.json({
+      thema: {
+        id: t.id,
+        titel: schoenerTitel(t.titel, t.zusammenfassung),
+        fach: erstes.fach,
+        klausur_info: c?.klausur_info ?? "",
+        zusammenfassung: t.zusammenfassung ?? "",
+        katalog: ((t.katalog ?? []) as { frage: string }[]).map((k) => k.frage),
+        begriffe,
+      },
+    });
+  }
+
+  if (body?.aktion === "karten_ergebnis") {
+    try {
+      const id = String(body.id ?? "");
+      const karten = pruefeKiKarten(body.karten);
+      const { error } = await db.from("lernthemen").update({ karten, karten_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, karten: karten.length });
     } catch (e) {
       return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
     }
@@ -446,6 +489,31 @@ async function offeneGliederungen(db: ReturnType<typeof createAdminClient>, alle
     }
   }
   return ergebnis.sort((a, b) => a.klausur.localeCompare(b.klausur));
+}
+
+/**
+ * Fertige Themen (keine Altklausuren) ohne KI-Karteikarten, nach Klausurtermin sortiert.
+ * Nach einem Fehler frühestens 6 Stunden später wieder.
+ */
+async function offeneKartenThemen(db: ReturnType<typeof createAdminClient>) {
+  const { data, error } = await db
+    .from("lernthemen")
+    .select("id, klausur_am, karten_versuch, courses(name)")
+    .eq("status", "fertig")
+    .neq("art", "altklausur")
+    .is("karten_at", null)
+    .order("klausur_am", { ascending: true, nullsFirst: false })
+    .order("titel", { ascending: true })
+    .limit(1000);
+  if (error) throw new Error(error.message); // Migration 0019 fehlt noch
+  const grenze = Date.now() - 6 * 3600_000;
+  return (data ?? [])
+    .filter((t) => !t.karten_versuch || new Date(t.karten_versuch).getTime() < grenze)
+    .map((t) => ({
+      id: t.id as string,
+      klausur_am: t.klausur_am as string | null,
+      fach: kurz(anzeigeName((t.courses as unknown as { name: string } | null)?.name ?? "")),
+    }));
 }
 
 /**

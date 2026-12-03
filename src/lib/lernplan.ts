@@ -7,6 +7,7 @@ import { natSort } from "@/lib/material";
 import { ladeWiederholen, type Status } from "@/lib/wiederholen";
 import { plusTage, tagKey, tagStart } from "@/lib/zeit";
 import { kurz as kurzName } from "@/lib/farben";
+import { kurzListe } from "@/lib/kalender";
 
 export type PlanKurs = { id: string; name: string; klausur: Date; themen: { id: string; titel: string }[] };
 
@@ -44,7 +45,7 @@ export function baueLernplan(kurse: PlanKurs[], belegt: Termin[], jetzt = new Da
       if (teil?.length) {
         tagesPlan.push({
           tag,
-          titel: `📚 ${kurz(k.name)}: ${kurzName([...new Set(teil.map((t) => sehrKurzTitel(t.titel)))].join(", ")).replace(/, VL /g, ", ")}`,
+          titel: `📚 ${kurz(k.name)}: ${kurzName(kurzListe(teil.map((t) => sehrKurzTitel(t.titel))))}`,
           beschreibung: `Zusammenfassung lesen, dann Abfragekatalog.\n${teil.map((t) => `${app}/lernen/${t.id}`).join("\n")}\nDanach: ${app}/lernen/wiederholen`,
           dauer: BLOCK_MIN * Math.min(teil.length, 2),
         });

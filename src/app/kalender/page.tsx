@@ -1,62 +1,139 @@
-import Link from "next/link";
 import { Nav } from "@/components/Nav";
-import { Fehler, Legende, TerminListe } from "@/components/TerminListe";
+import { Fehler } from "@/components/TerminListe";
+import { KalenderLegende, KlausurBox, KlausurLeiste, MiniMonat, Monatsblatt, TagesBox, Tagesliste, Umschalter, Wochenraster, zuEintrag, type Ansicht } from "@/components/Kalender";
 import { ladeTermine } from "@/lib/daten";
+import { istKlausur } from "@/lib/ical";
+import { monatsStart, monatsTage } from "@/lib/kalender";
 import { requireUser } from "@/lib/supabase/server";
 import { ladeLernplan } from "@/lib/lernplan";
-import { fmtTagKurz, plusTage, tagKey, tagStart, wochenStart } from "@/lib/zeit";
+import { plusTage, tagKey, tagStart, wochenStart } from "@/lib/zeit";
 
 export const dynamic = "force-dynamic";
 
-export default async function Kalender({ searchParams }: { searchParams: Promise<{ w?: string }> }) {
-  const { w } = await searchParams;
-  const n = Number.parseInt(w ?? "0", 10) || 0;
-  const montag = wochenStart(new Date(), n);
-  const tage = Array.from({ length: 7 }, (_, i) => plusTage(montag, i));
+const datum = (key: string, opt: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", ...opt }).format(new Date(`${key}T12:00:00Z`));
+
+export default async function Kalender({ searchParams }: { searchParams: Promise<{ w?: string; m?: string; ansicht?: string; tag?: string }> }) {
+  const p = await searchParams;
+  // ohne Angabe: breit (PC, iPad quer) das Wochenraster, schmal (iPad hoch, Handy) die Liste
+  const ansicht = (["woche", "liste", "monat"] as const).find((a) => a === p.ansicht) as Ansicht | undefined;
+  const jetzt = new Date();
+  const heute = tagKey(jetzt);
+  const tagOk = /^\d{4}-\d{2}-\d{2}$/.test(p.tag ?? "") && !Number.isNaN(Date.parse(`${p.tag}T12:00:00Z`)) ? p.tag! : undefined;
+
+  // Woche / Liste
+  const n = Number.parseInt(p.w ?? "0", 10) || 0;
+  const montag = wochenStart(jetzt, n);
+  const woche = Array.from({ length: 7 }, (_, i) => plusTage(montag, i));
+  // Liste: in der aktuellen Woche ab heute und 14 Tage weit, sonst die gewählte Woche
+  const listenTage = n === 0 ? Array.from({ length: 14 }, (_, i) => plusTage(heute, i)) : woche;
+
+  // Monat
+  const basis = tagOk ?? heute;
+  const m = Number.parseInt(p.m ?? "0", 10) || 0;
+  const monat = monatsStart(basis, m);
+  const blatt = monatsTage(monat);
+  const wahl = tagOk && m === 0 ? tagOk : monat.slice(0, 7) === heute.slice(0, 7) ? heute : monat;
+
+  const sichtbar = ansicht === "monat" ? blatt : [...woche, ...listenTage];
+  const erster = sichtbar.reduce((a, b) => (a < b ? a : b));
+  const letzter = sichtbar.reduce((a, b) => (a > b ? a : b));
   const { supabase } = await requireUser();
-  const heute = tagKey(new Date());
-  // Für den Lernplan braucht es alle Termine bis zur letzten Klausur, nicht nur diese Woche
-  const von = tagStart(montag < heute ? montag : heute);
-  const bis = tagStart(plusTage(montag < heute ? heute : montag, 70));
+  // Für den Lernplan braucht es alle Termine bis zur letzten Klausur, nicht nur den sichtbaren Zeitraum
+  const von = tagStart(erster < heute ? erster : heute);
+  const bisTag = plusTage(heute, 70);
+  const bis = tagStart(plusTage(letzter > bisTag ? letzter : bisTag, 1));
   const { termine: alle, fehler } = await ladeTermine(supabase, von, bis);
   const plan = await ladeLernplan(supabase, alle).catch(() => []);
-  const wocheVon = tagStart(montag);
-  const wocheBis = tagStart(plusTage(montag, 7));
-  const termine = [...alle, ...plan]
-    .filter((t) => t.start < wocheBis && t.ende > wocheVon)
-    .sort((a, b) => a.start.getTime() - b.start.getTime());
+  const eintraege = [...alle, ...plan].sort((a, b) => a.start.getTime() - b.start.getTime()).map(zuEintrag);
+  const gesehen = new Set<string>();
+  const klausuren = alle
+    .filter((t) => istKlausur(t) && t.ende > jetzt)
+    .map(zuEintrag)
+    .filter((k) => !gesehen.has(k.kurs + k.tag) && gesehen.add(k.kurs + k.tag))
+    .slice(0, 6);
+
+  const mitAnsicht = (q: string) => `/kalender?${ansicht ? `ansicht=${ansicht}${q ? "&" : ""}` : ""}${q}`.replace(/\?$/, "");
+  const nav =
+    ansicht === "monat"
+      ? { zurueck: `/kalender?ansicht=monat&m=${m - 1}${tagOk ? `&tag=${tagOk}` : ""}`, weiter: `/kalender?ansicht=monat&m=${m + 1}${tagOk ? `&tag=${tagOk}` : ""}`, istHeute: m === 0 && !tagOk }
+      : { zurueck: mitAnsicht(`w=${n - 1}`), weiter: mitAnsicht(`w=${n + 1}`), istHeute: n === 0 };
+  const wochenText = `${datum(woche[0], { day: "numeric", month: woche[0].slice(5, 7) === woche[6].slice(5, 7) ? undefined : "long" })}${woche[0].slice(5, 7) === woche[6].slice(5, 7) ? "." : ""} – ${datum(woche[6], { day: "numeric", month: "long" })}`;
+  const listenText = n === 0 ? "Ab heute, die nächsten 14 Tage" : wochenText;
+
+  const raster = <Wochenraster tage={woche} eintraege={eintraege} heute={heute} jetzt={jetzt} />;
+  const liste = (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <Tagesliste tage={listenTage} eintraege={eintraege} heute={heute} />
+      <aside className="hidden flex-col gap-4 lg:flex">
+        <MiniMonat monat={monatsStart(heute)} heute={heute} klausuren={klausuren} />
+        <KlausurBox klausuren={klausuren} heute={heute} />
+      </aside>
+    </div>
+  );
 
   return (
     <>
       <Nav />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <main className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6 lg:py-10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="seitentitel">Kalender</h1>
-            <p className="mt-1 text-sm text-zinc-500">Woche ab {fmtTagKurz(montag)}</p>
+            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+              {ansicht === "monat" ? (
+                datum(monat, { month: "long", year: "numeric" })
+              ) : ansicht === "woche" ? (
+                wochenText
+              ) : ansicht === "liste" ? (
+                listenText
+              ) : (
+                <>
+                  <span className="hidden lg:inline">{wochenText}</span>
+                  <span className="lg:hidden">{listenText}</span>
+                </>
+              )}
+            </p>
           </div>
-          <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1 text-sm shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-            <Link className="rounded-lg px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800" href={`/kalender?w=${n - 1}`} aria-label="Woche zurück">←</Link>
-            <Link className={`rounded-lg px-3 py-1.5 font-medium ${n === 0 ? "bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`} href="/kalender">Heute</Link>
-            <Link className="rounded-lg px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800" href={`/kalender?w=${n + 1}`} aria-label="Woche weiter">→</Link>
-          </div>
+          <Umschalter ansicht={ansicht} zurueck={nav.zurueck} weiter={nav.weiter} heuteLink={mitAnsicht("")} istHeute={nav.istHeute} />
         </div>
-        <Legende />
         <Fehler fehler={fehler} />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
-          {tage.map((k) => {
-            const tagTermine = termine.filter((t) => t.start < tagStart(plusTage(k, 1)) && t.ende > tagStart(k));
-            return (
-              <section key={k} className={`karte xl:!p-3 ${k === heute ? "!border-accent-400 ring-4 ring-accent-500/10 dark:!border-accent-500/60" : ""} ${k < heute ? "opacity-60" : ""}`}>
-                <h2 className={`flex items-center gap-2 text-sm font-semibold ${k === heute ? "text-accent-600 dark:text-accent-400" : ""}`}>
-                  {fmtTagKurz(k)}
-                  {k === heute && <span className="chip !bg-accent-100 !text-accent-700 dark:!bg-accent-500/20 dark:!text-accent-300">heute</span>}
-                </h2>
-                <TerminListe termine={tagTermine} leer="–" />
-              </section>
-            );
-          })}
-        </div>
+        {ansicht === "monat" ? (
+          <>
+            <KlausurLeiste klausuren={klausuren} heute={heute} className="lg:hidden" />
+            <KalenderLegende />
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+              <Monatsblatt monat={monat} eintraege={eintraege} heute={heute} wahl={wahl} linkFuer={(k) => `/kalender?ansicht=monat&tag=${k}`} />
+              <aside className="flex flex-col gap-4">
+                <TagesBox tag={wahl} eintraege={eintraege} />
+                <div className="hidden lg:block">
+                  <KlausurBox klausuren={klausuren} heute={heute} />
+                </div>
+              </aside>
+            </div>
+          </>
+        ) : ansicht === "woche" ? (
+          <>
+            <KlausurLeiste klausuren={klausuren} heute={heute} />
+            <KalenderLegende />
+            <div className="overflow-x-auto">
+              <div className="min-w-[44rem]">{raster}</div>
+            </div>
+          </>
+        ) : ansicht === "liste" ? (
+          <>
+            <KlausurLeiste klausuren={klausuren} heute={heute} className="lg:hidden" />
+            {liste}
+          </>
+        ) : (
+          <>
+            <KlausurLeiste klausuren={klausuren} heute={heute} />
+            <div className="hidden flex-col gap-4 lg:flex">
+              <KalenderLegende />
+              {raster}
+            </div>
+            <div className="lg:hidden">{liste}</div>
+          </>
+        )}
       </main>
     </>
   );

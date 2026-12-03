@@ -207,3 +207,14 @@ a.begriff:hover, a.begriff:focus-visible { color: var(--color-accent-700); backg
 
 /* KI-Vorschlag bei der Selbstbewertung hervorheben */
 .ki-wahl button[data-ki] { box-shadow: 0 0 0 3px currentColor; }
+
+/* Quizduell */
+@keyframes duell-zahl { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
+.duell-zahl { animation: duell-zahl 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes duell-punkte { 0% { transform: scale(1); } 40% { transform: scale(1.25); color: var(--color-accent-500); } 100% { transform: scale(1); } }
+.duell-punkte { animation: duell-punkte 0.5s ease-out; display: inline-block; }
+@keyframes duell-konfetti { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(520px) rotate(360deg); opacity: 0; } }
+.duell-konfetti { animation: duell-konfetti 2.6s ease-in both; }
+@keyframes duell-ping { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+.duell-ping { animation: duell-ping 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .duell-zahl, .duell-punkte, .duell-konfetti, .duell-ping { animation: none; } }

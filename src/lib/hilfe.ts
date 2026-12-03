@@ -33,6 +33,12 @@ export const TOUR: HilfeSchritt[] = [
     text: "Am PC: Leertaste deckt auf, dann 1 = nicht gewusst, 2 = teilweise, 3 = gewusst (oder Pfeiltasten). Am iPad/Handy nach dem Aufdecken nach rechts wischen = gewusst, nach links = nicht gewusst. „Wo steht das?“ springt zur passenden Stelle in der Zusammenfassung, mit „Frage melden“ wird eine falsche Frage korrigiert.",
   },
   {
+    emoji: "⚔️",
+    titel: "Duell & Rangliste",
+    text: "Unter „Duell“ seht ihr die Wochen-Rangliste (XP, Serie, Trefferquote), wer in welchem Fach mehr weiß und eure Abzeichen. Startet ein Quizduell live wie in einer Quizshow oder als Herausforderung für später. Der kleine Punkt mit Buchstaben an jeder Frage zeigt, ob der andere sie zuletzt wusste (grün), teilweise (gelb), nicht (rot) oder noch nie hatte (grau).",
+    link: { href: "/duell", label: "Zum Duell" },
+  },
+  {
     emoji: "📁",
     titel: "Material",
     text: "Alle Dateien aus ILIAS, sortiert nach Kurs und Ordner, mit Volltextsuche. Unter jedem Kurs stehen auch Lerntools und wichtige Links (z. B. CoTutor).",

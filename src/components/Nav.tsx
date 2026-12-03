@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { DuellEinladung, useOffeneDuelle } from "@/components/DuellHinweis";
 
 // Einfache Strich-Icons (24×24)
 const ICON: Record<string, string> = {
@@ -10,6 +11,7 @@ const ICON: Record<string, string> = {
   "/lernen": "M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13",
   "/einstellungen": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4z",
   "/hilfe": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
+  "/duell": "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3M8.5 20h7M10 17h4",
   "/lernen/wiederholen": "M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4",
 };
 
@@ -18,6 +20,7 @@ const LINKS = [
   ["/kalender", "Kalender"],
   ["/lernen", "Lernen"],
   ["/material", "Material"],
+  ["/duell", "Duell"],
   ["/einstellungen", "Einstellungen"],
 ] as const;
 
@@ -39,6 +42,11 @@ function Logo() {
 
 export function Nav() {
   const pfad = usePathname() ?? "/";
+  const offen = useOffeneDuelle();
+  const zahl = (href: string) =>
+    href === "/duell" && offen.length > 0 ? (
+      <span className="absolute -top-1 -right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">{offen.length}</span>
+    ) : null;
   const aktiv = (href: string) => (href === "/" ? pfad === "/" : pfad === href || pfad.startsWith(`${href}/`));
   return (
     <>
@@ -59,7 +67,10 @@ export function Nav() {
                 : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             }`}
           >
-            <Icon name={href} className="h-5 w-5" />
+            <span className="relative">
+              <Icon name={href} className="h-5 w-5" />
+              {zahl(href)}
+            </span>
             {label}
           </Link>
         ))}
@@ -99,7 +110,10 @@ export function Nav() {
                   : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
               }`}
             >
-              <Icon name={href} className="h-4 w-4" />
+              <span className="relative">
+                <Icon name={href} className="h-4 w-4" />
+                {zahl(href)}
+              </span>
               {label}
             </Link>
           ))}
@@ -110,7 +124,7 @@ export function Nav() {
       </header>
 
       {/* Handy: Leiste unten, gut mit dem Daumen erreichbar */}
-      <nav className="seitenleiste fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-zinc-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden dark:border-zinc-800 dark:bg-zinc-950/85 print:hidden">
+      <nav className="seitenleiste fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-zinc-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden dark:border-zinc-800 dark:bg-zinc-950/85 print:hidden" style={{ gridTemplateColumns: `repeat(${LINKS.length}, minmax(0, 1fr))` }}>
         {LINKS.map(([href, label]) => (
           <Link
             key={href}
@@ -120,8 +134,9 @@ export function Nav() {
               aktiv(href) ? "text-accent-600 dark:text-accent-400" : "text-zinc-500"
             }`}
           >
-            <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${aktiv(href) ? "bg-accent-100 dark:bg-accent-500/20" : ""}`}>
+            <span className={`relative grid h-7 w-12 place-items-center rounded-full transition-colors ${aktiv(href) ? "bg-accent-100 dark:bg-accent-500/20" : ""}`}>
               <Icon name={href} className="h-5 w-5" />
+              {zahl(href)}
             </span>
             {label}
           </Link>
@@ -129,6 +144,7 @@ export function Nav() {
       </nav>
       {/* Handy: Abstand oben für die Statusleiste (Home-Bildschirm-App) */}
       <div className="h-[env(safe-area-inset-top)] sm:hidden print:hidden" />
+      <DuellEinladung liste={offen} />
     </>
   );
 }

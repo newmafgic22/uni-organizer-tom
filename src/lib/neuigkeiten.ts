@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03b",
+    datum: "2026-12-03",
+    titel: "Duell & Rangliste: Tom gegen Fynn",
+    punkte: [
+      "🏆 Neuer Bereich „Duell“: Wochen-Rangliste mit XP, Serie, Trefferquote, Lernzeit und Abzeichen. Außerdem seht ihr, wer in welchem Fach mehr weiß.",
+      "📺 Quizduell: live wie in einer Quizshow (gleiche Frage, Timer, schneller richtig = Bonus) oder als Herausforderung, die der andere später spielt. Alle Fächer, ein Fach oder bestimmte Themen.",
+      "🟢 An jeder Frage zeigt ein kleiner Punkt, ob der andere sie zuletzt wusste (grün), teilweise (gelb), nicht (rot) oder noch nie hatte (grau).",
+      "🧠 „Stärken tauschen“: übe genau die Fragen, die der andere schon kann, oder fordere ihn mit denen heraus, die nur du weißt.",
+    ],
+    link: { href: "/duell", label: "Zum Duell" },
+  },
+  {
     id: "2026-12-03a",
     datum: "2026-12-03",
     titel: "Antworten eintippen und von der KI prüfen lassen",

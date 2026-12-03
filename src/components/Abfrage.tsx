@@ -5,6 +5,7 @@ import { StelleKnopf, MeldenKnopf } from "@/components/FrageWerkzeuge";
 import { ausstehendSenden, merkeAusstehend } from "@/lib/offline";
 import { Ring } from "@/components/Ring";
 import type { KiErgebnis } from "@/lib/bewerten";
+import { PartnerPunkt } from "@/components/PartnerPunkt";
 
 export type Option = { text: string; richtig: boolean; erklaerung?: string; html?: string; erklaerungHtml?: string };
 
@@ -382,7 +383,10 @@ export function Abfrage({
               {k.quelle && <span className="chip !bg-amber-100 !text-amber-800 dark:!bg-amber-500/15 dark:!text-amber-300">{k.quelle}</span>}
               {k.thema && <span className="truncate">{k.thema}</span>}
             </span>
-            <span className="chip shrink-0">{AFB[k.afb]}</span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <PartnerPunkt themaId={k.themaId ?? themaId} art={k.art ?? "katalog"} nr={k.nr} />
+              <span className="chip">{AFB[k.afb]}</span>
+            </span>
           </div>
           <div className="text-lg font-semibold leading-snug sm:text-xl [&_.katex]:text-[1.05em]" dangerouslySetInnerHTML={{ __html: k.h?.frage ?? esc(k.frage) }} />
           {k.optionen && (

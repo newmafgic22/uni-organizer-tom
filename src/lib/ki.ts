@@ -12,7 +12,7 @@ const ANTHROPIC_MODEL = clean(process.env.ANTHROPIC_MODEL) ?? "claude-haiku-5-5"
 export const kiDa = () => Boolean(GEMINI_KEY || ANTHROPIC_KEY);
 export const kiAnbieter = () => (GEMINI_KEY ? "gemini" : ANTHROPIC_KEY ? "claude" : null);
 
-type Optionen = { json?: boolean; maxTokens?: number; temperatur?: number; timeoutMs?: number };
+type Optionen = { json?: boolean; maxTokens?: number; temperatur?: number; timeoutMs?: number; /** ohne „Nachdenken“ (viel schneller, für Erklärungen) */ schnell?: boolean };
 
 const gemini = (modell: string) => async (prompt: string, o: Optionen): Promise<string> => {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
@@ -20,7 +20,13 @@ const gemini = (modell: string) => async (prompt: string, o: Optionen): Promise<
     headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY! },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: o.temperatur ?? 0.2, ...(o.json ? { responseMimeType: "application/json" } : {}), maxOutputTokens: o.maxTokens ?? 2048 },
+      generationConfig: {
+        temperature: o.temperatur ?? 0.2,
+        ...(o.json ? { responseMimeType: "application/json" } : {}),
+        maxOutputTokens: o.maxTokens ?? 2048,
+        // 2.5-Modelle: Denken abschalten = Antwort in wenigen Sekunden
+        ...(o.schnell && /2\.5-flash/.test(modell) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
     }),
     signal: AbortSignal.timeout(o.timeoutMs ?? 20_000),
   });
@@ -49,7 +55,8 @@ export class KiFehler extends Error {
 
 /** Fragt die KI. `lesen` prüft die Antwort (null = unbrauchbar → nächster Versuch/Modell). */
 export async function kiFragen<T>(prompt: string, lesen: (text: string) => T | null, o: Optionen = {}): Promise<T> {
-  const anbieter = [...(GEMINI_KEY ? GEMINI_MODELLE.map(gemini) : []), ...(ANTHROPIC_KEY ? [claude] : [])];
+  const modelle = o.schnell ? [...new Set(["gemini-2.5-flash", "gemini-2.5-flash-lite", ...GEMINI_MODELLE])] : GEMINI_MODELLE;
+  const anbieter = [...(GEMINI_KEY ? modelle.map(gemini) : []), ...(ANTHROPIC_KEY ? [claude] : [])];
   if (!anbieter.length) throw new KiFehler("nicht eingerichtet", false);
   let letzterFehler = "";
   for (const f of anbieter) {

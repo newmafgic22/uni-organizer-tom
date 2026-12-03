@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     afb: typeof b.afb === "number" ? b.afb : undefined,
   });
   try {
-    return NextResponse.json(await kiFragen(prompt, kiAntwortLesen, { json: true, timeoutMs: 15_000 }));
+    return NextResponse.json(await kiFragen(prompt, kiAntwortLesen, { json: true, timeoutMs: 15_000, schnell: true }));
   } catch (e) {
     const f = e as KiFehler;
     return NextResponse.json(

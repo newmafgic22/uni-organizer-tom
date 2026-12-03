@@ -14,6 +14,7 @@ import { sofortBearbeiten, nochmal, altklausurenEinreihen } from "./actions";
 import { altklausurTermine } from "@/lib/altklausur";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
+import { hatFormeln } from "@/lib/formeln";
 import { PartnerLernt, TimerKnopf } from "@/components/LernHinweise";
 
 export const dynamic = "force-dynamic";
@@ -206,6 +207,16 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     <Link href={`/lernen/simulation?kurs=${kid}`} className="knopf-2 !py-1.5">
                       📝 Prüfungs-Simulation
                     </Link>
+                    {fach && hatFormeln(fach.name) && (
+                      <>
+                        <Link href={`/lernen/formeln?kurs=${fach.id}`} className="knopf-2 !py-1.5">
+                          ∑ Formelsammlung
+                        </Link>
+                        <Link href={`/lernen/rechnen?kurs=${fach.id}`} className="knopf-2 !py-1.5">
+                          🧮 Rechentrainer
+                        </Link>
+                      </>
+                    )}
                     {liste.some((t) => t.art === "altklausur" && t.status === "fertig") && (
                       <Link href={`/lernen/altklausuren?kurs=${kid}`} className="knopf-2 !py-1.5">
                         Altklausuren üben

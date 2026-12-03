@@ -7,6 +7,7 @@ import { anzeigeName, klausurFuer, kurzTitel, type KatalogFrage } from "@/lib/le
 import type { Termin } from "@/lib/ical";
 import { probeAuswahl } from "@/lib/probeklausur";
 import { kartenHtml } from "@/lib/karten";
+import { fachVon, ladeFaecher } from "@/lib/gliederung";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,8 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
   const { supabase } = await requireUser();
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kurs).maybeSingle();
   if (!k) notFound();
-  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").eq("course_id", kurs).eq("status", "fertig");
+  const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kurs)?.kursIds ?? [kurs];
+  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").in("course_id", fachKurse).eq("status", "fertig");
   const themen = (data ?? []).map((t) => ({ id: t.id, titel: kurzTitel(t.titel), katalog: (t.katalog ?? []) as KatalogFrage[] }));
   // echte Klausurdauer aus der Portal2-Anmeldung (z. B. Quantitative Methoden: 45 Minuten) hat Vorrang
   const { data: pr } = await supabase.from("pruefungstermine").select("titel, beginn, ende").eq("angemeldet", true).not("ende", "is", null);

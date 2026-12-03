@@ -54,10 +54,10 @@ returns table (user_id uuid, tag date, course_id uuid, richtig int, teilweise in
 language sql stable security definer
 set search_path = ''
 as $$
-  select x.user_id, x.tag, x.course_id, sum(x.r)::int, sum(x.t)::int, sum(x.f)::int
+  select x.user_id, x.tag, x.course_id, sum(x.r)::int, sum(x.tw)::int, sum(x.f)::int
   from (
     select a.user_id, (a.created_at at time zone 'Europe/Berlin')::date as tag, t.course_id,
-           (a.bewertung = 'richtig')::int as r, (a.bewertung = 'teilweise')::int as t, (a.bewertung = 'falsch')::int as f
+           (a.bewertung = 'richtig')::int as r, (a.bewertung = 'teilweise')::int as tw, (a.bewertung = 'falsch')::int as f
     from public.antworten a
     join public.lernthemen t on t.id = a.thema_id
     where a.user_id in (select public.gruppe_ids()) and a.created_at >= p_seit

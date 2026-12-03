@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DuellEinladung, useOffeneDuelle } from "@/components/DuellHinweis";
 import { ErfolgHinweise, useSpielHinweise } from "@/components/ErfolgHinweise";
+import { ComboHinweis } from "@/components/ComboHinweis";
 import { LernTimer, SimEinladung } from "@/components/LernHinweise";
 
 // Einfache Strich-Icons (24×24)
@@ -198,6 +199,7 @@ export function Nav() {
       <SimEinladung />
       <LernTimer />
       <ErfolgHinweise hinweise={spiel.hinweise} weg={spiel.weg} />
+      <ComboHinweis />
     </>
   );
 }

@@ -270,3 +270,29 @@ html[data-theme="schloss"] body { background-image: radial-gradient(60rem 30rem 
   html[data-theme="neon"] .karte { border-color: rgb(217 70 239 / 0.25); box-shadow: 0 0 18px -8px rgb(217 70 239 / 0.5); }
   html[data-theme="schloss"] { --color-accent-500: #3b82f6; --color-accent-600: #2563eb; --color-accent-400: #60a5fa; --color-accent-300: #93c5fd; }
 }
+@keyframes avatar-schweben { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12%); } }
+.avatar-schweben { animation: avatar-schweben 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .avatar-schweben { animation: none; } }
+
+/* Combo + Funde */
+@keyframes combo-pop { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+.combo-pop { animation: combo-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes fund-glanz { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 24px 4px var(--glanz, #facc15); } }
+.fund-glanz { animation: fund-glanz 1.6s ease-in-out 2; }
+@keyframes rueckblick-rein { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+.rueckblick-rein { animation: rueckblick-rein 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .combo-pop, .fund-glanz, .rueckblick-rein { animation: none; } }
+
+/* Sammelkarten: Glanz je Seltenheit */
+.sammelkarte { position: relative; overflow: hidden; transition: transform 0.25s ease; }
+.sammelkarte:hover { transform: translateY(-3px) rotate(-1deg); }
+.sammelkarte::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.35) 45%, transparent 60%); background-size: 250% 100%; background-position: 120% 0; pointer-events: none; }
+.sammelkarte:hover::after, .sammelkarte.glanz::after { animation: karte-glanz 1.6s ease-in-out; }
+.sammelkarte.legendaer::after { animation: karte-glanz 3s ease-in-out infinite; }
+@keyframes karte-glanz { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .sammelkarte::after { animation: none !important; } }
+@keyframes avatar-aura { 0%, 100% { filter: drop-shadow(0 0 2px #fde047) drop-shadow(0 0 6px #f59e0b); } 50% { filter: drop-shadow(0 0 6px #fde047) drop-shadow(0 0 14px #f59e0b); } }
+.avatar-aura { animation: avatar-aura 2.2s ease-in-out infinite; }
+@keyframes avatar-glocke { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-4deg); } 75% { transform: rotate(0); } }
+.avatar-glocke { animation: avatar-glocke 2.4s ease-in-out infinite; transform-origin: 50% 0; }
+@media (prefers-reduced-motion: reduce) { .avatar-aura, .avatar-glocke { animation: none; } }

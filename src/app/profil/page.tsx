@@ -10,6 +10,7 @@ import { anzeigeName } from "@/lib/lernen";
 import { GESAMT_ECTS, ORIENTIERUNG_ECTS, alleSteckbriefe } from "@/lib/steckbrief";
 import { dauer } from "@/lib/fortschritt";
 import { plusTage } from "@/lib/zeit";
+import { GEHEIME, GEHEIM_XP, MEILENSTEINE, meilensteinSkins } from "@/lib/geheim";
 import { STUFEN, STUFEN_KLASSE, freischaltungen, profilBereinigen, shopWert, stufenName } from "@/lib/spiel";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
   const profil = profilBereinigen(st.profile.get(m.id) ?? {}, erreicht);
   const andere = st.mitglieder.filter((x) => x.id !== m.id);
   const hg = shopWert(profil.hintergrund);
+  const geheimDa = new Set(st.ereignisse.filter((e) => e.user_id === m.id && e.schluessel.startsWith("geheim:")).map((e) => e.schluessel.slice(7)));
 
   // Noten nur für mich selbst (bleiben privat)
   const { data: noten } = eigen ? await supabase.from("pruefungen").select("nummer, titel, note, ects, status").eq("user_id", user.id).not("note", "is", null) : { data: [] };
@@ -270,6 +272,52 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
             <NotenEingabe />
           </section>
         )}
+
+        {/* Meilensteine + geheime Abzeichen */}
+        <section className="grid gap-3 md:grid-cols-2">
+          <div className="karte flex flex-col gap-3">
+            <h2 className="abschnitt">🎖️ Meilensteine</h2>
+            {MEILENSTEINE.map((ms) => {
+              const da = lv.level >= ms.level;
+              return (
+                <div key={ms.level} className={`flex items-center gap-3 rounded-xl p-2 ${da ? "bg-emerald-50 dark:bg-emerald-500/10" : "opacity-60"}`}>
+                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-black ${da ? "bg-emerald-500 text-white" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-700"}`}>{ms.level}</span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    <b>Level {ms.level}</b>
+                    <span className="block text-xs text-zinc-500">
+                      {meilensteinSkins(ms.level)
+                        .map((a) => `${a.emoji} ${a.name}`)
+                        .join(" · ")}{" "}
+                      · {ms.muenzen} 🪙
+                    </span>
+                  </span>
+                  <span className="text-lg">{da ? "✓" : "🔒"}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="karte flex flex-col gap-3">
+            <h2 className="abschnitt">🕵️ Geheime Abzeichen</h2>
+            <div className="grid grid-cols-4 gap-2">
+              {GEHEIME.map((g) => {
+                const da = geheimDa.has(g.id);
+                return da ? (
+                  <div key={g.id} className="flex flex-col items-center gap-1 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 p-2 text-center text-white shadow-sm" title={g.text}>
+                    <span className="text-2xl">{g.emoji}</span>
+                    <span className="text-[10px] leading-tight font-bold">{g.name}</span>
+                  </div>
+                ) : (
+                  <div key={g.id} className="grid aspect-square place-items-center rounded-xl border-2 border-dashed border-zinc-300 text-xl text-zinc-400 dark:border-zinc-700">
+                    ?
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-xs text-zinc-500">
+              {geheimDa.size} von {GEHEIME.length} gefunden. Was man dafür tun muss, verraten wir nicht. Jedes bringt {GEHEIM_XP} XP.
+            </p>
+          </div>
+        </section>
 
         {/* Abzeichen im Detail */}
         <section className="karte flex flex-col gap-4">

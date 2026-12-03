@@ -182,6 +182,7 @@ export function Abfrage({
         antwortSpeichern(tid, art, k.nr, k.afb, b)
           .then((r) => {
             if (!r?.ok) throw new Error();
+            window.dispatchEvent(new CustomEvent("spiel-antwort", { detail: r }));
           })
           .catch(() => {
             merkeAusstehend({ themaId: tid, art, nr: k.nr, afb: k.afb, bewertung: b });

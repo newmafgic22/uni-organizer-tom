@@ -11,6 +11,11 @@ import { findeStelle } from "@/lib/stelle";
 import { altklausurTermine } from "@/lib/altklausur";
 import { markdown } from "@/lib/markdown";
 import { schoenerTitel } from "@/lib/lernen";
+import { tagKey, tagStart } from "@/lib/zeit";
+import { FUND_CHANCE, SELTENHEIT, comboBonus, comboMulti, comboSerie, fundZiehen, sammelFachVon, type SammelItem } from "@/lib/sammeln";
+
+type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
+export type AntwortErgebnis = { ok: boolean; combo?: number; multi?: number; bonus?: number; fund?: (SammelItem & { doppelt: boolean; muenzen: number }) | null };
 
 export async function themaAnlegen(form: FormData) {
   const { supabase, user } = await requireUser();
@@ -100,12 +105,62 @@ export async function themaLoeschen(form: FormData) {
   redirect("/lernen");
 }
 
-export async function antwortSpeichern(themaId: string, art: "katalog" | "aufgabe", nr: number, afb: number, bewertung: string) {
+export async function antwortSpeichern(themaId: string, art: "katalog" | "aufgabe", nr: number, afb: number, bewertung: string): Promise<AntwortErgebnis> {
   const { supabase, user } = await requireUser();
   if (!user || !["richtig", "teilweise", "falsch"].includes(bewertung)) return { ok: false };
   const { error } = await supabase.from("antworten").insert({ user_id: user.id, thema_id: themaId, art, nr, afb, bewertung });
-  if (error) console.error("Antwort nicht gespeichert:", error.message);
-  return { ok: !error };
+  if (error) {
+    console.error("Antwort nicht gespeichert:", error.message);
+    return { ok: false };
+  }
+  // Spiel-Extras dürfen das Speichern nie kaputt machen
+  const [combo, fund] = await Promise.all([
+    comboPruefen(supabase, user.id, bewertung).catch(() => null),
+    bewertung === "richtig" ? fundPruefen(supabase, user.id, themaId).catch(() => null) : null,
+  ]);
+  return { ok: true, ...(combo ?? {}), fund };
+}
+
+/** Combo: richtige Antworten am Stück (heute). Ab 10 gibt's Bonus-XP, gesammelt in einem Ereignis pro Tag. */
+async function comboPruefen(supabase: Db, userId: string, bewertung: string) {
+  if (bewertung !== "richtig") return { combo: 0, multi: 1, bonus: 0 };
+  const heute = tagKey(new Date());
+  const { data } = await supabase
+    .from("antworten")
+    .select("bewertung")
+    .eq("user_id", userId)
+    .gte("created_at", tagStart(heute).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(60);
+  const serie = comboSerie((data ?? []).map((x) => x.bewertung as string));
+  const bonus = comboBonus(serie);
+  if (bonus > 0) {
+    const schluessel = `combo:${heute}`;
+    const { data: e } = await supabase.from("spiel_ereignisse").select("id, xp, text").eq("user_id", userId).eq("schluessel", schluessel).maybeSingle();
+    const rekord = Math.max(serie, Number(e?.text ?? 0) || 0);
+    if (e) await supabase.from("spiel_ereignisse").update({ xp: e.xp + bonus, text: String(rekord), titel: `⚡ Combo-Bonus (Rekord heute: ${rekord} am Stück)` }).eq("id", e.id);
+    else
+      await supabase
+        .from("spiel_ereignisse")
+        .insert({ user_id: userId, art: "combo", schluessel, emoji: "⚡", titel: `⚡ Combo-Bonus (Rekord heute: ${rekord} am Stück)`, text: String(rekord), xp: bonus, gesehen: true, feed: false });
+  }
+  return { combo: serie, multi: comboMulti(serie), bonus };
+}
+
+/** Sammel-Item finden (4 % je richtige Antwort, passend zum Fach). Doppelte geben Münzen. */
+async function fundPruefen(supabase: Db, userId: string, themaId: string) {
+  if (Math.random() >= FUND_CHANCE) return null;
+  const { data: t } = await supabase.from("lernthemen").select("courses(name)").eq("id", themaId).maybeSingle();
+  const kurs = (t as unknown as { courses: { name: string } | null } | null)?.courses?.name ?? "";
+  const fach = sammelFachVon(kurs);
+  if (!fach) return null;
+  const item = fundZiehen(fach.key, Math.random(), Math.random());
+  if (!item) return null;
+  const { count } = await supabase.from("spiel_funde").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("art", "sammel").contains("inhalt", { id: item.id });
+  const doppelt = (count ?? 0) > 0;
+  const muenzen = doppelt ? SELTENHEIT[item.seltenheit].doppelt : 0;
+  const { error } = await supabase.from("spiel_funde").insert({ user_id: userId, art: "sammel", schluessel: `sammel:${Date.now()}:${item.id}`, inhalt: { id: item.id }, muenzen });
+  return error ? null : { ...item, doppelt, muenzen };
 }
 
 /** "Wo steht das?": passende Stelle der Zusammenfassung zu einer Frage (HTML des Abschnitts + Sprungmarke) */

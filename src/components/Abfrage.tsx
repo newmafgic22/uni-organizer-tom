@@ -4,6 +4,7 @@ import { antwortSpeichern, lernzeitPlus } from "@/app/lernen/actions";
 import { StelleKnopf, MeldenKnopf } from "@/components/FrageWerkzeuge";
 import { ausstehendSenden, merkeAusstehend } from "@/lib/offline";
 import { Ring } from "@/components/Ring";
+import type { KiErgebnis } from "@/lib/bewerten";
 
 export type Option = { text: string; richtig: boolean; erklaerung?: string; html?: string; erklaerungHtml?: string };
 
@@ -35,6 +36,8 @@ export type Karte = {
 
 const AFB = ["", "AFB I", "AFB II", "AFB III"];
 type Bewertung = "richtig" | "teilweise" | "falsch";
+type Pruefung = { status: "laeuft" } | { status: "fertig"; e: KiErgebnis } | { status: "fehler"; fehler: string };
+const BEWERTUNG_TEXT: Record<Bewertung, string> = { richtig: "✓ Gewusst", teilweise: "~ Teilweise", falsch: "✗ Nicht gewusst" };
 
 export function Abfrage({
   themaId,
@@ -71,6 +74,18 @@ export function Abfrage({
   const [gewaehlt, setGewaehlt] = useState<number[]>([]);
   const [offline, setOffline] = useState(0);
   const [zug, setZug] = useState(0);
+  // Eigene Antwort (freiwillig) und KI-Prüfung dazu
+  const [eingabe, setEingabe] = useState("");
+  const [pruefung, setPruefung] = useState<Pruefung | null>(null);
+  const kartenZaehler = useRef(0);
+  // Antwortfeld nur zeigen, wenn die KI-Prüfung eingerichtet ist
+  const [kiDa, setKiDa] = useState(false);
+  useEffect(() => {
+    fetch("/api/bewerten")
+      .then((r) => r.json())
+      .then((j) => setKiDa(Boolean(j.ki)))
+      .catch(() => {});
+  }, []);
   const mcAnzahl = karten.filter((x) => x.optionen).length;
 
   const liste = useMemo(() => {
@@ -143,6 +158,9 @@ export function Abfrage({
     setGewaehlt([]);
     setSchritt(0);
     setTippOffen(false);
+    setEingabe("");
+    setPruefung(null);
+    kartenZaehler.current++;
     setSeed(Math.floor(Math.random() * 2 ** 31) + 1);
   }, []);
 
@@ -171,6 +189,9 @@ export function Abfrage({
       setGewaehlt([]);
       setSchritt(0);
       setTippOffen(false);
+      setEingabe("");
+      setPruefung(null);
+      kartenZaehler.current++;
       setZug(0);
       setPos((p) => p + 1);
     },
@@ -192,6 +213,29 @@ export function Abfrage({
     else setOffen(true);
   }, [offen, schritte.length, schritt]);
 
+  /** Eigene Antwort von der KI prüfen lassen; Lösung wird gleichzeitig aufgedeckt */
+  const kiPruefen = useCallback(async () => {
+    if (!k || k.optionen || !eingabe.trim()) return;
+    const meine = kartenZaehler.current;
+    setOffen(true);
+    setSchritt(schritte.length);
+    setPruefung({ status: "laeuft" });
+    try {
+      const r = await fetch("/api/bewerten", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ frage: k.h?.frage ?? k.frage, musterloesung: k.h?.antwort ?? k.antwort, schritte: k.h?.schritte ?? k.schritte, antwort: eingabe.trim(), afb: k.afb }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (meine !== kartenZaehler.current) return; // schon weiter
+      if (!r.ok || !j.bewertung) setPruefung({ status: "fehler", fehler: j.fehler ?? (navigator.onLine ? "Die KI-Prüfung hat gerade nicht geklappt. Bewerte bitte selbst." : "Offline: Bewerte bitte selbst.") });
+      else setPruefung({ status: "fertig", e: j as KiErgebnis });
+    } catch {
+      if (meine === kartenZaehler.current) setPruefung({ status: "fehler", fehler: "Keine Verbindung zur KI. Bewerte bitte selbst." });
+    }
+  }, [k, eingabe, schritte.length]);
+  const kiVorschlag = pruefung?.status === "fertig" ? pruefung.e.bewertung : null;
+
   // ---- Tastatur: Leertaste/Enter = aufdecken bzw. weiter, 1/2/3 = bewerten, bei MC vorher 1–4 bzw. A–D ankreuzen ----
   useEffect(() => {
     if (fertig) return;
@@ -212,6 +256,7 @@ export function Abfrage({
       if (key === " " || key === "enter") {
         e.preventDefault();
         if (k?.optionen && offen) bewerten(mcBewertung());
+        else if (offen && kiVorschlag) bewerten(kiVorschlag);
         else if (!offen) {
           if (k?.optionen) setOffen(true);
           else aufdecken();
@@ -228,7 +273,7 @@ export function Abfrage({
     };
     window.addEventListener("keydown", taste);
     return () => window.removeEventListener("keydown", taste);
-  }, [fertig, k, offen, bewerten, mcBewertung, aufdecken]);
+  }, [fertig, k, offen, bewerten, mcBewertung, aufdecken, kiVorschlag]);
 
   // ---- Wischen (iPad/iPhone): nach dem Aufdecken rechts = gewusst, links = nicht gewusst ----
   const wisch = useRef<{ x: number; y: number } | null>(null);
@@ -419,22 +464,48 @@ export function Abfrage({
                   ))}
                 </div>
               )}
+              {pruefung && <KiFeedback eingabe={eingabe} pruefung={pruefung} />}
               {k.antwort.trim() && <div className="antwort-rein rounded-xl border-l-4 border-accent-400 bg-zinc-50 p-4 leading-relaxed dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? esc(k.antwort) }} />}
               {k.h?.grafik && <div className="antwort-rein" dangerouslySetInnerHTML={{ __html: k.h.grafik }} />}
-              <div className="grid grid-cols-3 gap-2">
-                <button className="rounded-xl bg-red-50 px-2 py-3 text-sm font-semibold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 active:scale-[0.97] dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30" onClick={() => bewerten("falsch")}>
+              {kiVorschlag && (
+                <button className="knopf w-full !py-3" onClick={() => bewerten(kiVorschlag)}>
+                  Weiter mit KI-Bewertung: {BEWERTUNG_TEXT[kiVorschlag]} <Taste>Leertaste</Taste>
+                </button>
+              )}
+              {kiVorschlag && <p className="-mt-1 text-center text-xs text-zinc-400">Nicht einverstanden? Dann wähl unten selbst.</p>}
+              <div className="ki-wahl grid grid-cols-3 gap-2">
+                <button className="rounded-xl bg-red-50 px-2 py-3 text-sm font-semibold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 active:scale-[0.97] dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30" onClick={() => bewerten("falsch")} data-ki={kiVorschlag === "falsch" || undefined}>
                   ✗ Nicht gewusst <Taste>1</Taste>
                 </button>
-                <button className="rounded-xl bg-amber-50 px-2 py-3 text-sm font-semibold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100 active:scale-[0.97] dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30" onClick={() => bewerten("teilweise")}>
+                <button className="rounded-xl bg-amber-50 px-2 py-3 text-sm font-semibold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100 active:scale-[0.97] dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30" onClick={() => bewerten("teilweise")} data-ki={kiVorschlag === "teilweise" || undefined}>
                   ~ Teilweise <Taste>2</Taste>
                 </button>
-                <button className="rounded-xl bg-emerald-50 px-2 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:scale-[0.97] dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30" onClick={() => bewerten("richtig")}>
+                <button className="rounded-xl bg-emerald-50 px-2 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:scale-[0.97] dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30" onClick={() => bewerten("richtig")} data-ki={kiVorschlag === "richtig" || undefined}>
                   ✓ Gewusst <Taste>3</Taste>
                 </button>
               </div>
               <p className="text-center text-xs text-zinc-400 lg:hidden">Tipp: nach rechts wischen = gewusst, nach links = nicht gewusst</p>
             </>
           ) : (
+            <>
+            {!k.optionen && kiDa && (
+              <div className="flex flex-col gap-1">
+                <textarea
+                  value={eingabe}
+                  onChange={(e) => setEingabe(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      kiPruefen();
+                    } else if (e.key === "Escape") (e.target as HTMLTextAreaElement).blur();
+                  }}
+                  rows={eingabe ? Math.min(10, Math.max(3, eingabe.split("\n").length + 1)) : 2}
+                  maxLength={4000}
+                  placeholder="Deine Antwort (freiwillig), die KI prüft sie dann und gibt dir Feedback"
+                  className="w-full resize-y rounded-xl border border-zinc-200 bg-white p-3 text-sm leading-relaxed outline-none transition placeholder:text-zinc-400 focus:border-accent-400 focus:ring-2 focus:ring-accent-200 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-accent-500/30"
+                />
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {!k.optionen && k.h?.tipp && !tippOffen && (
                 <button className="knopf-2 !py-2.5 sm:!py-2" onClick={() => setTippOffen(true)}>
@@ -446,10 +517,22 @@ export function Abfrage({
                   {schritt === 0 ? "Ersten Schritt zeigen" : "Nächster Schritt"} ({schritt}/{schritte.length})
                 </button>
               )}
-              <button className="knopf flex-1 !py-3 sm:flex-none sm:!py-2" onClick={() => setOffen(true)}>
-                {k.optionen ? "Prüfen" : schritte.length ? "Ganze Lösung" : "Antwort zeigen"} <Taste>Leertaste</Taste>
-              </button>
+              {!k.optionen && kiDa && eingabe.trim() ? (
+                <>
+                  <button className="knopf flex-1 !py-3 sm:flex-none sm:!py-2" onClick={kiPruefen}>
+                    ✨ Antwort prüfen lassen <Taste>Strg+Enter</Taste>
+                  </button>
+                  <button className="knopf-2 !py-2.5 sm:!py-2" onClick={() => setOffen(true)}>
+                    Nur Lösung zeigen
+                  </button>
+                </>
+              ) : (
+                <button className="knopf flex-1 !py-3 sm:flex-none sm:!py-2" onClick={() => setOffen(true)}>
+                  {k.optionen ? "Prüfen" : schritte.length ? "Ganze Lösung" : "Antwort zeigen"} <Taste>Leertaste</Taste>
+                </button>
+              )}
             </div>
+            </>
           )}
 
           <div className="-mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
@@ -465,6 +548,43 @@ export function Abfrage({
           Tastatur: <Taste>Leertaste</Taste> aufdecken · <Taste>1</Taste> <Taste>2</Taste> <Taste>3</Taste> bewerten{mcAnzahl ? <> · bei MC <Taste>1</Taste>–<Taste>4</Taste> ankreuzen</> : null}
         </p>
       )}
+    </div>
+  );
+}
+
+function KiFeedback({ eingabe, pruefung }: { eingabe: string; pruefung: Pruefung }) {
+  const farbe =
+    pruefung.status === "fertig"
+      ? { richtig: "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10", teilweise: "border-amber-400 bg-amber-50 dark:bg-amber-500/10", falsch: "border-red-400 bg-red-50 dark:bg-red-500/10" }[pruefung.e.bewertung]
+      : "border-zinc-300 bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-800/60";
+  return (
+    <div className="antwort-rein flex flex-col gap-2">
+      <div className="rounded-xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800/60">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">Deine Antwort</p>
+        <p className="whitespace-pre-wrap leading-relaxed">{eingabe}</p>
+      </div>
+      <div className={`rounded-xl border-l-4 p-3 text-sm leading-relaxed ${farbe}`} aria-live="polite">
+        {pruefung.status === "laeuft" ? (
+          <p className="flex items-center gap-2 text-zinc-500">
+            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-accent-400 border-t-transparent" /> KI prüft deine Antwort …
+          </p>
+        ) : pruefung.status === "fehler" ? (
+          <p className="text-zinc-600 dark:text-zinc-300">⚠️ {pruefung.fehler}</p>
+        ) : (
+          <>
+            <p className={`font-semibold ${{ richtig: "text-emerald-700 dark:text-emerald-300", teilweise: "text-amber-700 dark:text-amber-300", falsch: "text-red-700 dark:text-red-300" }[pruefung.e.bewertung]}`}>
+              KI: {BEWERTUNG_TEXT[pruefung.e.bewertung]}
+            </p>
+            {pruefung.e.feedback && <p className="mt-1 whitespace-pre-wrap">{pruefung.e.feedback}</p>}
+            {pruefung.e.fehlt && (
+              <p className="mt-2 whitespace-pre-wrap text-zinc-600 dark:text-zinc-300">
+                <span className="font-semibold">Gefehlt hat: </span>
+                {pruefung.e.fehlt}
+              </p>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

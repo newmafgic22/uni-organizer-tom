@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03a",
+    datum: "2026-12-03",
+    titel: "Antworten eintippen und von der KI prüfen lassen",
+    punkte: [
+      "✍️ Bei offenen Fragen gibt es jetzt ein Antwortfeld. Ganz freiwillig: Wer nicht tippen will, deckt die Lösung einfach wie bisher auf.",
+      "✨ Tippst du etwas ein und drückst „Antwort prüfen lassen“, schaut sich eine KI deine Antwort an und sagt dir, was gut war und was gefehlt hat.",
+      "✅ Die KI schlägt gewusst, teilweise oder nicht gewusst vor. Mit „Weiter“ (oder Leertaste) wird das übernommen, du kannst aber auch selbst anders wählen.",
+    ],
+  },
+  {
     id: "2026-12-02d",
     datum: "2026-12-02",
     titel: "Taschenrechner für Analysis",

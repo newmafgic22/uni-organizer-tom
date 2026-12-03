@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-03f",
+    id: "2026-12-03h",
     datum: "2026-12-03",
     titel: "Prüfungs-Simulation, Notenrechner, Lern-Timer und mehr",
     punkte: [
@@ -24,6 +24,30 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "🍅 Lern-Timer (unter Lernen): 25 Minuten konzentriert, dann Pause. Gibt XP, und der andere sieht, dass du gerade lernst.",
     ],
     link: { href: "/lernen/noten", label: "Zum Notenrechner" },
+  },
+  {
+    id: "2026-12-03g",
+    datum: "2026-12-03",
+    titel: "Münzen und Shop",
+    punkte: [
+      "🪙 Für je 10 XP gibt es eine Münze (zum Start 100 geschenkt). Im neuen Shop kaufst du Rahmen, Hintergründe, animierte Avatare, Namensfarben, App-Themes, Titel und Sticker.",
+      "🛡️ Serien-Schutz rettet deine Serie, wenn du gestern zu wenig geschafft hast.",
+      "✂️ Duell-Joker: 50:50, +15 Sekunden und doppelte Punkte. 🔥 Boss-Items machen Extra-Schaden.",
+      "🎲 Quizduelle mit Wette: Münzen setzen und optional einen echten Einsatz, z. B. einen Kaffee.",
+    ],
+    link: { href: "/shop", label: "Zum Shop" },
+  },
+  {
+    id: "2026-12-03f",
+    datum: "2026-12-03",
+    titel: "Karteikarten",
+    punkte: [
+      "🗂️ Neu unter Lernen: Karteikarten. Antippen dreht die Karte um, dann nach rechts wischen = gewusst, nach links = nochmal (am PC Leertaste und Pfeiltasten).",
+      "📖 Alle Fachbegriffe sind schon als Karten da. ✨ Dazu schreibt die App zu jedem Thema kurze Lernkarten, VWL zuerst.",
+      "✍️ Eigene Karten schreiben: die sieht auch dein Lernpartner, ändern kann sie nur, wer sie geschrieben hat.",
+      "📦 Lernkartei: Was sitzt, kommt seltener, was nicht sitzt, kommt gleich nochmal. Jede Karte zählt XP und fürs Tagesziel.",
+    ],
+    link: { href: "/lernen/karteikarten", label: "Zu den Karteikarten" },
   },
   {
     id: "2026-12-03e",

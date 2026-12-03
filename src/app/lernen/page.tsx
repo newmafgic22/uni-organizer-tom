@@ -100,6 +100,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
               ]}
             />
             <TimerKnopf faecher={faecher.map((f) => ({ id: f.id, name: kurz(f.name) }))} />
+            <Link href="/lernen/karteikarten" className="knopf-2">
+              🗂️ Karteikarten
+            </Link>
             <Link href="/lernen/glossar" className="knopf-2">
               Glossar
             </Link>
@@ -192,6 +195,11 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     <Link href={`/lernen/wiederholen?neu=1&kurs=${kid}`} className={`${fach ? "knopf-2" : "knopf"} !py-1.5`}>
                       Kurs üben
                     </Link>
+                    {fach && (
+                      <Link href={`/lernen/karteikarten?fach=${fach.id}`} className="knopf-2 !py-1.5">
+                        🗂️ Karteikarten
+                      </Link>
+                    )}
                     <Link href={`/lernen/probeklausur?kurs=${kid}`} className="knopf-2 !py-1.5">
                       Probeklausur
                     </Link>

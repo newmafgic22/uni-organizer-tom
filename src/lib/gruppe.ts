@@ -50,6 +50,8 @@ export type Extras = {
   challenges: number;
   /** zerschlagene Boss-Herzen */
   bossHerzen: number;
+  /** Tage mit Serien-Schutz (zählen für die Serie) */
+  schutz?: string[];
 };
 export const KEINE_EXTRAS: Extras = { nacht: 0, frueh: 0, perfekt: 0, blitz: 0, duelle: 0, bestesFach: 0, lernzeitBesterTag: 0, quizPerfekt: 0, challenges: 0, bossHerzen: 0 };
 
@@ -84,10 +86,11 @@ export type Platz = {
 };
 
 /** Tage in Folge mit mind. SERIE_MIN Fragen; heute zählt mit, sobald erreicht (sonst endet die Serie gestern) */
-export function lernSerie(fragenProTag: Map<string, number>, heute: string) {
+export function lernSerie(fragenProTag: Map<string, number>, heute: string, schutz: Set<string> = new Set()) {
   let n = 0;
-  let tag = (fragenProTag.get(heute) ?? 0) >= SERIE_MIN ? heute : plusTage(heute, -1);
-  while ((fragenProTag.get(tag) ?? 0) >= SERIE_MIN) {
+  const zaehlt = (t: string) => (fragenProTag.get(t) ?? 0) >= SERIE_MIN || schutz.has(t);
+  let tag = zaehlt(heute) ? heute : plusTage(heute, -1);
+  while (zaehlt(tag)) {
     n++;
     tag = plusTage(tag, -1);
   }
@@ -95,8 +98,8 @@ export function lernSerie(fragenProTag: Map<string, number>, heute: string) {
 }
 
 /** Längste Serie überhaupt */
-export function besteSerie(fragenProTag: Map<string, number>) {
-  const tage = [...fragenProTag].filter(([, n]) => n >= SERIE_MIN).map(([t]) => t).sort();
+export function besteSerie(fragenProTag: Map<string, number>, schutz: Set<string> = new Set()) {
+  const tage = [...new Set([...[...fragenProTag].filter(([, n]) => n >= SERIE_MIN).map(([t]) => t), ...schutz])].sort();
   let best = 0;
   let lauf = 0;
   let vorher = "";
@@ -137,7 +140,8 @@ export function rangliste(
     const fragenGesamt = meine.reduce((s, t) => s + fragenVon(t), 0);
     const punkteGesamt = meine.reduce((s, t) => s + t.richtig + t.teilweise / 2, 0);
     const quoteWoche = fragenWoche ? Math.round((punkteWoche / fragenWoche) * 100) : null;
-    const serie = lernSerie(proTag, heute);
+    const schutz = new Set(extras.get(m.id)?.schutz ?? []);
+    const serie = lernSerie(proTag, heute, schutz);
     const besterTag = Math.max(0, ...proTag.values());
     const s = siege.get(m.id) ?? 0;
     // je Woche (Montag bis Sonntag): Fragen, Treffer, Fächer
@@ -156,7 +160,7 @@ export function rangliste(
       besterTag,
       besteWoche: Math.max(0, ...[...wochen.values()].map((w) => w.fragen)),
       lernzeitBesterTagMin: Math.floor(e.lernzeitBesterTag / 60),
-      besteSerie: besteSerie(proTag),
+      besteSerie: besteSerie(proTag, schutz),
       nacht: e.nacht,
       frueh: e.frueh,
       scharfWochen: [...wochen.values()].filter((w) => w.fragen >= 50 && (w.punkte / w.fragen) * 100 >= 80).length,

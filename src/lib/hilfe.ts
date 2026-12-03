@@ -28,6 +28,12 @@ export const TOUR: HilfeSchritt[] = [
     link: { href: "/lernen/wiederholen", label: "Jetzt wiederholen" },
   },
   {
+    emoji: "🗂️",
+    titel: "Karteikarten",
+    text: "Fachbegriffe, kurze KI-Karten zu jedem Thema und eure eigenen Karten. Antippen (oder Leertaste) dreht um, dann rechts wischen = gewusst, links = nochmal. Die Lernkartei legt dir jede Karte im richtigen Abstand wieder vor, und jede Karte bringt XP.",
+    link: { href: "/lernen/karteikarten", label: "Zu den Karteikarten" },
+  },
+  {
     emoji: "⌨️",
     titel: "Schnell abfragen",
     text: "Am PC: Leertaste deckt auf, dann 1 = nicht gewusst, 2 = teilweise, 3 = gewusst (oder Pfeiltasten). Am iPad/Handy nach dem Aufdecken nach rechts wischen = gewusst, nach links = nicht gewusst. „Wo steht das?“ springt zur passenden Stelle in der Zusammenfassung, mit „Frage melden“ wird eine falsche Frage korrigiert.",

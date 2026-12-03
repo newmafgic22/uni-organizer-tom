@@ -4,7 +4,7 @@ import { stupsen } from "@/app/duell/spielActions";
 import { STUPSER } from "@/lib/spiel";
 
 /** Knopf „Anstupsen“ mit kleiner Auswahl an Nachrichten */
-export function Stupsen({ an, name }: { an: string; name: string }) {
+export function Stupsen({ an, name, sticker = {}, text }: { an: string; name: string; sticker?: Record<string, { emoji: string; text: string }>; text?: string }) {
   const [offen, setOffen] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const senden = async (art: string) => {
@@ -16,14 +16,21 @@ export function Stupsen({ an, name }: { an: string; name: string }) {
   return (
     <span className="relative inline-flex items-center gap-2">
       <button className="knopf-2 !py-1 !text-xs" onClick={() => setOffen((o) => !o)} aria-expanded={offen}>
-        👋 {name} anstupsen
+        {text ?? `👋 ${name} anstupsen`}
       </button>
       {info && <span className="text-xs text-zinc-500">{info}</span>}
       {offen && (
-        <span className="karte-rein absolute top-full left-0 z-30 mt-1 flex w-60 flex-col rounded-xl border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <span className="karte-rein absolute top-full left-0 z-30 mt-1 flex max-h-96 w-64 flex-col overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
           {Object.entries(STUPSER).map(([art, s]) => (
             <button key={art} onClick={() => senden(art)} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
               <span>{s.emoji}</span>
+              {s.text}
+            </button>
+          ))}
+          {Object.keys(sticker).length > 0 && <span className="px-2.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Deine Sticker</span>}
+          {Object.entries(sticker).map(([art, s]) => (
+            <button key={art} onClick={() => senden(art)} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
+              <span className="text-lg">{s.emoji}</span>
               {s.text}
             </button>
           ))}

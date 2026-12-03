@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
-import { Avatar, PERSONEN_FARBEN } from "@/components/Avatar";
+import { Avatar, NamensText, PERSONEN_FARBEN } from "@/components/Avatar";
 import { DuellStarten, FragenDuellKnopf, type KursWahl } from "@/components/DuellStarten";
 import { DuellKnoepfe } from "@/components/DuellKnoepfe";
 import { Stupsen } from "@/components/Stupsen";
@@ -14,6 +14,7 @@ import { anzeigeName, kurzTitel } from "@/lib/lernen";
 import { dauer } from "@/lib/fortschritt";
 import { fmtDatum } from "@/lib/zeit";
 import { quizKaestchen } from "@/lib/spiel";
+import { stickerVon } from "@/lib/shop";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,7 @@ export default async function DuellSeite() {
   const ichQuiz = quizHeute(user.id);
   const meineCh = st.challenges.proPerson.get(user.id) ?? [];
   const saison = st.saison;
+  const sticker = stickerVon(st.kaeufe, user.id);
   const saisonListe = saison ? [...mitglieder].sort((a, b) => (saison.punkte.get(b.id) ?? 0) - (saison.punkte.get(a.id) ?? 0)) : [];
 
   return (
@@ -80,6 +82,9 @@ export default async function DuellSeite() {
             <h1 className="seitentitel">Duell & Rangliste</h1>
             <p className="mt-1 text-sm text-zinc-500">Wer lernt mehr, wer weiß mehr? Die Wochenwertung startet jeden Montag neu.</p>
           </div>
+          <Link href="/shop" className="knopf-2 !py-1.5">
+            🪙 <b className="tabular-nums">{st.konten.get(user.id)?.frei ?? 0}</b> Münzen · Shop
+          </Link>
           <Link href="/profil" className="knopf-2 !py-1.5">
             <Avatar name={ich.name} farbe={farbe.get(ich.id)!} groesse={22} profil={profil(ich.id)} /> Mein Profil
           </Link>
@@ -94,7 +99,7 @@ export default async function DuellSeite() {
             </span>
           ))}
           {andere.map((m) => (
-            <Stupsen key={m.id} an={m.id} name={m.name} />
+            <Stupsen key={m.id} an={m.id} name={m.name} sticker={sticker} />
           ))}
         </div>
 
@@ -128,6 +133,9 @@ export default async function DuellSeite() {
                     <p className="text-sm text-zinc-500">
                       {d.titel} · {d.fragen.length} Fragen · {d.sekunden} s pro Frage
                     </p>
+                    {(!!d.einsatz || d.wette) && (
+                      <p className="text-sm font-medium text-amber-700 dark:text-amber-300">🎲 Wette: {[d.einsatz ? `${d.einsatz} 🪙` : "", d.wette ?? ""].filter(Boolean).join(" + ")}</p>
+                    )}
                   </div>
                   <DuellKnoepfe id={d.id} einladung={einladung} meins={d.von === user.id} spielen={meinStand < d.fragen.length || d.modus === "live"} />
                 </div>
@@ -246,7 +254,7 @@ export default async function DuellSeite() {
           })}
         </section>
 
-        <DuellStarten gegner={andere.map((m) => ({ id: m.id, name: m.name }))} kurse={kurse} />
+        <DuellStarten gegner={andere.map((m) => ({ id: m.id, name: m.name }))} kurse={kurse} muenzen={st.konten.get(user.id)?.frei ?? 0} />
 
         {/* Wochen-Rangliste */}
         <section className="flex flex-col gap-3">
@@ -260,7 +268,10 @@ export default async function DuellSeite() {
                   {i === 0 && p.xpWoche > 0 && <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-2xl">👑</span>}
                 </span>
                 <div className="relative min-w-0">
-                  <p className="font-semibold">{p.mitglied.ich ? `${p.mitglied.name} (du)` : p.mitglied.name}</p>
+                  <p className="font-semibold">
+                    <NamensText name={p.mitglied.name} profil={profil(p.mitglied.id)} />
+                    {p.mitglied.ich ? " (du)" : ""}
+                  </p>
                   <p className="text-3xl font-bold tabular-nums tracking-tight">
                     {p.xpWoche.toLocaleString("de-DE")} <span className="text-base font-semibold text-zinc-400">XP</span>
                   </p>

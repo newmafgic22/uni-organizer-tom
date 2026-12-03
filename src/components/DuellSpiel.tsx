@@ -7,6 +7,9 @@ import type { Karte } from "@/components/Abfrage";
 import { browserClient } from "@/lib/supabase/browser";
 import { ablehnen, alsHerausforderung, beitreten, bereit, duellStand, einloggen, revanche, selbstBewerten, weiter } from "@/app/duell/actions";
 import { eigenerStand, gewinner, livePhase, summe, WARTEN_NACH_FRIST_MS, type Bewertung, type Duell, type DuellAntwort } from "@/lib/duell";
+import { jokerEinsetzen } from "@/app/shop/actions";
+import { Stupsen } from "@/components/Stupsen";
+import { fuenfzigFuenfzig } from "@/lib/shop";
 
 type Person = { id: string; name: string; farbe: string };
 type Stand = { duell: Duell | null; antworten: DuellAntwort[]; jetzt: number };
@@ -15,7 +18,35 @@ const esc = (s: string) => (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;"
 const BEW_TEXT: Record<Bewertung, string> = { richtig: "✓ gewusst", teilweise: "~ teilweise", falsch: "✗ nicht gewusst" };
 const BEW_FARBE: Record<Bewertung, string> = { richtig: "text-emerald-600 dark:text-emerald-400", teilweise: "text-amber-600 dark:text-amber-400", falsch: "text-red-600 dark:text-red-400" };
 
-export function DuellSpiel({ start, karten, ich, gegner }: { start: Stand; karten: Karte[]; ich: Person; gegner: Person }) {
+const JOKER = [
+  { id: "joker-5050", emoji: "✂️", name: "50:50" },
+  { id: "joker-zeit", emoji: "⏳", name: "+15 s" },
+  { id: "joker-doppelt", emoji: "✖️", name: "Doppelt" },
+];
+
+export function DuellSpiel({
+  start,
+  karten,
+  ich,
+  gegner,
+  joker: jokerStart = {},
+  benutzt: benutztStart = [],
+  sticker = {},
+}: {
+  start: Stand;
+  karten: Karte[];
+  ich: Person;
+  gegner: Person;
+  /** Joker im Vorrat (Shop) */
+  joker?: Record<string, number>;
+  /** schon eingesetzt: "art:idx" */
+  benutzt?: string[];
+  /** gekaufte Sticker (für nach dem Duell) */
+  sticker?: Record<string, { emoji: string; text: string }>;
+}) {
+  const [jokerVorrat, setJokerVorrat] = useState(jokerStart);
+  const [benutzt, setBenutzt] = useState<string[]>(benutztStart);
+  const [jokerFehler, setJokerFehler] = useState<string | null>(null);
   const router = useRouter();
   const [stand, setStand] = useState<Stand>(start);
   const [versatz, setVersatz] = useState(start.jetzt - Date.now()); // Serverzeit − Gerätezeit
@@ -107,7 +138,18 @@ export function DuellSpiel({ start, karten, ich, gegner }: { start: Stand; karte
   useEffect(() => (setGewaehlt([]), setEingabe("")), [idx]);
 
   const frageStart = live ? (d?.frage_start ? Date.parse(d.frage_start) : 0) : lokalStart.idx === idx ? lokalStart.t + versatz : jetzt;
-  const frist = frageStart + (d?.sekunden ?? 30) * 1000;
+  const hatJoker = (art: string) => benutzt.includes(`${art}:${idx}`);
+  const frist = frageStart + ((d?.sekunden ?? 30) + (!live && hatJoker("joker-zeit") ? 15 : 0)) * 1000;
+  const gestrichen = mc && hatJoker("joker-5050") ? fuenfzigFuenfzig(k!.optionen!, idx) : [];
+  const joker = async (art: string) => {
+    if (!d) return;
+    setJokerFehler(null);
+    const r = await jokerEinsetzen(d.id, idx, art).catch(() => ({ ok: false, fehler: "Hat nicht geklappt." }));
+    if (!r.ok) return setJokerFehler(r.fehler ?? "Hat nicht geklappt.");
+    setBenutzt((b) => [...b, `${art}:${idx}`]);
+    setJokerVorrat((v) => ({ ...v, [art]: Math.max(0, (v[art] ?? 0) - 1) }));
+    if (art === "joker-5050") setGewaehlt((g) => g.filter((i) => !fuenfzigFuenfzig(k!.optionen!, idx).includes(i)));
+  };
   const rest = Math.max(0, frist - jetzt);
 
   const abschicken = useCallback(
@@ -211,7 +253,7 @@ export function DuellSpiel({ start, karten, ich, gegner }: { start: Stand; karte
         <div className="relative flex flex-col items-center px-1 text-center">
           <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">{live ? "📺 Live" : "📨 Herausforderung"}</span>
           <span className="text-sm font-medium">{phase === "ende" ? "Ende" : `Frage ${Math.min(idx + 1, n)}/${n}`}</span>
-          <span className="max-w-32 truncate text-xs text-zinc-500 sm:max-w-48">{d.titel}</span>
+          <span className="max-w-32 truncate text-xs text-zinc-500 sm:max-w-48">{d.titel}{d.einsatz ? ` · ${d.einsatz} 🪙` : ""}</span>
         </div>
         <Spieler p={gegner} punkte={punkteEr} rechts />
       </div>
@@ -265,6 +307,7 @@ export function DuellSpiel({ start, karten, ich, gegner }: { start: Stand; karte
             <div className="flex flex-col gap-2">
               {phase === "frage" && !meine && <p className="text-xs text-zinc-500">Alle richtigen Aussagen ankreuzen (eine oder mehrere).</p>}
               {k.optionen!.map((o, i) => {
+                if (phase === "frage" && gestrichen.includes(i)) return <div key={i} className="rounded-xl border-2 border-dashed border-zinc-200 p-3 text-sm text-zinc-400 line-through dark:border-zinc-700">✂️ gestrichen</div>;
                 const auf = phase === "aufloesung";
                 const an = meine?.gewaehlt ? meine.gewaehlt.includes(i) : gewaehlt.includes(i);
                 const erAn = !!seine?.gewaehlt?.includes(i);
@@ -315,6 +358,24 @@ export function DuellSpiel({ start, karten, ich, gegner }: { start: Stand; karte
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) (e.preventDefault(), abschicken());
               }}
             />
+          )}
+          {/* Joker aus dem Shop */}
+          {phase === "frage" && !meine && JOKER.some((j) => (jokerVorrat[j.id] ?? 0) > 0 || hatJoker(j.id)) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-zinc-500">Joker:</span>
+              {JOKER.filter((j) => !(j.id === "joker-zeit" && live) && !(j.id === "joker-5050" && !mc)).map((j) =>
+                hatJoker(j.id) ? (
+                  <span key={j.id} className="chip !bg-accent-100 !text-accent-800 dark:!bg-accent-500/20 dark:!text-accent-200">
+                    {j.emoji} {j.name} aktiv
+                  </span>
+                ) : (jokerVorrat[j.id] ?? 0) > 0 ? (
+                  <button key={j.id} className="chip hover:ring-2 hover:ring-accent-300" onClick={() => joker(j.id)}>
+                    {j.emoji} {j.name} <span className="text-[10px] opacity-70">×{jokerVorrat[j.id]}</span>
+                  </button>
+                ) : null,
+              )}
+              {jokerFehler && <span className="text-xs text-red-600">{jokerFehler}</span>}
+            </div>
           )}
           {/* Frage-Phase: einloggen */}
           {phase === "frage" &&
@@ -408,7 +469,7 @@ export function DuellSpiel({ start, karten, ich, gegner }: { start: Stand; karte
         </div>
       )}
 
-      {phase === "ende" && <Ende d={d} antworten={antworten} karten={karten} ich={ich} gegner={gegner} />}
+      {phase === "ende" && <Ende d={d} antworten={antworten} karten={karten} ich={ich} gegner={gegner} sticker={sticker} />}
 
       {phase === "vorbei" && (
         <div className="karte flex flex-col items-center gap-3 !py-10 text-center">
@@ -496,6 +557,11 @@ function Lobby({ d, ich, gegner, beitreten, herausforderung, abbrechen }: { d: D
           <p className="text-sm text-zinc-500">
             {d.titel} · {d.fragen.length} Fragen · {d.sekunden} s pro Frage
           </p>
+          {(!!d.einsatz || d.wette) && (
+            <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+              Wette: {[d.einsatz ? `${d.einsatz} 🪙` : "", d.wette ?? ""].filter(Boolean).join(" + ")}
+            </p>
+          )}
           <div className="flex gap-2">
             <button className="knopf !px-6 !py-3 text-base" onClick={beitreten}>
               Los geht&apos;s!
@@ -510,7 +576,7 @@ function Lobby({ d, ich, gegner, beitreten, herausforderung, abbrechen }: { d: D
   );
 }
 
-function Ende({ d, antworten, karten, ich, gegner }: { d: Duell; antworten: DuellAntwort[]; karten: Karte[]; ich: Person; gegner: Person }) {
+function Ende({ d, antworten, karten, ich, gegner, sticker }: { d: Duell; antworten: DuellAntwort[]; karten: Karte[]; ich: Person; gegner: Person; sticker: Record<string, { emoji: string; text: string }> }) {
   const router = useRouter();
   const [laeuft, setLaeuft] = useState(false);
   const g = gewinner(d, antworten);
@@ -538,6 +604,12 @@ function Ende({ d, antworten, karten, ich, gegner }: { d: Duell; antworten: Duel
           <span style={{ color: gegner.farbe }}>{b}</span>
         </p>
         <p className="text-sm text-zinc-500">{g === ich.id ? "Stark gespielt." : g ? "Revanche?" : "Gleichstand, das schreit nach Revanche."}</p>
+        {(!!d.einsatz || d.wette) && (
+          <div className="mt-1 flex flex-col items-center gap-1 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/30">
+            {!!d.einsatz && <span className="font-semibold">{!g ? `🪙 Wette unentschieden, jeder behält ${d.einsatz} Münzen` : g === ich.id ? `🪙 +${d.einsatz} Münzen gewonnen!` : `🪙 −${d.einsatz} Münzen an ${gegner.name}`}</span>}
+            {d.wette && <span>{!g ? `🤝 Keiner schuldet: ${d.wette}` : g === ich.id ? `🎁 ${gegner.name} schuldet dir: ${d.wette}` : `🎁 Du schuldest ${gegner.name}: ${d.wette}`}</span>}
+          </div>
+        )}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -578,6 +650,7 @@ function Ende({ d, antworten, karten, ich, gegner }: { d: Duell; antworten: Duel
         >
           🔁 Revanche
         </button>
+        <Stupsen an={gegner.id} name={gegner.name} sticker={sticker} text={Object.keys(sticker).length ? "😏 Sticker schicken" : `👋 ${gegner.name} was sagen`} />
         <Link href="/duell" className="knopf-2">
           Zur Rangliste
         </Link>

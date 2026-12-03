@@ -29,6 +29,7 @@ const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.
 const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
 const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.meta.url), "utf8");
 const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.url), "utf8");
+const PROMPT_KARTEN = readFileSync(new URL("./prompt-karten.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN = readFileSync(new URL("./prompt-grafiken.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN_PRUEFEN = readFileSync(new URL("./prompt-grafiken-pruefen.md", import.meta.url), "utf8");
 const GRAFIK_FORMAT = readFileSync(new URL("./grafik-format.md", import.meta.url), "utf8");
@@ -168,6 +169,44 @@ async function glossar(vorThemen) {
   }
 }
 await glossar(true);
+
+// Karteikarten: je fertigem Thema kurze Frage-Antwort-Karten (schnell und günstig, daher vor den Grafiken)
+let kartenRunden = 0;
+async function karteikarten(vorThemen) {
+  while (!limitErreicht && kartenRunden < 40 && Date.now() < ENDE) {
+    let thema;
+    try {
+      ({ thema } = await app({ aktion: "karten_holen", vor_themen: vorThemen }));
+    } catch (e) {
+      console.log("App nicht erreichbar:", e.message);
+      return;
+    }
+    if (!thema) return;
+    console.log(`\n🗂️ Karteikarten: ${thema.fach} – ${thema.titel}`);
+    const dir = join(process.cwd(), "arbeit", `karten-${thema.id}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "zusammenfassung.md"), thema.zusammenfassung);
+    writeFileSync(join(dir, "klausur.txt"), thema.klausur_info?.trim() || "Keine besonderen Infos zur Klausur bekannt.");
+    writeFileSync(join(dir, "fragen.txt"), (thema.katalog ?? []).map((f) => `- ${f}`).join("\n") || "(keine)");
+    writeFileSync(join(dir, "begriffe.txt"), (thema.begriffe ?? []).join("\n") || "(keine)");
+    const c = claude(PROMPT_KARTEN.replaceAll("{{FACH}}", thema.fach).replaceAll("{{TITEL}}", thema.titel), dir, "karten.json", "Read,Write,Edit", "30");
+    kartenRunden++;
+    if (c.limit) {
+      console.log("Abo-Limit erreicht.");
+      if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+      limitErreicht = true;
+      return;
+    }
+    try {
+      if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
+      const r = await app({ aktion: "karten_ergebnis", id: thema.id, karten: leseJson(join(dir, "karten.json")) });
+      console.log(`✓ ${r.karten} Karten`);
+    } catch (e) {
+      console.log("✗", e.message);
+    }
+  }
+}
+await karteikarten(true);
 
 // Grafiken: je fertigem Thema eine Runde „erstellen“ und eine unabhängige Runde „prüfen“ (Korrektheit vor Menge).
 // vorThemen: nur Themen, deren Klausur nicht später ist als die des nächsten wartenden Themas.
@@ -329,6 +368,7 @@ while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
 }
 // Fachbegriffe der übrigen Fächer (und der gerade fertig gewordenen Themen)
 await glossar(false);
+await karteikarten(false);
 await grafiken(false);
 
 // Gemeldete Fragen korrigieren (nach den neuen Themen, solange Zeit und Limit reichen)
@@ -372,4 +412,4 @@ while (!limitErreicht && korrigiert < 20 && Date.now() < ENDE) {
     break;
   }
 }
-console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${grafikRunden} Grafik-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);
+console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${kartenRunden} Karteikarten-Runde(n), ${grafikRunden} Grafik-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);

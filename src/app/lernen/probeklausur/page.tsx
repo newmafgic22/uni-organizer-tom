@@ -34,7 +34,8 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
         <h1 className="seitentitel">Probeklausur</h1>
         <p className="text-sm text-zinc-500">
           {anzeigeName(k.name)} · {liste.length} Fragen aus {themen.length} Themen · {minuten} Minuten{mcBevorzugt ? " · vor allem Multiple Choice wie in der Klausur" : ""}.
-          Offene Fragen bewertest du selbst ehrlich, MC wird automatisch bewertet. Bestanden ab 50 %.
+          Offene Fragen bewertest du selbst ehrlich, MC wird automatisch bewertet. Bestanden ab 50 %.{" "}
+          Für echte Klausurbedingungen mit Note: <Link href={`/lernen/simulation?kurs=${k.id}`} className="font-medium text-accent-600 hover:underline dark:text-accent-400">Prüfungs-Simulation</Link>.
         </p>
         {liste.length ? (
           <Abfrage

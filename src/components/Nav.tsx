@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DuellEinladung, useOffeneDuelle } from "@/components/DuellHinweis";
 import { ErfolgHinweise, useSpielHinweise } from "@/components/ErfolgHinweise";
+import { SimEinladung } from "@/components/LernHinweise";
 
 // Einfache Strich-Icons (24×24)
 const ICON: Record<string, string> = {
@@ -178,6 +179,7 @@ export function Nav() {
       {/* Handy: Abstand oben für die Statusleiste (Home-Bildschirm-App) */}
       <div className="h-[env(safe-area-inset-top)] sm:hidden print:hidden" />
       <DuellEinladung liste={offen} />
+      <SimEinladung />
       <ErfolgHinweise hinweise={spiel.hinweise} weg={spiel.weg} />
     </>
   );

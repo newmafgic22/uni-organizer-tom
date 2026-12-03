@@ -51,6 +51,74 @@ export function StelleKnopf({ themaId, frage, antwort, abschnitt }: { themaId: s
   );
 }
 
+/** „Erklär's mir einfacher“: KI erklärt das Thema hinter der Frage, in drei Stufen */
+export function ErklaerKnopf({ frage, antwort, optionen, themaId, abschnitt }: { frage: string; antwort: string; optionen?: string[]; themaId?: string; abschnitt?: string }) {
+  const [offen, setOffen] = useState(false);
+  const [stufe, setStufe] = useState<"einfach" | "beispiel" | "kind">("einfach");
+  const [cache, setCache] = useState<Record<string, string>>({});
+  const [laedt, setLaedt] = useState(false);
+  const [fehler, setFehler] = useState("");
+  useEffect(() => (setCache({}), setFehler("")), [frage, themaId]);
+  async function laden(s: typeof stufe) {
+    setStufe(s);
+    setOffen(true);
+    setFehler("");
+    if (cache[s]) return;
+    setLaedt(true);
+    try {
+      const r = await fetch("/api/erklaeren", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ frage, antwort, optionen, themaId, abschnitt, stufe: s }) });
+      const j = (await r.json().catch(() => ({}))) as { html?: string; fehler?: string };
+      if (j.html) setCache((c) => ({ ...c, [s]: j.html! }));
+      else setFehler(j.fehler ?? "Hat gerade nicht geklappt.");
+    } catch {
+      setFehler("Kein Internet?");
+    }
+    setLaedt(false);
+  }
+  const html = cache[stufe];
+  return (
+    <>
+      <button type="button" onClick={() => laden(stufe)} className="font-medium text-violet-600 hover:underline dark:text-violet-400">
+        🧑‍🏫 Erklär&apos;s mir einfacher
+      </button>
+      {offen && (
+        <Blatt onClose={() => setOffen(false)} titel="Einfacher erklärt" unter="Von der KI, auf Grundlage der Zusammenfassung">
+          <div className="mb-3 flex flex-wrap gap-2">
+            {(
+              [
+                ["einfach", "🙂 Einfacher"],
+                ["beispiel", "🛒 Mit Beispiel"],
+                ["kind", "🧸 Noch einfacher"],
+              ] as const
+            ).map(([s, l]) => (
+              <button key={s} type="button" onClick={() => laden(s)} className={`chip !py-1 ${stufe === s ? "!bg-violet-600 !text-white" : "hover:!bg-zinc-200 dark:hover:!bg-zinc-700"}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {laedt && !html ? (
+            <div className="flex animate-pulse flex-col gap-2" aria-busy>
+              <p className="text-sm text-zinc-500">Die KI überlegt …</p>
+              <div className="h-4 w-2/3 rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="h-4 w-full rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="h-4 w-5/6 rounded bg-zinc-200 dark:bg-zinc-800" />
+            </div>
+          ) : html ? (
+            <article className="prosa text-[0.95rem]" dangerouslySetInnerHTML={{ __html: html }} />
+          ) : (
+            <p className="text-sm text-red-600">{fehler || "Hat gerade nicht geklappt."}</p>
+          )}
+          {fehler && html === undefined && !laedt && (
+            <button type="button" className="knopf-2 mt-3 self-start !py-1.5" onClick={() => laden(stufe)}>
+              Nochmal versuchen
+            </button>
+          )}
+        </Blatt>
+      )}
+    </>
+  );
+}
+
 /** "Frage ist falsch oder unklar" melden */
 export function MeldenKnopf({ themaId, art, nr }: { themaId: string; art: "katalog" | "aufgabe"; nr: number }) {
   const [offen, setOffen] = useState(false);

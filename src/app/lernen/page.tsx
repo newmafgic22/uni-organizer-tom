@@ -103,6 +103,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
             <Link href="/lernen/fakten" className="knopf-2">
               Kurs-Fakten
             </Link>
+            <Link href="/lernen/noten" className="knopf-2">
+              Notenrechner
+            </Link>
             {schwach > 0 && (
               <Link href="/lernen/wiederholen?schwach=1" className="knopf-2 !border-red-300 !text-red-600 dark:!border-red-500/40 dark:!text-red-400">
                 Schwächen üben ({schwach})
@@ -187,6 +190,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     </Link>
                     <Link href={`/lernen/probeklausur?kurs=${kid}`} className="knopf-2 !py-1.5">
                       Probeklausur
+                    </Link>
+                    <Link href={`/lernen/simulation?kurs=${kid}`} className="knopf-2 !py-1.5">
+                      📝 Prüfungs-Simulation
                     </Link>
                     {liste.some((t) => t.art === "altklausur" && t.status === "fertig") && (
                       <Link href={`/lernen/altklausuren?kurs=${kid}`} className="knopf-2 !py-1.5">

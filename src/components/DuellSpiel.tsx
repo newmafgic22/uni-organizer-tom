@@ -195,8 +195,9 @@ export function DuellSpiel({ start, karten, ich, gegner }: { start: Stand; karte
   });
 
   // Punkte: live nur aufgelöste Fragen zählen, Herausforderung nur Fragen, die ich schon gespielt habe
-  const sichtbar = (a: DuellAntwort) => (live ? a.idx < idx || (a.idx === idx && phase === "aufloesung") || phase === "ende" : a.idx < meinStand || a.idx === idx);
-  const punkteIch = antworten.filter((a) => a.user_id === ich.id).reduce((s, a) => s + a.punkte, 0);
+  // (die aktuelle Frage erst nach der Auflösung, sonst verrät die Punktzahl das Ergebnis)
+  const sichtbar = (a: DuellAntwort) => phase === "ende" || phase === "warten" || a.idx < idx || (a.idx === idx && phase === "aufloesung");
+  const punkteIch = antworten.filter((a) => a.user_id === ich.id && sichtbar(a)).reduce((s, a) => s + a.punkte, 0);
   const punkteEr = antworten.filter((a) => a.user_id === gegner.id && sichtbar(a)).reduce((s, a) => s + a.punkte, 0);
 
   if (!d) return <p className="karte">Duell nicht gefunden.</p>;

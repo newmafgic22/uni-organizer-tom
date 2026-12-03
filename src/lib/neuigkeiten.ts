@@ -15,12 +15,13 @@ export const NEUIGKEITEN: Neuigkeit[] = [
   {
     id: "2026-12-03f",
     datum: "2026-12-03",
-    titel: "Prüfungs-Simulation, Notenrechner und Erklär's mir einfacher",
+    titel: "Prüfungs-Simulation, Notenrechner, Lern-Timer und mehr",
     punkte: [
       "📝 Prüfungs-Simulation: so lang wie die echte Klausur, keine Hilfen, die Zeit läuft. Danach korrigiert die KI deine offenen Antworten und du bekommst eine Note.",
       "👥 „Gemeinsam schreiben“: ihr schreibt dieselbe Simulation zur gleichen Zeit und seht danach, wer besser war.",
       "🎯 Notenrechner: Was brauchst du für deine Wunschnote? Mit Bonuspunkten und einer Prognose aus deinen Simulationen.",
       "🧑‍🏫 Unter jeder Frage: „Erklär's mir einfacher“. Die KI erklärt das Thema nochmal, auch mit Alltagsbeispiel.",
+      "🍅 Lern-Timer (unter Lernen): 25 Minuten konzentriert, dann Pause. Gibt XP, und der andere sieht, dass du gerade lernst.",
     ],
     link: { href: "/lernen/noten", label: "Zum Notenrechner" },
   },

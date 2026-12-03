@@ -19,6 +19,9 @@ import { fmtTag, plusTage, tagKey, tagStart, wochenStart } from "@/lib/zeit";
 
 export const dynamic = "force-dynamic";
 
+import { PartnerLernt } from "@/components/LernHinweise";
+import { ladeMitglieder } from "@/lib/gruppeDaten";
+
 export default async function Start() {
   const { supabase, user } = await requireUser();
   const heute = tagKey(new Date());
@@ -113,6 +116,7 @@ export default async function Start() {
           <p className="text-sm font-medium text-zinc-500">{fmtTag(heute)}</p>
           <h1 className="seitentitel">{gruss}, {vorname(user)}</h1>
         </header>
+        {user && <LerntGerade ichId={user.id} />}
         <Willkommen zeigen={tourZeigen} />
         <Neuigkeiten eintraege={neuigkeiten} />
         {anzahlQuellen === 0 && (
@@ -181,4 +185,12 @@ export default async function Start() {
       </main>
     </>
   );
+}
+
+/** „Fynn lernt gerade …“ (nur wenn es Mitglieder gibt) */
+async function LerntGerade({ ichId }: { ichId: string }) {
+  const { supabase } = await requireUser();
+  const m = await ladeMitglieder(supabase, ichId).catch(() => []);
+  if (m.length < 2) return null;
+  return <PartnerLernt personen={m.map((x) => ({ id: x.id, name: x.name }))} ichId={ichId} />;
 }

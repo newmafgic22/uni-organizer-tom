@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     stufe,
   });
   try {
-    const text = await kiFragen(prompt, (t) => (t.trim().length > 20 ? t.trim() : null), { temperatur: 0.5, maxTokens: 1500 });
+    const text = await kiFragen(prompt, (t) => (t.trim().length > 20 ? t.trim() : null), { temperatur: 0.5, maxTokens: 1500, schnell: true });
     return NextResponse.json({ html: markdown(text.replace(/^#+\s.*$/gm, "")) });
   } catch (e) {
     return NextResponse.json({ fehler: (e as KiFehler).message }, { status: 502 });

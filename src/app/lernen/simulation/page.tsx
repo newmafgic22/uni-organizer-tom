@@ -12,6 +12,7 @@ import { simUmfang } from "@/lib/simulation";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { SimEinladen } from "@/components/SimEinladen";
+import { fachVon, ladeFaecher } from "@/lib/gliederung";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,9 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kursId).maybeSingle();
   if (!k) notFound();
   const fach = anzeigeName(k.name);
-  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").eq("course_id", kursId).eq("status", "fertig");
+  // alle Kurse des Fachs (Vorlesung + Übung)
+  const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kursId)?.kursIds ?? [kursId];
+  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").in("course_id", fachKurse).eq("status", "fertig");
   const themen = (data ?? []).map((t) => ({ id: t.id as string, titel: kurzTitel(t.titel), katalog: (t.katalog ?? []) as KatalogFrage[]}));
 
   // echte Klausurdauer: Portal2-Anmeldung, sonst Steckbrief

@@ -8,6 +8,7 @@ import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
 import { pruefeKiKarten } from "@/lib/karteikarten";
+import { hatFormeln, pruefeFormeln } from "@/lib/formeln";
 import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
 import { anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
@@ -52,7 +53,8 @@ export async function POST(req: NextRequest) {
     const glossar = await offeneGlossarThemen(db).then((x) => x.length).catch(() => 0);
     const grafiken = await offeneGrafikThemen(db).then((x) => x.length).catch(() => 0);
     const karten = await offeneKartenThemen(db).then((x) => x.length).catch(() => 0);
-    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten });
+    const formeln = await offeneFormeln(db).then((x) => x.length).catch(() => 0);
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten + formeln, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten, formeln });
   }
 
   if (body?.aktion === "holen") {
@@ -198,6 +200,45 @@ export async function POST(req: NextRequest) {
       const { error } = await db.from("courses").update({ gliederung: g, gliederung_at: new Date().toISOString() }).eq("id", id);
       if (error) throw new Error(error.message);
       return NextResponse.json({ ok: true, kapitel: g.kapitel.length });
+    } catch (e) {
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
+  if (body?.aktion === "formeln_holen") {
+    // ein Fach mit Rechenstoff ohne (aktuelle) Formelsammlung, in Klausur-Reihenfolge
+    const f = (await offeneFormeln(db).catch(() => []))[0];
+    if (!f) return NextResponse.json({ fach: null });
+    await db.from("courses").update({ formeln_versuch: new Date().toISOString() }).eq("id", f.id);
+    const { data: ks } = await db.from("courses").select("klausur_info").in("id", f.kursIds);
+    const { data: ts } = await db.from("lernthemen").select("id, titel, zusammenfassung").in("id", f.themen);
+    const { data: alt } = await db.from("lernthemen").select("titel, katalog").in("course_id", f.kursIds).eq("art", "altklausur").eq("status", "fertig").limit(40);
+    const themen = (ts ?? [])
+      .map((t) => ({ id: t.id, titel: schoenerTitel(t.titel, t.zusammenfassung), zusammenfassung: t.zusammenfassung ?? "" }))
+      .sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
+    // aus Altklausuren nur Rechenaufgaben (mit Rechenweg oder Zahlen in der Lösung)
+    const altklausuren = (alt ?? [])
+      .map((a) => ({
+        titel: a.titel as string,
+        aufgaben: ((a.katalog ?? []) as KatalogFrage[])
+          .filter((k) => k.schritte?.length || /\d+[,.]\d|=/.test(k.antwort))
+          .map((k) => `### ${k.quelle ?? "Aufgabe"}\n${k.frage}\n\n**Lösung:** ${k.antwort}${k.schritte?.length ? `\n${k.schritte.map((x, i) => `${i + 1}. ${x}`).join("\n")}` : ""}`),
+      }))
+      .filter((a) => a.aufgaben.length);
+    return NextResponse.json({ fach: { id: f.id, name: f.name, klausur_info: (ks ?? []).map((k) => k.klausur_info).filter(Boolean).join("\n\n"), themen, altklausuren } });
+  }
+
+  if (body?.aktion === "formeln_ergebnis") {
+    try {
+      const id = String(body.id);
+      const { data: k } = await db.from("courses").select("id, user_id").eq("id", id).single();
+      if (!k) throw new Error("Fach nicht gefunden");
+      const { data: ts } = await db.from("lernthemen").select("id").eq("user_id", k.user_id);
+      const f = pruefeFormeln(body.formeln, new Set((ts ?? []).map((t) => t.id as string)));
+      if (!f) throw new Error("Formelsammlung ungültig");
+      const { error } = await db.from("courses").update({ formeln: f, formeln_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, formeln: f.gruppen.reduce((a, g) => a + g.formeln.length, 0) });
     } catch (e) {
       return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
     }
@@ -489,6 +530,35 @@ async function offeneGliederungen(db: ReturnType<typeof createAdminClient>, alle
     }
   }
   return ergebnis.sort((a, b) => a.klausur.localeCompare(b.klausur));
+}
+
+/**
+ * Fächer mit Rechenstoff (VWL, Analysis, QM), die noch keine Formelsammlung haben oder bei denen seitdem neue Themen fertig wurden.
+ * Keine Vorlesung mehr in der Warteschlange; nach einem Fehler frühestens 6 Stunden später. Reihenfolge: Klausurtermin.
+ */
+async function offeneFormeln(db: ReturnType<typeof createAdminClient>) {
+  const { data: kurse, error } = await db.from("courses").select("id, user_id, name, formeln_at, formeln_versuch");
+  if (error) throw new Error(error.message); // Migration 0023 fehlt noch
+  const { data: themen } = await db.from("lernthemen").select("id, titel, course_id, status, art, klausur_am, fertig_at").neq("art", "altklausur");
+  const out: { id: string; name: string; kursIds: string[]; themen: string[]; klausur: string }[] = [];
+  const grenze = Date.now() - 6 * 3600_000;
+  for (const u of new Set((kurse ?? []).map((k) => k.user_id))) {
+    const ks = (kurse ?? []).filter((k) => k.user_id === u);
+    const ts = (themen ?? []).filter((t) => ks.some((k) => k.id === t.course_id));
+    for (const f of faecherBauen(ks, ts.filter((t) => t.status === "fertig"))) {
+      if (!hatFormeln(f.name)) continue;
+      const eigene = ts.filter((t) => f.kursIds.includes(t.course_id));
+      const fertig = eigene.filter((t) => t.status === "fertig");
+      if (fertig.length < 2 || eigene.some((t) => t.status === "wartet" || t.status === "laeuft")) continue;
+      const k = ks.find((x) => x.id === f.id)!;
+      const erledigt = k.formeln_at ? new Date(k.formeln_at).getTime() : 0;
+      const neuestes = Math.max(...fertig.map((t) => (t.fertig_at ? new Date(t.fertig_at).getTime() : 0)));
+      if (erledigt && erledigt >= neuestes) continue;
+      if (k.formeln_versuch && new Date(k.formeln_versuch).getTime() > Math.max(grenze, erledigt)) continue;
+      out.push({ id: f.id, name: f.name, kursIds: f.kursIds, themen: fertig.map((t) => t.id), klausur: eigene.map((t) => t.klausur_am).filter(Boolean).sort()[0] ?? "9999" });
+    }
+  }
+  return out.sort((a, b) => a.klausur.localeCompare(b.klausur));
 }
 
 /**

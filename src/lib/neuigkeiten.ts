@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03i",
+    datum: "2026-12-03",
+    titel: "Formelsammlung und Rechentrainer",
+    punkte: [
+      "∑ Formelsammlung für VWL, Analysis und QM: jede Formel mit Bedeutung der Zeichen, wann man sie braucht, typischen Fallen und einem Rechenbeispiel. Sie wird gerade aus euren Zusammenfassungen und Altklausuren erstellt, VWL zuerst.",
+      "🧮 Rechentrainer: Rechenweg Zeile für Zeile eintippen, die KI prüft jeden Schritt und sagt dir, wo der Fehler steckt. Mit 💡 deckst du die Musterlösung Schritt für Schritt auf.",
+      "🎲 „Neue Zahlen“: dieselbe Aufgabe nochmal mit anderen Zahlen, so oft du willst.",
+      "📝 Prüfungs-Simulation und Probeklausur nehmen jetzt auch die Fragen aus der Übung dazu (z. B. WiPäd).",
+    ],
+    link: { href: "/lernen/formeln", label: "Zur Formelsammlung" },
+  },
+  {
     id: "2026-12-03h",
     datum: "2026-12-03",
     titel: "Prüfungs-Simulation, Notenrechner, Lern-Timer und mehr",

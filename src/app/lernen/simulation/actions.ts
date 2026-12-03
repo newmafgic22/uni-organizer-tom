@@ -4,6 +4,7 @@ import { simErgebnis, simXp, type SimBewertung } from "@/lib/simulation";
 import { noteText } from "@/lib/noten";
 import { probeAuswahl } from "@/lib/probeklausur";
 import type { KatalogFrage } from "@/lib/lernen";
+import { fachVon, ladeFaecher } from "@/lib/gliederung";
 
 export type SimDetail = { t: string; n: number; art: "katalog" | "aufgabe"; afb: number; b: SimBewertung; max: number };
 
@@ -59,7 +60,8 @@ export async function rundeAnlegen(kursId: string, anzahl: number, minuten: numb
   if (!user) return { fehler: "nicht angemeldet" };
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kursId).maybeSingle();
   if (!k) return { fehler: "Kurs nicht gefunden" };
-  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").eq("course_id", kursId).eq("status", "fertig");
+  const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kursId)?.kursIds ?? [kursId];
+  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").in("course_id", fachKurse).eq("status", "fertig");
   const themen = (data ?? []).map((t) => ({ id: t.id as string, titel: t.titel as string, katalog: (t.katalog ?? []) as KatalogFrage[] }));
   const { karten } = probeAuswahl(themen, k.klausur_info ?? "", Math.min(60, Math.max(5, anzahl)));
   if (!karten.length) return { fehler: "Keine Fragen" };

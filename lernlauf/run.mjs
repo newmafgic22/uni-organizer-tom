@@ -29,6 +29,7 @@ const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.
 const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
 const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.meta.url), "utf8");
 const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.url), "utf8");
+const PROMPT_FORMELN = readFileSync(new URL("./prompt-formeln.md", import.meta.url), "utf8");
 const PROMPT_KARTEN = readFileSync(new URL("./prompt-karten.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN = readFileSync(new URL("./prompt-grafiken.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN_PRUEFEN = readFileSync(new URL("./prompt-grafiken-pruefen.md", import.meta.url), "utf8");
@@ -122,6 +123,47 @@ while (gegliedert < 6 && Date.now() < ENDE) {
     const r = await app({ aktion: "gliederung_ergebnis", id: fach.id, gliederung: leseJson(join(dir, "gliederung.json")) });
     gegliedert++;
     console.log(`✓ ${r.kapitel} Kapitel`);
+  } catch (e) {
+    console.log("✗", e.message);
+  }
+}
+
+// Formelsammlung je Fach mit Rechenstoff (VWL, Analysis, QM): Formeln mit Beispiel und Übungsaufgabe
+let formelRunden = 0;
+while (!limitErreicht && formelRunden < 4 && Date.now() < ENDE) {
+  let fach;
+  try {
+    ({ fach } = await app({ aktion: "formeln_holen" }));
+  } catch (e) {
+    console.log("App nicht erreichbar:", e.message);
+    break;
+  }
+  if (!fach) break;
+  formelRunden++;
+  console.log(`\n∑ Formelsammlung: ${fach.name} (${fach.themen.length} Themen, ${fach.altklausuren.length} Altklausuren)`);
+  const dir = join(process.cwd(), "arbeit", `formeln-${fach.id}`);
+  mkdirSync(join(dir, "themen"), { recursive: true });
+  mkdirSync(join(dir, "altklausur"), { recursive: true });
+  const liste = [];
+  for (const [i, t] of fach.themen.entries()) {
+    const datei = `themen/${String(i + 1).padStart(2, "0")}.md`;
+    writeFileSync(join(dir, datei), t.zusammenfassung);
+    liste.push(`- \`${t.id}\` – ${t.titel} → \`${datei}\``);
+  }
+  writeFileSync(join(dir, "themen.txt"), liste.join("\n"));
+  for (const [i, a] of fach.altklausuren.entries()) writeFileSync(join(dir, `altklausur/${String(i + 1).padStart(2, "0")}.md`), `# ${a.titel}\n\n${a.aufgaben.join("\n\n")}`);
+  writeFileSync(join(dir, "klausur.txt"), fach.klausur_info?.trim() || "Keine besonderen Infos zur Klausur bekannt.");
+  const c = claude(PROMPT_FORMELN.replaceAll("{{FACH}}", fach.name), dir, "formeln.json", "Read,Write,Edit", "80");
+  if (c.limit) {
+    console.log("Abo-Limit erreicht.");
+    if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+    limitErreicht = true;
+    break;
+  }
+  try {
+    if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
+    const r = await app({ aktion: "formeln_ergebnis", id: fach.id, formeln: leseJson(join(dir, "formeln.json")) });
+    console.log(`✓ ${r.formeln} Formeln`);
   } catch (e) {
     console.log("✗", e.message);
   }
@@ -412,4 +454,4 @@ while (!limitErreicht && korrigiert < 20 && Date.now() < ENDE) {
     break;
   }
 }
-console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${kartenRunden} Karteikarten-Runde(n), ${grafikRunden} Grafik-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);
+console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${kartenRunden} Karteikarten-Runde(n), ${formelRunden} Formelsammlung(en), ${grafikRunden} Grafik-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);

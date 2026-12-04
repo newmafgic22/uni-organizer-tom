@@ -15,6 +15,7 @@ import { altklausurTermine, istUebungsTitel } from "@/lib/altklausur";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { hatFormeln } from "@/lib/formeln";
+import { hatSpickzettel } from "@/lib/spickzettel";
 import { PartnerLernt, TimerKnopf } from "@/components/LernHinweise";
 
 export const dynamic = "force-dynamic";
@@ -104,6 +105,7 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                   `/lernen/mindmap?kurs=${f.id}`,
                   `/lernen/karteikarten?fach=${f.id}`,
                   ...(hatFormeln(f.name) ? [`/lernen/formeln?kurs=${f.id}`] : []),
+                  ...(hatSpickzettel(f.name) ? [`/lernen/spickzettel?kurs=${f.id}`] : []),
                 ]),
                 ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
               ]}

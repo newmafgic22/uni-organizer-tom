@@ -36,7 +36,7 @@ Regeln:
 - 3–10 Gruppen in Vorlesungsreihenfolge, insgesamt meist 15–60 Formeln. Jede Formel nur einmal.
 - `formel`: reines LaTeX ohne `$` (in JSON doppelte Backslashes). Lieber die Schreibweise der Vorlesung.
 - `zeichen`, `wann`, `falle`, Schritte: Deutsch, kurz, Markdown erlaubt, Formeln darin in `$...$`.
-- `beispiel` und `uebung` bei jeder Formel, mit der man rechnen kann (bei reinen Regeln/Definitionen ohne Rechnung weglassen). Zahlen so wählen, dass man sie **ohne programmierbaren Taschenrechner** rechnen kann. Rechne jedes Ergebnis zweimal nach, es muss stimmen.
+- `beispiel` und `uebung` bei jeder Formel, mit der man rechnen kann (bei reinen Regeln/Definitionen ohne Rechnung weglassen). Zahlen so wählen, dass man sie **ohne programmierbaren Taschenrechner** rechnen kann. Steht in `klausur.txt`, dass gar kein Taschenrechner erlaubt ist, dann nur Zahlen, die im Kopf oder schriftlich aufgehen (glatte Zwischenergebnisse, einfache Brüche). Rechne jedes Ergebnis zweimal nach, es muss stimmen.
 - `uebung` soll wie eine Klausuraufgabe sein (bei VWL wie die Rechenaufgaben mit Zahl ins Lösungsfeld).
 - `thema` ist eine exakte ID aus `themen.txt` (das Thema, in dem die Formel vorkommt), sonst weglassen.
 

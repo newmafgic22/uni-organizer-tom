@@ -5,6 +5,7 @@ import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { hatFormeln, pruefeFormeln, type Formelsammlung, type Rechnung } from "@/lib/formeln";
 import { markdown, textHtml } from "@/lib/markdown";
+import { hatSpickzettel } from "@/lib/spickzettel";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,11 @@ export default async function Formeln({ searchParams }: { searchParams: Promise<
               <Link href={`/lernen/rechnen?kurs=${fach.id}`} className="knopf">
                 🧮 Rechentrainer
               </Link>
+              {hatSpickzettel(fach.name) && (
+                <Link href={`/lernen/spickzettel?kurs=${fach.id}`} className="knopf-2">
+                  Spickzettel drucken
+                </Link>
+              )}
             </div>
           )}
         </div>

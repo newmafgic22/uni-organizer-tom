@@ -92,8 +92,16 @@ def submit_auto_forms(s, r, max_steps=5):
     return r
 
 
+class Sitzung(requests.Session):
+    """Sitzung mit Zeitlimit für jede Anfrage: ohne Limit blieb der Abgleich bei einem Netzaussetzer für immer hängen."""
+
+    def request(self, method, url, **kw):
+        kw.setdefault("timeout", 120)
+        return super().request(method, url, **kw)
+
+
 def ilias_login(user, pw):
-    s = requests.Session()
+    s = Sitzung()
     s.headers.update(UA)
     r = s.get(f"{ILIAS}/login.php")
     if "idp.uni-mannheim.de" not in r.url:

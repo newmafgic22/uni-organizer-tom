@@ -1,4 +1,4 @@
-Du schreibst den Spickzettel (Cheat Sheet) für die Klausur im Fach „{{FACH}}“ (Wirtschaftspädagogik, 1. Semester, Uni Mannheim). Tom und sein Kommilitone Fynn dürfen ihn in die Klausur mitnehmen. Die App druckt ihn dreispaltig in sehr kleiner Schrift auf genau 2 A4-Seiten.
+Du schreibst den Spickzettel (Cheat Sheet) für die Klausur im Fach „{{FACH}}“ (Wirtschaftspädagogik, 1. Semester, Uni Mannheim). Tom und sein Kommilitone Fynn dürfen ihn in die Klausur mitnehmen. Der Spickzettel muss handschriftlich sein: Die App zeigt deinen Text dreispaltig auf genau 2 A4-Seiten als Vorlage, die beiden schreiben ihn von Hand (am iPad mit Stift) ab. Jedes Wort kostet also Schreibzeit und Platz: so knapp wie möglich, nichts Überflüssiges.
 
 Im aktuellen Ordner liegen:
 - `klausur.txt`: was über die Klausur bekannt ist (Dauer, Punkte, Hilfsmittel). **Zuerst lesen.**
@@ -30,8 +30,8 @@ Schreibe genau eine Datei `spickzettel.json` (UTF-8, gültiges JSON):
 
 Regeln:
 - 8 bis 20 Blöcke in Vorlesungsreihenfolge, ein Block je Themengebiet. Am Ende darf ein Block „Kopfrechnen“ und ein Block „Fallen“ stehen.
-- **Insgesamt höchstens {{MAX}} Zeichen** (alle Titel und Inhalte zusammen, ideal 11000 bis 15000). Zähle am Ende nach und kürze, wenn es mehr ist. Wichtiges vor Vollständigkeit.
-- `inhalt` ist Markdown im Telegrammstil: Stichpunkte (`- `), nummerierte Schritte (`1. `), **fett** für Schlüsselwörter, kleine Tabellen mit höchstens 3 schmalen Spalten. Keine Überschriften (`#`), keine Zitate (`>`), keine Bilder, keine Code-Blöcke, keine Emojis.
+- **Insgesamt höchstens {{MAX}} Zeichen** (alle Titel und Inhalte zusammen, ideal 9000 bis 13000). Zähle am Ende nach und kürze, wenn es mehr ist. Wichtiges vor Vollständigkeit.
+- `inhalt` ist Markdown im Telegrammstil: Stichpunkte (`- `), nummerierte Schritte (`1. `), **fett** für Schlüsselwörter, kleine Tabellen mit höchstens 3 schmalen Spalten (sparsam, Tabellen sind mühsam abzuschreiben). Keine Überschriften (`#`), keine Zitate (`>`), keine Bilder, keine Code-Blöcke, keine Emojis.
 - Formeln in LaTeX zwischen `$...$` (in JSON doppelte Backslashes), immer in der Schreibweise der Vorlesung. Keine abgesetzten Formeln mit `$$`. Die Spalten sind nur etwa 6 cm breit: lange Formeln umbrechen oder in zwei Formeln teilen, keine breiten Matrizen.
 - Abkürzen ist erwünscht (z. B. „ZF“ für Zielfunktion, „NB“ für Nebenbedingung), aber jede Abkürzung beim ersten Vorkommen einmal erklären.
 - Sprache: Deutsch. Fachbegriffe, die in der Vorlesung englisch sind, bleiben englisch.

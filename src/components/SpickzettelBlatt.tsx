@@ -18,6 +18,8 @@ export function SpickzettelBlatt({ bloecke, seiten, kursId, fach }: { bloecke: B
   const ziel = useRef<HTMLDivElement>(null);
   const [aus, setAus] = useState<number[]>([]);
   const [geladen, setGeladen] = useState(false);
+  // leeres Spaltenraster zum Beschreiben am iPad (der Spickzettel muss handschriftlich sein)
+  const [leer, setLeer] = useState(false);
   const [stand, setStand] = useState<{ pt: number; seiten: number; passt: boolean } | null>(null);
   const schluessel = `spickzettel-aus-${kursId}`;
 
@@ -42,6 +44,28 @@ export function SpickzettelBlatt({ bloecke, seiten, kursId, fach }: { bloecke: B
     const z = ziel.current;
     if (!q || !z || !geladen) return;
     let abgebrochen = false;
+
+    if (leer) {
+      // nur das Raster: gleiche Seiten und Spalten, aber ohne Inhalt
+      z.replaceChildren();
+      for (let s = 0; s < seiten; s++) {
+        const seite = document.createElement("section");
+        seite.className = "spick-seite spick-leer";
+        const kopf = document.createElement("div");
+        kopf.className = "spick-kopf";
+        seite.appendChild(kopf);
+        const reihe = document.createElement("div");
+        reihe.className = "spick-spalten";
+        for (let c = 0; c < SPALTEN; c++) {
+          const sp = document.createElement("div");
+          sp.className = "spick-spalte";
+          reihe.appendChild(sp);
+        }
+        seite.appendChild(reihe);
+        z.appendChild(seite);
+      }
+      return;
+    }
 
     // Stücke in die Messfläche legen; das stößt auch das Laden der Formel-Schriften an
     const stuecke: { el: HTMLElement; kopf: boolean }[] = [];
@@ -138,14 +162,16 @@ export function SpickzettelBlatt({ bloecke, seiten, kursId, fach }: { bloecke: B
     return () => {
       abgebrochen = true;
     };
-  }, [bloecke, aus, geladen, seiten, fach]);
+  }, [bloecke, aus, geladen, seiten, fach, leer]);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="karte flex flex-col gap-3 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
-            {stand ? (
+            {leer ? (
+              "Leeres Blatt mit drei Spalten: als PDF speichern, am iPad in deiner Notizen-App öffnen und von Hand beschreiben."
+            ) : stand ? (
               stand.passt ? (
                 <>
                   Passt auf {stand.seiten} Seiten in Schriftgröße <b>{stand.pt.toLocaleString("de-DE")} pt</b>.
@@ -158,11 +184,16 @@ export function SpickzettelBlatt({ bloecke, seiten, kursId, fach }: { bloecke: B
               "Wird gesetzt …"
             )}
           </p>
-          <button onClick={() => window.print()} className="knopf">
-            Als PDF speichern / drucken
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setLeer(!leer)} className="knopf-2" aria-pressed={leer}>
+              {leer ? "Vorlage mit Inhalt zeigen" : "Leeres Raster zeigen"}
+            </button>
+            <button onClick={() => window.print()} className="knopf">
+              {leer ? "Raster als PDF speichern" : "Vorlage als PDF speichern"}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className={`flex flex-wrap gap-2 ${leer ? "hidden" : ""}`}>
           {bloecke.map((b, i) => {
             const an = !aus.includes(i);
             return (

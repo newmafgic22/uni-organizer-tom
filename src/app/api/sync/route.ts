@@ -1,3 +1,4 @@
+import { altklausurTermine } from "@/lib/altklausur";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
@@ -199,11 +200,21 @@ async function autoEinreihen(db: ReturnType<typeof createAdminClient>, userId: s
     .catch(() => []);
   let n = 0;
   for (const k of kurse) {
-    const { data: mats } = await db.from("materials").select("id, course_id, dateiname, hat_text").eq("course_id", k.id).limit(1000);
+    const { data: mats } = await db.from("materials").select("id, course_id, ordner, dateiname, hat_text").eq("course_id", k.id).limit(1000);
     const { data: lt } = await db.from("lernthemen").select("material_id").eq("course_id", k.id);
     const vorhanden = new Set((lt ?? []).map((t) => t.material_id));
     const offen = (mats ?? []).filter((m) => lohntThema(m) && !vorhanden.has(m.id));
-    n += await themenAnlegen(db, userId, offen, klausurFuer(k.name, klausuren)?.start.toISOString() ?? null);
+    const klausurAm = klausurFuer(k.name, klausuren)?.start.toISOString() ?? null;
+    n += await themenAnlegen(db, userId, offen, klausurAm);
+    // neue Altklausuren (z. B. aus einem entpackten Archiv) gleich mit einreihen: je Termin ein Thema
+    const alt = altklausurTermine((mats ?? []).filter((m) => m.hat_text)).filter((t) => !vorhanden.has(t.haupt.id));
+    if (alt.length) {
+      const { error } = await db.from("lernthemen").upsert(
+        alt.map((t) => ({ user_id: userId, material_id: t.haupt.id, course_id: k.id, titel: t.titel, klausur_am: klausurAm, art: "altklausur" })),
+        { onConflict: "user_id,material_id", ignoreDuplicates: true },
+      );
+      if (!error) n += alt.length;
+    }
   }
   return n;
 }

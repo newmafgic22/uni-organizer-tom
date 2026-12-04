@@ -77,3 +77,10 @@ test("Übungsblätter nach Nummer gruppieren, Lösung ist Partner", () => {
   assert.equal(istUebungsTitel("Altklausur 2019 T1"), false);
   assert.equal(istUebungsTitel("Übung 04 – Curriculare Bedingungen"), false);
 });
+
+test("QM: Ordner „Zusatzmaterial & Altklausuren“ enthält echte Altklausuren", async () => {
+  const { istAltklausur } = await import("../src/lib/altklausur.ts");
+  assert.equal(istAltklausur({ ordner: "Dateien/Zusatzmaterial & Altklausuren/Altklausuren", dateiname: "Klausur_QM_2024_T1.pdf" }), true);
+  assert.equal(istAltklausur({ ordner: "Zusatzmaterial (Literatur usw. - nicht klausurrelevant)", dateiname: "Klausur_Text.pdf" }), false);
+  assert.equal(istAltklausur({ ordner: "Zusatzmaterial", dateiname: "Klausurtipps.pdf" }), false);
+});

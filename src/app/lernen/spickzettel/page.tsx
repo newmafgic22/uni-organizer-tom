@@ -34,7 +34,7 @@ export default async function SpickzettelSeite({ searchParams }: { searchParams:
         <div className="print:hidden">
           <h1 className="seitentitel">Spickzettel{fach ? ` ${kurz(fach.name)}` : ""}</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Ein fertiger Vorschlag für deinen Spickzettel, aus den Zusammenfassungen, der Formelsammlung und den Übungsaufgaben. {regel?.regel}
+            Eine fertige Vorlage zum Abschreiben für deinen Spickzettel, aus den Zusammenfassungen, der Formelsammlung und den Übungsaufgaben. {regel?.regel}
           </p>
         </div>
 
@@ -57,9 +57,16 @@ export default async function SpickzettelSeite({ searchParams }: { searchParams:
           </p>
         ) : (
           <>
-            <p className="kasten kasten-warnung !m-0 text-sm print:hidden">
-              Prüfe vor der Klausur in den Folien oder im Forum, ob der Spickzettel gedruckt sein darf oder von Hand geschrieben sein muss. Wenn er handschriftlich sein muss, nimm diesen Vorschlag als Vorlage zum Abschreiben.
-            </p>
+            <div className="karte flex flex-col gap-2 text-sm print:hidden">
+              <p className="font-semibold">Der Spickzettel muss handschriftlich sein. Am iPad schreiben und dann ausdrucken ist erlaubt.</p>
+              <ol className="list-decimal pl-5 text-zinc-600 dark:text-zinc-300">
+                <li>Blende unten Blöcke aus, die du sicher kannst. Was übrig bleibt, schreibst du ab.</li>
+                <li>Speichere das leere Raster als PDF und öffne es am iPad in deiner Notizen-App (zum Beispiel GoodNotes oder Notability).</li>
+                <li>Lege die Vorlage daneben (zweites Fenster oder PC) und schreibe sie mit dem Stift ab. Zoome dabei stark hinein, dann wird die Schrift klein genug.</li>
+                <li>Drucke dein beschriebenes Blatt in 100 % auf A4, einmal beidseitig oder als 2 Einzelseiten.</li>
+              </ol>
+              <p className="text-zinc-500">Tipp: Das Abschreiben ist selbst schon eine gute Wiederholung. Mach es ein paar Tage vor der Klausur und übe danach die Probeklausur nur mit deinem Zettel.</p>
+            </div>
             <SpickzettelBlatt
               bloecke={zettel.bloecke.map((b) => ({ titel: b.titel, html: markdown(b.inhalt) }))}
               seiten={regel?.seiten ?? 2}

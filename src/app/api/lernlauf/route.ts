@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
-import { altklausurTermine, istAltklausur, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
+import { altklausurTermine, istAltklausur, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
@@ -12,7 +12,7 @@ import { hatFormeln, pruefeFormeln } from "@/lib/formeln";
 import { hatSpickzettel, MAX_ZEICHEN, pruefeSpickzettel, spickRegel, zeichen } from "@/lib/spickzettel";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
-import { anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
+import { istLernmodul, anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
 // Schnittstelle für den Lernlauf (GitHub Actions).
 // Anmeldung ohne gespeichertes Geheimnis: GitHub stellt jedem Lauf ein signiertes OIDC-Token aus.
@@ -794,17 +794,22 @@ async function zusatzMaterial(
     .eq("course_id", kursId)
     .limit(1000);
   const altklausur = (x: { ordner: string | null; dateiname: string }) =>
-    /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`) && !/nicht[ _-]*klausurrelevant|zusatzmaterial|literatur/i.test(`${x.ordner ?? ""} ${x.dateiname}`);
+    /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`) && !istNebenmaterial(`${x.ordner ?? ""} ${x.dateiname}`);
+  // Lernmodul „Modul 3“ (QM): die Folien dazu liegen als Handout in einem Ordner/Archiv „VL3_Handouts“
+  const modulNr = istLernmodul(dateiname) ? dateiname.match(/^Modul\s*0*(\d{1,2})(?!\d)/i)?.[1] : undefined;
+  const handout = (x: { ordner: string | null; dateiname: string }) =>
+    !!modulNr && new RegExp(`(?:^|[^a-z])VL[ _-]?0*${modulNr}(?!\\d)`, "i").test(`${x.ordner ?? ""} ${x.dateiname}`);
   const autoren = (alle ?? []).map((x) => autorJahr(x.dateiname)?.autor).filter(Boolean);
   const eindeutig = (d: string) => autoren.filter((a) => a === autorJahr(d)?.autor).length === 1;
   const passend = (alle ?? []).filter((x) => {
     if (x.id === materialId || !/\.pdf$|\.txt$|\.pptx$/i.test(x.dateiname)) return false;
     if (altklausur(x)) return !!x.hat_text && (x.groesse ?? 0) > 0;
+    if (handout(x)) return true;
     if (istHauptdatei(x.dateiname)) return false;
     return (nr !== null && vorlesungsNr(x.dateiname) === nr) || wirdZitiert(x.dateiname, vorlesung, eindeutig(x.dateiname));
   });
-  // Literatur zuerst, dann Altklausuren
-  passend.sort((a, b) => Number(altklausur(a)) - Number(altklausur(b)));
+  // Folien-Handouts zuerst, dann Literatur, dann Altklausuren
+  passend.sort((a, b) => Number(altklausur(a)) - Number(altklausur(b)) || Number(handout(b)) - Number(handout(a)));
   const ergebnis: { art: string; dateiname: string; text?: string; pdf_url?: string }[] = [];
   let platz = MAX_ZUSATZ;
   let pdfs = 0;
@@ -814,7 +819,7 @@ async function zusatzMaterial(
       const { data } = await db.from("materials").select("inhalt").eq("id", x.id).single();
       const text = (data?.inhalt ?? "").slice(0, Math.min(platz, 60_000));
       platz -= text.length;
-      ergebnis.push({ art: altklausur(x) ? "altklausur" : "literatur", dateiname: x.dateiname, text });
+      ergebnis.push({ art: altklausur(x) ? "altklausur" : handout(x) ? "folien" : "literatur", dateiname: x.dateiname, text });
     } else if (pdfs < MAX_PDF && /\.pdf$/i.test(x.dateiname) && (x.groesse ?? 0) < 25_000_000) {
       const { data } = await db.storage.from("materialien").createSignedUrl(x.storage_path, 3600);
       if (!data?.signedUrl) continue;

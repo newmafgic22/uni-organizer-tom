@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-04c",
+    datum: "2026-12-04",
+    titel: "QM: Spickzettel zum Abschreiben, Folien und Altklausuren",
+    punkte: [
+      "✍️ Der QM-Spickzettel muss handschriftlich sein. Die Seite ist jetzt eine Vorlage zum Abschreiben, dazu gibt es ein leeres Blatt mit drei Spalten als PDF fürs iPad.",
+      "📦 Die QM-Folien (Handouts) und die QM-Altklausuren lagen in ILIAS als gepackte Archive. Sie werden ab dem nächsten Abgleich ausgepackt und fließen ins Lernmaterial ein.",
+      "🆕 Modul 5 und die Übung aus Woche 4 sind eingereiht und erscheinen bald.",
+    ],
+    link: { href: "/lernen/spickzettel", label: "Zum Spickzettel" },
+  },
+  {
     id: "2026-12-04b",
     datum: "2026-12-04",
     titel: "VWL: Übungsblätter zum Üben",

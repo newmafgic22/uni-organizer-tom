@@ -57,6 +57,35 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten + formeln, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten, formeln });
   }
 
+  // Überblick für die Diagnose (im Protokoll des Lernlaufs): je Kurs alle Dateien und was daraus geworden ist
+  if (body?.aktion === "stand") {
+    const { data: kurse } = await db.from("courses").select("id, name, gliederung_at, formeln_at").order("name");
+    const { data: mats } = await db.from("materials").select("id, course_id, ordner, dateiname, hat_text, groesse").order("ordner").order("dateiname").limit(5000);
+    const { data: themen } = await db
+      .from("lernthemen")
+      .select("id, course_id, material_id, titel, art, status, versuche, fehler, klausur_am, katalog_anzahl, karten_at, grafik_at, glossar_at")
+      .limit(5000);
+    return NextResponse.json({
+      kurse: (kurse ?? []).map((k) => ({
+        name: k.name,
+        gliederung_at: k.gliederung_at,
+        formeln_at: k.formeln_at,
+        dateien: (mats ?? [])
+          .filter((m) => m.course_id === k.id)
+          .map((m) => {
+            const t = (themen ?? []).find((x) => x.material_id === m.id);
+            return {
+              datei: `${m.ordner ? m.ordner + "/" : ""}${m.dateiname}`,
+              text: !!m.hat_text,
+              kb: Math.round((m.groesse ?? 0) / 1024),
+              altklausur: istLoesung(m.dateiname) ? "loesung" : altklausurTermine([m]).length ? "ja" : "",
+              thema: t ? { titel: t.titel, art: t.art, status: t.status, versuche: t.versuche, fehler: t.fehler, fragen: t.katalog_anzahl, karten: !!t.karten_at, grafik: !!t.grafik_at, glossar: !!t.glossar_at } : null,
+            };
+          }),
+      })),
+    });
+  }
+
   if (body?.aktion === "holen") {
     // Hängengebliebene Läufe wieder freigeben (Läufe laufen nie parallel, ein Thema dauert max. 25 min)
     await db

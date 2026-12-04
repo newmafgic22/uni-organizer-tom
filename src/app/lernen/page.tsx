@@ -11,10 +11,11 @@ import { ladeWiederholen } from "@/lib/wiederholen";
 import { fmtDatum } from "@/lib/zeit";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { sofortBearbeiten, nochmal, altklausurenEinreihen } from "./actions";
-import { altklausurTermine } from "@/lib/altklausur";
+import { altklausurTermine, istUebungsTitel } from "@/lib/altklausur";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { hatFormeln } from "@/lib/formeln";
+import { hatSpickzettel } from "@/lib/spickzettel";
 import { PartnerLernt, TimerKnopf } from "@/components/LernHinweise";
 
 export const dynamic = "force-dynamic";
@@ -104,6 +105,7 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                   `/lernen/mindmap?kurs=${f.id}`,
                   `/lernen/karteikarten?fach=${f.id}`,
                   ...(hatFormeln(f.name) ? [`/lernen/formeln?kurs=${f.id}`] : []),
+                  ...(hatSpickzettel(f.name) ? [`/lernen/spickzettel?kurs=${f.id}`] : []),
                 ]),
                 ...themen.filter((t) => t.status === "fertig").flatMap((t) => [`/lernen/${t.id}`, `/lernen/${t.id}?tab=katalog`, `/lernen/${t.id}?tab=aufgaben`]),
               ]}
@@ -162,17 +164,21 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
           const fach = fachVon(faecher, kid);
           // Themen nach Kapiteln der Fach-Zusammenfassung, sonst Vorlesungen/Altklausuren
           const vorlesungen = liste.filter((t) => t.art !== "altklausur");
+          const klausuren = liste.filter((t) => t.art === "altklausur" && !istUebungsTitel(t.titel)).sort((a, b) => natSort(a.titel, b.titel));
+          const blaetter = liste.filter((t) => t.art === "altklausur" && istUebungsTitel(t.titel)).sort((a, b) => natSort(a.titel, b.titel));
           const imKapitel = new Set(fach?.kapitel.flatMap((k) => k.themen) ?? []);
           const nachId = new Map(liste.map((t) => [t.id, t]));
           const gruppen: [string, Zeile[], string | null][] = fach?.kapitel.length
             ? [
                 ...fach.kapitel.map((k) => [`${k.nr}. ${k.titel}`, k.themen.map((x) => nachId.get(x)!).filter(Boolean), `/lernen/fach/${fach.id}/${k.nr}`] as [string, Zeile[], string]),
                 ["Weitere Themen", vorlesungen.filter((t) => !imKapitel.has(t.id)).sort((a, b) => natSort(a.titel, b.titel)), null],
-                ["Altklausuren", liste.filter((t) => t.art === "altklausur").sort((a, b) => natSort(a.titel, b.titel)), null],
+                ["Übungsblätter", blaetter, null],
+                ["Altklausuren", klausuren, null],
               ]
             : [
                 ["Vorlesungen & Übungen", vorlesungen.sort((a, b) => natSort(a.titel, b.titel)), null],
-                ["Altklausuren", liste.filter((t) => t.art === "altklausur").sort((a, b) => natSort(a.titel, b.titel)), null],
+                ["Übungsblätter", blaetter, null],
+                ["Altklausuren", klausuren, null],
               ];
           return (
             <details key={kurs} open={i === 0} className="karte group !p-0 overflow-hidden">
@@ -184,7 +190,8 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                   <h2 className="font-semibold leading-snug" title={kurs}>{kurz(kurs)}</h2>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     {summe.n ? `${summe.s} von ${summe.n} Fragen sitzen` : `${fertig.length} Themen bereit`}
-                    {liste.some((t) => t.art === "altklausur") ? ` · ${liste.filter((t) => t.art === "altklausur").length} Altklausuren` : ""}
+                    {blaetter.length ? ` · ${blaetter.length} Übungsblätter` : ""}
+                    {klausuren.length ? ` · ${klausuren.length} Altklausuren` : ""}
                   </p>
                 </div>
                 {liste[0]?.klausur_am && (
@@ -233,9 +240,14 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                         </Link>
                       </>
                     )}
-                    {liste.some((t) => t.art === "altklausur" && t.status === "fertig") && (
+                    {klausuren.some((t) => t.status === "fertig") && (
                       <Link href={`/lernen/altklausuren?kurs=${kid}`} className="knopf-2 !py-1.5">
                         Altklausuren üben
+                      </Link>
+                    )}
+                    {blaetter.some((t) => t.status === "fertig") && (
+                      <Link href={`/lernen/altklausuren?kurs=${kid}&art=uebung`} className="knopf-2 !py-1.5">
+                        Übungsblätter üben
                       </Link>
                     )}
                     <Link href={`/lernen/kurs/${kid}/druck`} className="knopf-2 !py-1.5">

@@ -6,6 +6,7 @@ import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { kurzTitel, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 import { pruefeFormeln } from "@/lib/formeln";
+import { istUebungsTitel } from "@/lib/altklausur";
 import { textHtml } from "@/lib/markdown";
 import { RechenTrainer, type RechenAufgabe } from "@/components/RechenTrainer";
 
@@ -52,7 +53,7 @@ export default async function Rechnen({ searchParams }: { searchParams: Promise<
         const opts = k.optionen?.length ? `\n\n${k.optionen.map((o, i) => `**${buchst(i)})** ${o.text}`).join("\n")}` : "";
         const richtig = k.optionen?.map((o, i) => (o.richtig ? `${buchst(i)}) ${o.text}` : "")).filter(Boolean).join("; ");
         const a = { aufgabe: k.frage + opts, schritte: k.schritte ?? [], ergebnis: richtig ? `${richtig}${k.antwort ? `\n\n${k.antwort}` : ""}` : k.antwort };
-        liste.push({ id: `k-${t.id}-${n}`, quelle: "altklausur", titel: k.quelle ?? titel, gruppe: titel, ...a, h: h(a), ref: { t: t.id, art: "katalog", n, afb: k.afb }, themaId: k.stelle_thema ?? t.id });
+        liste.push({ id: `k-${t.id}-${n}`, quelle: istUebungsTitel(t.titel) ? "uebung" : "altklausur", titel: k.quelle ?? titel, gruppe: titel, ...a, h: h(a), ref: { t: t.id, art: "katalog", n, afb: k.afb }, themaId: k.stelle_thema ?? t.id });
       });
     } else {
       ((t.aufgaben ?? []) as Aufgabe[]).forEach((x, n) => {

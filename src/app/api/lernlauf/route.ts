@@ -3,12 +3,14 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
-import { altklausurTermine, istLoesung, vorlesungFinden } from "@/lib/altklausur";
+import { altklausurTermine, istAltklausur, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
 import { pruefeKiKarten } from "@/lib/karteikarten";
 import { hatFormeln, pruefeFormeln } from "@/lib/formeln";
+import { hatSpickzettel, MAX_ZEICHEN, pruefeSpickzettel, spickRegel, zeichen } from "@/lib/spickzettel";
+import { steckbriefFuer } from "@/lib/steckbrief";
 import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
 import { anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
@@ -46,6 +48,7 @@ export async function POST(req: NextRequest) {
 
   if (body?.aktion === "anzahl") {
     await klausurTermineAktualisieren(db).catch(() => {});
+    await uebungsblaetterPflegen(db).catch(() => {});
     const { count } = await db.from("lernthemen").select("id", { count: "exact", head: true }).eq("status", "wartet").lt("versuche", 3);
     // gemeldete Fragen zählen mit, damit der Lernlauf auch dafür startet
     const { count: meldungen } = await db.from("meldungen").select("id", { count: "exact", head: true }).eq("status", "offen");
@@ -54,7 +57,8 @@ export async function POST(req: NextRequest) {
     const grafiken = await offeneGrafikThemen(db).then((x) => x.length).catch(() => 0);
     const karten = await offeneKartenThemen(db).then((x) => x.length).catch(() => 0);
     const formeln = await offeneFormeln(db).then((x) => x.length).catch(() => 0);
-    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten + formeln, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten, formeln });
+    const spickzettel = await offeneSpickzettel(db).then((x) => x.length).catch(() => 0);
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten + formeln + spickzettel, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten, formeln, spickzettel });
   }
 
   // Überblick für die Diagnose (im Protokoll des Lernlaufs): je Kurs alle Dateien und was daraus geworden ist
@@ -122,7 +126,8 @@ export async function POST(req: NextRequest) {
       if (t.art === "altklausur") {
         aufgaben.push({
           id: t.id,
-          art: "altklausur",
+          // Übungsblätter laufen wie Altklausuren, bekommen aber einen eigenen Auftrag
+          art: istUebungsTitel(t.titel) ? "uebung" : "altklausur",
           titel: t.titel,
           kurs: c?.name ?? "",
           klausur_info: c?.klausur_info ?? "",
@@ -254,7 +259,9 @@ export async function POST(req: NextRequest) {
           .map((k) => `### ${k.quelle ?? "Aufgabe"}\n${k.frage}\n\n**Lösung:** ${k.antwort}${k.schritte?.length ? `\n${k.schritte.map((x, i) => `${i + 1}. ${x}`).join("\n")}` : ""}`),
       }))
       .filter((a) => a.aufgaben.length);
-    return NextResponse.json({ fach: { id: f.id, name: f.name, klausur_info: (ks ?? []).map((k) => k.klausur_info).filter(Boolean).join("\n\n"), themen, altklausuren } });
+    // Hilfsmittel aus dem Steckbrief dazu (z. B. QM: kein Taschenrechner), damit die Rechenbeispiele dazu passen
+    const hilfsmittel = (steckbriefFuer(f.name)?.klausur ?? []).filter((k) => /hilfsmittel|rechner/i.test(k.label)).map((k) => `${k.label}: ${k.wert}`);
+    return NextResponse.json({ fach: { id: f.id, name: f.name, klausur_info: [...hilfsmittel, ...(ks ?? []).map((k) => k.klausur_info)].filter(Boolean).join("\n\n"), themen, altklausuren } });
   }
 
   if (body?.aktion === "formeln_ergebnis") {
@@ -268,6 +275,48 @@ export async function POST(req: NextRequest) {
       const { error } = await db.from("courses").update({ formeln: f, formeln_at: new Date().toISOString() }).eq("id", id);
       if (error) throw new Error(error.message);
       return NextResponse.json({ ok: true, formeln: f.gruppen.reduce((a, g) => a + g.formeln.length, 0) });
+    } catch (e) {
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
+  if (body?.aktion === "spickzettel_holen") {
+    // ein Fach, in dem ein Spickzettel erlaubt ist und noch keiner (aktueller) da ist
+    const f = (await offeneSpickzettel(db).catch(() => []))[0];
+    if (!f) return NextResponse.json({ fach: null });
+    await db.from("courses").update({ spickzettel_versuch: new Date().toISOString() }).eq("id", f.id);
+    const { data: ks } = await db.from("courses").select("klausur_info, formeln").in("id", f.kursIds);
+    const { data: ts } = await db.from("lernthemen").select("id, titel, zusammenfassung, aufgaben").in("id", f.themen);
+    const { data: alt } = await db.from("lernthemen").select("titel, katalog").in("course_id", f.kursIds).eq("art", "altklausur").eq("status", "fertig").limit(40);
+    const themen = (ts ?? [])
+      .map((t) => ({
+        titel: schoenerTitel(t.titel, t.zusammenfassung),
+        zusammenfassung: t.zusammenfassung ?? "",
+        aufgaben: ((t.aufgaben ?? []) as Aufgabe[]).map((a) => `### Aufgabe\n${a.aufgabe}\n\n**Lösung:** ${a.loesung}`),
+      }))
+      .sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
+    const altklausuren = (alt ?? [])
+      .map((a) => ({
+        titel: a.titel as string,
+        aufgaben: ((a.katalog ?? []) as KatalogFrage[]).map((k) => `### ${k.quelle ?? "Aufgabe"}\n${k.frage}\n\n**Lösung:** ${k.antwort}${k.schritte?.length ? `\n${k.schritte.map((x, i) => `${i + 1}. ${x}`).join("\n")}` : ""}`),
+      }))
+      .filter((a) => a.aufgaben.length);
+    const sammlung = (ks ?? []).map((k) => pruefeFormeln(k.formeln)).find(Boolean);
+    const formeln = (sammlung?.gruppen ?? []).map((g) => `## ${g.titel}\n${g.formeln.map((x) => `- ${x.name}: $${x.formel}$${x.falle ? ` (Falle: ${x.falle})` : ""}`).join("\n")}`).join("\n\n");
+    const fakten = (steckbriefFuer(f.name)?.klausur ?? []).map((k) => `${k.label}: ${k.wert}`);
+    const klausur_info = [spickRegel(f.name)?.regel, ...fakten, ...(ks ?? []).map((k) => k.klausur_info)].filter(Boolean).join("\n\n");
+    return NextResponse.json({ fach: { id: f.id, name: f.name, klausur_info, themen, altklausuren, formeln, max_zeichen: MAX_ZEICHEN } });
+  }
+
+  if (body?.aktion === "spickzettel_ergebnis") {
+    try {
+      const id = String(body.id);
+      const s = pruefeSpickzettel(body.spickzettel);
+      if (!s) throw new Error("Spickzettel ungültig");
+      if (zeichen(s) > MAX_ZEICHEN) throw new Error(`Spickzettel zu lang (${zeichen(s)} Zeichen, höchstens ${MAX_ZEICHEN})`);
+      const { error } = await db.from("courses").update({ spickzettel: s, spickzettel_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw new Error(error.message);
+      return NextResponse.json({ ok: true, bloecke: s.bloecke.length, zeichen: zeichen(s) });
     } catch (e) {
       return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
     }
@@ -591,6 +640,38 @@ async function offeneFormeln(db: ReturnType<typeof createAdminClient>) {
 }
 
 /**
+ * Fächer mit erlaubtem Spickzettel, deren Themen alle fertig sind und die noch keinen (aktuellen) Vorschlag haben.
+ * Die Formelsammlung kommt zuerst (sie ist eine Quelle). Nach einem Versuch frühestens 6 Stunden später wieder.
+ */
+async function offeneSpickzettel(db: ReturnType<typeof createAdminClient>) {
+  const { data: kurse, error } = await db.from("courses").select("id, user_id, name, formeln_at, formeln_versuch, spickzettel_at, spickzettel_versuch");
+  if (error) throw new Error(error.message); // Migration 0025 fehlt noch
+  const { data: themen } = await db.from("lernthemen").select("id, titel, course_id, status, art, klausur_am, fertig_at").neq("art", "altklausur");
+  const out: { id: string; name: string; kursIds: string[]; themen: string[]; klausur: string }[] = [];
+  const grenze = Date.now() - 6 * 3600_000;
+  for (const u of new Set((kurse ?? []).map((k) => k.user_id))) {
+    const ks = (kurse ?? []).filter((k) => k.user_id === u);
+    const ts = (themen ?? []).filter((t) => ks.some((k) => k.id === t.course_id));
+    for (const f of faecherBauen(ks, ts.filter((t) => t.status === "fertig"))) {
+      if (!hatSpickzettel(f.name)) continue;
+      const eigene = ts.filter((t) => f.kursIds.includes(t.course_id));
+      const fertig = eigene.filter((t) => t.status === "fertig");
+      if (fertig.length < 2 || eigene.some((t) => t.status === "wartet" || t.status === "laeuft")) continue;
+      const k = ks.find((x) => x.id === f.id)!;
+      const neuestes = Math.max(...fertig.map((t) => (t.fertig_at ? new Date(t.fertig_at).getTime() : 0)));
+      // erst die Formelsammlung (außer sie wurde schon vergeblich versucht)
+      const formelnDa = k.formeln_at && new Date(k.formeln_at).getTime() >= neuestes;
+      if (hatFormeln(f.name) && !formelnDa && !k.formeln_versuch) continue;
+      const erledigt = k.spickzettel_at ? new Date(k.spickzettel_at).getTime() : 0;
+      if (erledigt && erledigt >= neuestes) continue;
+      if (k.spickzettel_versuch && new Date(k.spickzettel_versuch).getTime() > Math.max(grenze, erledigt)) continue;
+      out.push({ id: f.id, name: f.name, kursIds: f.kursIds, themen: fertig.map((t) => t.id), klausur: eigene.map((t) => t.klausur_am).filter(Boolean).sort()[0] ?? "9999" });
+    }
+  }
+  return out.sort((a, b) => a.klausur.localeCompare(b.klausur));
+}
+
+/**
  * Fertige Themen (keine Altklausuren) ohne KI-Karteikarten, nach Klausurtermin sortiert.
  * Nach einem Fehler frühestens 6 Stunden später wieder.
  */
@@ -678,14 +759,14 @@ async function vorlesungsThemen(db: ReturnType<typeof createAdminClient>, kursId
 /** Altklausur als PDF (eingescannt bzw. Screenshots aus ILIAS) samt Lösung und der Liste der Vorlesungen zum Zuordnen */
 async function altklausurDateien(db: ReturnType<typeof createAdminClient>, kursId: string, materialId: string, klausurAm: string | null) {
   const { data: mats } = await db.from("materials").select("id, ordner, dateiname, storage_path, groesse").eq("course_id", kursId).limit(1000);
-  const termin = altklausurTermine(mats ?? []).find((x) => x.haupt.id === materialId);
+  const termin = [...altklausurTermine(mats ?? []), ...uebungsTermine(mats ?? [])].find((x) => x.haupt.id === materialId);
   const dateien = termin ? [termin.haupt, ...termin.partner] : (mats ?? []).filter((x) => x.id === materialId);
   const pdfs: { dateiname: string; rolle: string; pdf_url: string }[] = [];
   for (const d of dateien) {
     const m = (mats ?? []).find((x) => x.id === d.id);
     if (!m?.storage_path || (m.groesse ?? 0) > 30_000_000) continue;
     const { data } = await db.storage.from("materialien").createSignedUrl(m.storage_path, 3600);
-    if (data?.signedUrl) pdfs.push({ dateiname: m.dateiname, rolle: istLoesung(m.dateiname) ? "loesung" : "klausur", pdf_url: data.signedUrl });
+    if (data?.signedUrl) pdfs.push({ dateiname: m.dateiname, rolle: istLoesung(m.dateiname) || (istUebungsblatt(m) && istUebungsLoesung(m)) ? "loesung" : "klausur", pdf_url: data.signedUrl });
   }
   const vorlesungen = (await vorlesungsThemen(db, kursId, klausurAm)).map((t) => t.titel).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
   return { pdfs, vorlesungen };
@@ -712,7 +793,8 @@ async function zusatzMaterial(
     .select("id, ordner, dateiname, hat_text, storage_path, groesse")
     .eq("course_id", kursId)
     .limit(1000);
-  const altklausur = (x: { ordner: string | null; dateiname: string }) => /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`);
+  const altklausur = (x: { ordner: string | null; dateiname: string }) =>
+    /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`) && !/nicht[ _-]*klausurrelevant|zusatzmaterial|literatur/i.test(`${x.ordner ?? ""} ${x.dateiname}`);
   const autoren = (alle ?? []).map((x) => autorJahr(x.dateiname)?.autor).filter(Boolean);
   const eindeutig = (d: string) => autoren.filter((a) => a === autorJahr(d)?.autor).length === 1;
   const passend = (alle ?? []).filter((x) => {
@@ -741,6 +823,31 @@ async function zusatzMaterial(
     }
   }
   return ergebnis;
+}
+
+/**
+ * Hält die Übungs-Themen in Ordnung:
+ * 1. Themen der Art „altklausur“, deren Datei gar keine Klausur ist (z. B. Literatur aus „nicht klausurrelevant“), fliegen raus.
+ * 2. In Kursen, deren Altklausuren schon aufbereitet werden, kommen auch die Übungsblätter dazu (je Blatt ein Thema, Lösung als Partner).
+ */
+async function uebungsblaetterPflegen(db: ReturnType<typeof createAdminClient>) {
+  const { data: themen } = await db.from("lernthemen").select("id, user_id, course_id, material_id, klausur_am, titel, materials(ordner, dateiname)").eq("art", "altklausur").limit(2000);
+  const falsch = (themen ?? []).filter((t) => {
+    const m = t.materials as unknown as { ordner: string | null; dateiname: string } | null;
+    return m && !istAltklausur(m) && !istUebungsblatt(m);
+  });
+  if (falsch.length) await db.from("lernthemen").delete().in("id", falsch.map((t) => t.id));
+  const echte = (themen ?? []).filter((t) => !falsch.includes(t) && !istUebungsTitel(t.titel));
+  for (const kursId of new Set(echte.map((t) => t.course_id))) {
+    const vorlage = echte.find((t) => t.course_id === kursId)!;
+    const { data: mats } = await db.from("materials").select("id, ordner, dateiname").eq("course_id", kursId).limit(1000);
+    const termine = uebungsTermine(mats ?? []);
+    if (!termine.length) continue;
+    await db.from("lernthemen").upsert(
+      termine.map((t) => ({ user_id: vorlage.user_id, material_id: t.haupt.id, course_id: kursId, titel: t.titel, klausur_am: vorlage.klausur_am, art: "altklausur" })),
+      { onConflict: "user_id,material_id", ignoreDuplicates: true },
+    );
+  }
 }
 
 /** Klausurtermine der wartenden Themen aus Portal2 auffrischen, damit die Reihenfolge stimmt, wenn sich ein Termin ändert. */

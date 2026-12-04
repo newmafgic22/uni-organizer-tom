@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-04a",
+    id: "2026-12-04c",
     datum: "2026-12-04",
     titel: "Schneller, Erinnerungen und Kalender-Feinschliff",
     punkte: [
@@ -24,6 +24,31 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "✨ „Heute“ und „Rest der Woche“ auf der Startseite sehen jetzt aus wie der neue Kalender.",
     ],
     link: { href: "/kalender?ansicht=liste", label: "Zum Kalender" },
+  },
+  {
+    id: "2026-12-04b",
+    datum: "2026-12-04",
+    titel: "VWL: Übungsblätter zum Üben",
+    punkte: [
+      "📝 Die 12 VWL-Übungsblätter kommen in die App: jede Aufgabe einzeln, mit Tipp, Rechenweg Schritt für Schritt und Lösung. Sie werden gerade aufbereitet und erscheinen nach und nach.",
+      "🔎 Unter „Lernen“ gibt es bei VWL dafür den neuen Knopf „Übungsblätter üben“. Wie bei den Altklausuren zeigt „Wo steht das?“ die passende Stelle in der Vorlesung.",
+      "🧮 Die Rechenaufgaben der Blätter landen auch im Rechentrainer.",
+      "ℹ️ Zu den Blättern gibt es keine offizielle Musterlösung, die Lösungswege hat Claude erstellt.",
+      "🧹 Aufgeräumt: „Altklausur 1970“ war gar keine Klausur, sondern ein Aufsatz aus dem Zusatzmaterial, und ist wieder weg.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
+    id: "2026-12-04a",
+    datum: "2026-12-04",
+    titel: "Spickzettel für QM zum Ausdrucken",
+    punkte: [
+      "📄 In der QM-Klausur ist ein Spickzettel mit 2 Seiten erlaubt. Die App macht dir einen fertigen Vorschlag: Formeln, Verfahren als Kurzrezepte, typische Fallen und Kopfrechen-Hilfen.",
+      "🖨️ Er wird automatisch dreispaltig auf genau 2 A4-Seiten gesetzt, mit der größten Schrift, die passt. Ein Klick speichert ihn als PDF oder druckt ihn.",
+      "✂️ Blöcke, die du sicher kannst, kannst du ausblenden. Dann wird der Rest größer.",
+      "🧮 Rechenaufgaben in QM kommen ab jetzt mit Zahlen, die ohne Taschenrechner aufgehen, wie in der Klausur.",
+    ],
+    link: { href: "/lernen/spickzettel", label: "Zum Spickzettel" },
   },
   {
     id: "2026-12-03n",

@@ -18,7 +18,36 @@ export const istAltklausur = (m: { ordner: string | null; dateiname: string }) =
   // „Zusatzmaterial (Literatur usw. - nicht klausurrelevant)“ ist Literatur, keine Klausur
   !istNebenmaterial(`${m.ordner ?? ""} ${m.dateiname}`) &&
   !/^uebung|^übung/i.test(m.dateiname) &&
+  !istSammeldatei(m.dateiname) &&
   uebungsNr(m.dateiname) === null;
+
+/**
+ * Eine PDF mit allen alten Klausuren hintereinander ("AlleAltenKlausurenInEinerDatei…") ist keine einzelne Klausur.
+ * Ihre Termine stehen als eigene Material-Einträge daneben (gleiche PDF, ilias_id "<datei>#<Marke>", Marke = Datum im Kopf der Klausur);
+ * der Lernlauf schneidet dann nur die Seiten dieses Termins aus.
+ */
+export const istSammeldatei = (dateiname: string) => /alle.*in[ _-]*einer[ _-]*datei|sammeldatei/i.test(dateiname);
+
+/** Marke eines Termins aus einer Sammeldatei: "ilias123#17.12.2020" → "17.12.2020" */
+export const ausschnittMarke = (iliasId: string | null | undefined) => (iliasId?.includes("#") ? iliasId.slice(iliasId.indexOf("#") + 1) : null);
+
+/**
+ * Seiten eines Termins in einer Sammeldatei finden (Seitenzahlen ab 1).
+ * Jede Klausur (und jede Lösung) beginnt mit einer Kopfseite, auf der ihre Marke steht; sie reicht bis vor die nächste Kopfseite.
+ * Der erste Abschnitt mit unserer Marke ist die Klausur, weitere sind die Lösung.
+ */
+export function ausschnittSeiten(seiten: string[], marke: string, alle: string[]): { klausur: number[]; loesung: number[] } {
+  const hat = (text: string, m: string) => new RegExp(`(?<!\\d)${m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d)`).test(text);
+  const marken = [...new Set([marke, ...alle])];
+  const koepfe = seiten.map((t, i) => (marken.some((m) => hat(t, m)) ? i : -1)).filter((i) => i >= 0);
+  const abschnitte: number[][] = [];
+  koepfe.forEach((start, k) => {
+    if (!hat(seiten[start], marke)) return;
+    const ende = koepfe[k + 1] ?? seiten.length;
+    abschnitte.push(Array.from({ length: ende - start }, (_, j) => start + j + 1));
+  });
+  return { klausur: abschnitte[0] ?? [], loesung: abschnitte.slice(1).flat() };
+}
 
 /** Nummer eines Übungsblatts: "GVWL Uebungsblatt 03.pdf" → 3, "GVWL_HWS26_Uebungsblatt08.pdf" → 8, "Ana26Uebung10Loesungen.pdf" → 10 */
 export function uebungsNr(dateiname: string): number | null {

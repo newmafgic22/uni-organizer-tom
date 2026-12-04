@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-04c",
+    id: "2026-12-04e",
     datum: "2026-12-04",
     titel: "QM: Spickzettel zum Abschreiben, Folien und Altklausuren",
     punkte: [
@@ -22,6 +22,30 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "🆕 Modul 5 und die Übung aus Woche 4 sind eingereiht und erscheinen bald.",
     ],
     link: { href: "/lernen/spickzettel", label: "Zum Spickzettel" },
+  },
+  {
+    id: "2026-12-04d",
+    datum: "2026-12-04",
+    titel: "Analysis: 12 echte Altklausuren und alle Übungsblätter",
+    punkte: [
+      "📝 Die 12 alten Analysis-Klausuren (2020 bis 2026, je 25 Ankreuz-Fragen) werden einzeln aufbereitet: jede Frage mit richtiger Antwort, Erklärung zu jeder Auswahl und Rechenweg.",
+      "📐 Dazu kommen die 12 Übungsblätter mit den Lösungen vom Lehrstuhl, Aufgabe für Aufgabe.",
+      "🎯 Prüfungs-Simulation, Probeklausur, Rechentrainer und „Altklausuren üben“ nehmen die echten Fragen automatisch dazu, sobald sie fertig sind. Sie erscheinen nach und nach unter Lernen bei Analysis.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
+    id: "2026-12-04c",
+    datum: "2026-12-04",
+    titel: "Schneller, Erinnerungen und Kalender-Feinschliff",
+    punkte: [
+      "⚡ Die App lädt spürbar schneller: Seiten holen ihre Daten jetzt gleichzeitig statt nacheinander.",
+      "🔔 Neu auf der Startseite: „Nicht vergessen“ zeigt Klausuren der nächsten 3 Tage und ILIAS-Fristen der nächsten 7 Tage.",
+      "📱 Wer den Kalender der App am iPhone oder iPad abonniert hat, bekommt Mitteilungen: bei Klausuren am Vorabend und 2 Stunden vorher, bei ILIAS-Fristen 24 und 2 Stunden vorher.",
+      "🗓️ Kalender: Fristen stehen jetzt am Tag, an dem sie ablaufen (vorher am Starttag), und mehrtägige Termine an jedem ihrer Tage.",
+      "✨ „Heute“ und „Rest der Woche“ auf der Startseite sehen jetzt aus wie der neue Kalender.",
+    ],
+    link: { href: "/kalender?ansicht=liste", label: "Zum Kalender" },
   },
   {
     id: "2026-12-04b",

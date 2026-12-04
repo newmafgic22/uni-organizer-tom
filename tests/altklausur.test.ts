@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { altklausurTermine, altklausurTitel, istAltklausur, istUebungsTitel, uebungsNr, uebungsTermine, vorlesungFinden } from "../src/lib/altklausur.ts";
+import { ausschnittMarke, ausschnittSeiten, altklausurTermine, altklausurTitel, istAltklausur, istUebungsTitel, uebungsNr, uebungsTermine, vorlesungFinden } from "../src/lib/altklausur.ts";
 
 const d = (dateiname: string, ordner = "Alte Klausuren") => ({ id: dateiname, ordner, dateiname });
 
@@ -83,4 +83,17 @@ test("QM: Ordner „Zusatzmaterial & Altklausuren“ enthält echte Altklausuren
   assert.equal(istAltklausur({ ordner: "Dateien/Zusatzmaterial & Altklausuren/Altklausuren", dateiname: "Klausur_QM_2024_T1.pdf" }), true);
   assert.equal(istAltklausur({ ordner: "Zusatzmaterial (Literatur usw. - nicht klausurrelevant)", dateiname: "Klausur_Text.pdf" }), false);
   assert.equal(istAltklausur({ ordner: "Zusatzmaterial", dateiname: "Klausurtipps.pdf" }), false);
+});
+
+test("Sammeldatei: keine eigene Klausur, Termine über Marke, Seiten ausschneiden", () => {
+  assert.equal(istAltklausur(d("AlleAltenKlausurenInEinerDateiAnalysis26.pdf", "Dateien/Alte Klausuren")), false);
+  assert.equal(istAltklausur(d("Analysis_Klausur_HWS2020_T1.pdf", "Dateien/Alte Klausuren")), true);
+  assert.equal(ausschnittMarke("file_123#17.12.2020"), "17.12.2020");
+  assert.equal(ausschnittMarke("file_123"), null);
+  const seiten = ["Klausur - 17.12.2020\n1. …", "5. …", "Klausur - 17.12.2020 Lösungen", "5. …", "Klausur - 7.2.2022", "x", "Klausur - 7.2.2022 Lösung", "Klausur 27.2.2022"];
+  const alle = ["17.12.2020", "7.2.2022"];
+  assert.deepEqual(ausschnittSeiten(seiten, "17.12.2020", alle), { klausur: [1, 2], loesung: [3, 4] });
+  // "27.2.2022" ist nicht "7.2.2022"; der letzte Abschnitt reicht bis zum Ende
+  assert.deepEqual(ausschnittSeiten(seiten, "7.2.2022", alle), { klausur: [5, 6], loesung: [7, 8] });
+  assert.deepEqual(ausschnittSeiten(seiten, "1.1.1999", alle), { klausur: [], loesung: [] });
 });

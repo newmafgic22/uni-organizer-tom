@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
-import { Fehler, Legende, TerminListe, TerminTage } from "@/components/TerminListe";
+import { Fehler } from "@/components/TerminListe";
+import { EintragListe, KalenderLegende, Tagesliste, zuEintraege } from "@/components/Kalender";
+import { NichtVergessen } from "@/components/NichtVergessen";
+import { anstehend } from "@/lib/erinnerungen";
 import { LerntoolKacheln, type LinkEintrag } from "@/components/LinkListe";
 import { istKlausur } from "@/lib/ical";
 import { ladeTermine } from "@/lib/daten";
@@ -76,9 +79,12 @@ export default async function Start() {
   const neuTools = lerntools.filter((l) => !l.gesehen).length;
 
   const plan = await ladeLernplan(supabase, termine, undefined, new Date(), wiederholen).catch(() => []);
-  const mitPlan = [...termine, ...plan].sort((a, b) => a.start.getTime() - b.start.getTime());
-  const heuteListe = mitPlan.filter((t) => t.start < tagStart(plusTage(heute, 1)) && t.ende > von);
-  const restWoche = mitPlan.filter((t) => t.start >= tagStart(plusTage(heute, 1)) && t.start < bisWoche);
+  // gleiche Darstellung wie im Kalender (Vorlesung, Lernblock, Klausur, Frist)
+  const eintraege = zuEintraege([...termine.filter((t) => t.start < bisWoche), ...plan.filter((t) => t.start < bisWoche)]);
+  const heuteListe = eintraege.filter((e) => e.tag === heute);
+  const restTage: string[] = [];
+  for (let d = plusTage(heute, 1); tagStart(d) < bisWoche; d = plusTage(d, 1)) restTage.push(d);
+  const erinnerungen = anstehend(termine);
   const klausuren = termine.filter(istKlausur);
   // Lernstand je Klausur: passende Kurse (Vorlesung + Übungsgruppe) über den Namen finden
   const themaKurs = new Map(fertigeThemen.map((t) => [t.id, t.course_id]));
@@ -128,6 +134,7 @@ export default async function Start() {
           </div>
         )}
         <Fehler fehler={fehler} />
+        <NichtVergessen liste={erinnerungen} />
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
           <div className="min-w-0 lg:col-span-2">
             <KlausurHero s={naechste} />
@@ -138,9 +145,13 @@ export default async function Start() {
           <section className="karte lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="abschnitt">Heute</h2>
-              <Legende />
+              <div className="hidden sm:block">
+                <KalenderLegende />
+              </div>
             </div>
-            <TerminListe termine={heuteListe} leer="Heute steht nichts an." />
+            <div className="mt-2">
+              <EintragListe eintraege={heuteListe} leer="Heute steht nichts an." />
+            </div>
           </section>
           <section className="karte">
             <h2 className="abschnitt">Weitere Klausuren</h2>
@@ -183,7 +194,7 @@ export default async function Start() {
             <h2 className="abschnitt">Rest der Woche</h2>
             <Link href="/kalender" className="text-sm font-medium text-accent-600 dark:text-accent-400">Ganzer Kalender →</Link>
           </div>
-          <TerminTage termine={restWoche} leer="Diese Woche nichts mehr." />
+          {restTage.length ? <Tagesliste tage={restTage} eintraege={eintraege} heute={heute} rahmen={false} /> : <p className="py-2 text-sm text-zinc-500 dark:text-zinc-400">Diese Woche nichts mehr.</p>}
         </section>
       </main>
     </>

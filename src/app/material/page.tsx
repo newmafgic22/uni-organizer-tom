@@ -15,22 +15,24 @@ export default async function MaterialSeite({ searchParams }: { searchParams: Pr
   const { q = "", alle } = await searchParams;
   const { supabase, user } = await requireUser();
   const mitglied = istMitglied(user);
-  const { data: kurse } = await supabase.from("courses").select("id, name, ausgeblendet, zuletzt_sync");
-  const { data: zahlen } = await supabase.from("materials").select("course_id");
+  // alles gleichzeitig laden
+  const suche = q.trim();
+  const [{ data: kurse }, { data: zahlen }, { data: gefunden }, { data: lt }] = await Promise.all([
+    supabase.from("courses").select("id, name, ausgeblendet, zuletzt_sync"),
+    supabase.from("materials").select("course_id").limit(10000),
+    suche
+      ? supabase
+          .from("materials")
+          .select("id, course_id, ordner, dateiname, groesse, updated_at, hat_text")
+          .textSearch("such", q, { config: "german", type: "websearch" })
+          .limit(100)
+      : Promise.resolve({ data: [] as Material[] }),
+    suche ? supabase.from("lernthemen").select("id, status, material_id") : Promise.resolve({ data: [] as { id: string; status: string; material_id: string }[] }),
+  ]);
   const anzahl: Record<string, number> = {};
   (zahlen ?? []).forEach((m) => (anzahl[m.course_id] = (anzahl[m.course_id] ?? 0) + 1));
   const kursNamen = Object.fromEntries((kurse ?? []).map((k) => [k.id, anzeigeName(k.name)]));
-
-  let treffer: Material[] = [];
-  if (q.trim()) {
-    const { data } = await supabase
-      .from("materials")
-      .select("id, course_id, ordner, dateiname, groesse, updated_at, hat_text")
-      .textSearch("such", q, { config: "german", type: "websearch" })
-      .limit(100);
-    treffer = data ?? [];
-  }
-  const { data: lt } = q.trim() ? await supabase.from("lernthemen").select("id, status, material_id") : { data: [] };
+  const treffer: Material[] = gefunden ?? [];
   const themen = Object.fromEntries((lt ?? []).map((t) => [t.material_id, { id: t.id, status: t.status }]));
 
   const sichtbar = (kurse ?? []).filter((k) => alle || !k.ausgeblendet).sort((a, b) => natSort(anzeigeName(a.name), anzeigeName(b.name)));

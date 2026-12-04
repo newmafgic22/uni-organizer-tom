@@ -88,19 +88,25 @@ export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: st
   return { themen: liste, status, antworten, infos };
 }
 
-/** Supabase liefert höchstens 1000 Zeilen pro Abfrage → seitenweise laden */
+/** Supabase liefert höchstens 1000 Zeilen pro Abfrage → seitenweise laden.
+ *  Die erste Seite liefert die Gesamtzahl mit, alle weiteren Seiten kommen dann gleichzeitig (statt nacheinander). */
 async function ladeAntworten(supabase: Db, userId?: string) {
-  const antworten: Antwort[] = [];
-  for (let von = 0; von < 50_000; von += 1000) {
-    const { data } = await supabase
+  const seite = (von: number, zaehlen = false) =>
+    supabase
       .from("antworten")
-      .select("thema_id, nr, bewertung, created_at")
+      .select("thema_id, nr, bewertung, created_at", zaehlen ? { count: "exact" } : undefined)
       .eq("art", "katalog")
       .eq(userId ? "user_id" : "art", userId ?? "katalog")
       .order("created_at")
-      .range(von, von + 999);
-    antworten.push(...((data ?? []) as Antwort[]));
-    if (!data || data.length < 1000) break;
-  }
+      .order("id")
+      .range(von, von + 999) as Promise<{ data: Antwort[] | null; count?: number | null }>;
+  const erste = await seite(0, true);
+  const antworten = [...(erste.data ?? [])];
+  if (antworten.length < 1000) return antworten;
+  const gesamt = Math.min(erste.count ?? 50_000, 50_000);
+  const starts: number[] = [];
+  for (let von = 1000; von < gesamt; von += 1000) starts.push(von);
+  const rest = await Promise.all(starts.map((von) => seite(von)));
+  for (const r of rest) antworten.push(...(r.data ?? []));
   return antworten;
 }

@@ -1,9 +1,10 @@
 // Lernlauf: holt Themen aus der App, lässt Claude Code Lernmaterial schreiben und lädt es hoch.
 // Läuft in GitHub Actions und stößt sich selbst wieder an, solange etwas in der Warteschlange ist. Macht so viele Themen, bis das Abo-Limit erreicht ist.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ausschnittSeiten } from "../src/lib/altklausur.ts";
 
 const APP = process.env.APP_URL ?? "https://uni-organizer-tom-ufyt.vercel.app";
 const MAX_THEMEN = Number(process.env.MAX_THEMEN ?? 40);
@@ -70,6 +71,36 @@ function claude(prompt, cwd, ergebnisDatei = "katalog.json", werkzeuge = "Read,W
   } catch {}
   const limit = /usage limit|rate limit|limit reached|reset at|credit balance|429/i.test(out) && !existsSync(join(cwd, ergebnisDatei)) && !existsSync(join(cwd, "antworten.json"));
   return { ok: r.status === 0 && !info.is_error, limit, out: out.slice(-1500), kosten: info.total_cost_usd };
+}
+
+/**
+ * Sammeldatei (alle Altklausuren in einer PDF): nur die Seiten des gewünschten Termins als eigene PDFs ablegen,
+ * damit Claude nicht jedes Mal alle Klausuren lesen muss. Gibt die Zeilen für den Auftrag zurück (oder null, wenn es nicht klappt).
+ */
+function sammeldateiZerlegen(dir, datei, { marke, alle }) {
+  try {
+    const quelle = join(dir, datei);
+    const text = spawnSync("pdftotext", ["-layout", quelle, "-"], { encoding: "utf8", maxBuffer: 100 * 1024 * 1024 });
+    if (text.status !== 0) return null;
+    const seiten = text.stdout.replace(/\f$/, "").split("\f");
+    const { klausur, loesung } = ausschnittSeiten(seiten, marke, alle ?? []);
+    if (!klausur.length || klausur.length + loesung.length > 60) return null;
+    const zeilen = [];
+    for (const [name, nummern, was] of [["klausur_ausschnitt.pdf", klausur, "Klausur"], ["loesung_ausschnitt.pdf", loesung, "dieselbe Klausur mit Lösungen und Anmerkungen des Dozenten"]]) {
+      if (!nummern.length) continue;
+      const von = nummern[0], bis = nummern.at(-1);
+      if (spawnSync("pdfseparate", ["-f", String(von), "-l", String(bis), quelle, join(dir, "seite-%d.pdf")]).status !== 0) return null;
+      const einzeln = nummern.map((n) => join(dir, `seite-${n}.pdf`));
+      if (spawnSync("pdfunite", [...einzeln, join(dir, name)]).status !== 0) return null;
+      for (const e of einzeln) rmSync(e, { force: true });
+      zeilen.push(`- \`${name}\` (${was}, ${nummern.length} Seiten)`);
+    }
+    rmSync(quelle, { force: true });
+    console.log(`  Sammeldatei: Klausur Seiten ${klausur[0]}–${klausur.at(-1)}${loesung.length ? `, Lösung Seiten ${loesung[0]}–${loesung.at(-1)}` : ""}`);
+    return zeilen;
+  } catch {
+    return null;
+  }
 }
 
 function leseJson(datei) {
@@ -419,6 +450,11 @@ while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
       const datei = `${p.rolle}_${i + 1}.pdf`;
       writeFileSync(join(dir, datei), Buffer.from(await r.arrayBuffer()));
       dateien.push(`- \`${datei}\` (${p.rolle === "loesung" ? "Lösung/Musterlösung" : t.art === "uebung" ? "Übungsblatt" : "Klausur"}): ${p.dateiname}`);
+    }
+    if (t.ausschnitt && dateien.length) {
+      const teile = sammeldateiZerlegen(dir, "klausur_1.pdf", t.ausschnitt);
+      if (teile) dateien.splice(0, dateien.length, ...teile);
+      else dateien.push(`- Achtung: Die PDF enthält viele Klausuren hintereinander. Bearbeite **nur** die Klausur, in deren Kopf „${t.ausschnitt.marke}“ steht (zuerst die Klausur, direkt danach dieselbe Klausur mit Lösungen).`);
     }
     writeFileSync(join(dir, "vorlesungen.txt"), (t.vorlesungen ?? []).join("\n") || "(keine Liste)");
     prompt = (t.art === "uebung" ? PROMPT_UEBUNG : PROMPT_ALTKLAUSUR).replaceAll("{{KURS}}", t.kurs)

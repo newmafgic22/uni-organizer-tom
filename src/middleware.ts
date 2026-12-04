@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { istFreigegeben } from "@/lib/allowed";
+import { nutzerAusToken } from "@/lib/supabase/token";
 
 const PUBLIC = ["/login", "/auth", "/einladung", "/api/feed", "/api/sync", "/api/lernlauf", "/manifest.webmanifest", "/icon", "/apple-icon", "/startbild", "/sw.js"];
 
@@ -20,7 +21,9 @@ export async function middleware(request: NextRequest) {
       },
     },
   );
-  const { data } = await supabase.auth.getUser();
+  // Login-Token hier prüfen (erneuert die Sitzung bei Bedarf), ohne jedes Mal bei Supabase nachzufragen
+  const user = await nutzerAusToken(supabase).catch(() => null);
+  const data = { user };
   const path = request.nextUrl.pathname;
   if (!data.user && !PUBLIC.some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone();

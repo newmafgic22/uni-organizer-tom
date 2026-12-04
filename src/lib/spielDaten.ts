@@ -101,7 +101,7 @@ const ENDE_TAG = (tag: string) => `${tag}T22:59:00Z`;
 export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): Promise<SpielStand | null> {
   const heute = tagKey(new Date());
   const montag = wochenStart();
-  const [mitglieder, profilRpc, tage, zeiten, { data: dz }, { data: th }, stunden, sitzt, { data: qz }, { data: ev }, { data: pt }] = await Promise.all([
+  const [mitglieder, profilRpc, tage, zeiten, { data: dz }, { data: th }, stunden, sitzt, { data: qz }, { data: ev }, { data: pt }, { data: kz }, { data: fz }] = await Promise.all([
     ladeMitglieder(supabase, ichId),
     supabase.rpc("gruppe_profile"),
     ladeRpcSeiten<TagZeile>(supabase, "gruppe_tage", { p_seit: "2026-01-01T00:00:00Z" }),
@@ -113,12 +113,10 @@ export async function ladeSpielstand(supabase: SupabaseClient, ichId: string): P
     supabase.from("tagesquiz").select("*").order("tag", { ascending: false }).limit(400),
     supabase.from("spiel_ereignisse").select("*").order("created_at", { ascending: false }).limit(400),
     supabase.from("pruefungstermine").select("titel, beginn").eq("angemeldet", true),
-  ]);
-  if (!mitglieder.length) return null;
-  const [{ data: kz }, { data: fz }] = await Promise.all([
     supabase.from("shop_kaeufe").select("*").order("created_at"),
     supabase.from("spiel_funde").select("*").order("created_at"),
   ]);
+  if (!mitglieder.length) return null;
   const kaeufe = (kz ?? []) as Kauf[];
   const funde = (fz ?? []) as Fund[];
   const personen = mitglieder.map((m) => m.id);

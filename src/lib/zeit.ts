@@ -1,4 +1,4 @@
-import { TZ } from "@/lib/ical";
+import { TZ } from "./ical.ts";
 
 /** "YYYY-MM-DD" des Datums in Berliner Zeit */
 export function tagKey(d: Date) {

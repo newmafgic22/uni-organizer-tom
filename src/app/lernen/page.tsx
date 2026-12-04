@@ -35,22 +35,22 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
   const { hinweis } = await searchParams;
   const { supabase, user } = await requireUser();
   const mitglied = istMitglied(user);
-  const { data } = await supabase
-    .from("lernthemen")
-    .select("id, titel, status, sofort, klausur_am, fehler, course_id, art, material_id, courses(name)")
-    .order("created_at");
-  const themen = (data ?? []) as unknown as Zeile[];
-  // alte Dateinamen-Titel einmalig aufräumen
-  const neueTitel = mitglied ? new Map<string, string>() : await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
-  for (const t of themen) t.titel = neueTitel.get(t.id) ?? t.titel;
-  // Lernstand je Thema: wie viele Fragen sitzen (zuletzt gewusst), wie viele geübt
-  const [{ status }, { data: kmats }, faecher, mitglieder] = await Promise.all([
+  // alles gleichzeitig laden. Lernstand je Thema: wie viele Fragen sitzen (zuletzt gewusst), wie viele geübt
+  const [{ data }, { status }, { data: kmats }, faecher, mitglieder] = await Promise.all([
+    supabase
+      .from("lernthemen")
+      .select("id, titel, status, sofort, klausur_am, fehler, course_id, art, material_id, courses(name)")
+      .order("created_at"),
     ladeWiederholen(supabase),
     // Altklausur-Dateien je Kurs (für "Altklausuren aufbereiten")
     supabase.from("materials").select("id, course_id, ordner, dateiname").or("ordner.ilike.*klausur*,dateiname.ilike.*klausur*").limit(1000),
     ladeFaecher(supabase).catch(() => []),
     user ? ladeMitglieder(supabase, user.id).catch(() => []) : Promise.resolve([]),
   ]);
+  const themen = (data ?? []) as unknown as Zeile[];
+  // alte Dateinamen-Titel einmalig aufräumen
+  const neueTitel = mitglied ? new Map<string, string>() : await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
+  for (const t of themen) t.titel = neueTitel.get(t.id) ?? t.titel;
   const altOffen = new Map<string, number>();
   const themenMaterial = new Set(themen.map((t) => `${t.course_id}`));
   for (const kid of new Set((kmats ?? []).map((m) => m.course_id))) {

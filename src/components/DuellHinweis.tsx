@@ -4,13 +4,23 @@ import { usePathname, useRouter } from "next/navigation";
 import { beitreten, offeneDuelle, type OffenesDuell } from "@/app/duell/actions";
 import { browserClient } from "@/lib/supabase/browser";
 
+/** Zuletzt geladene Liste, bleibt beim Seitenwechsel erhalten */
+let merk: { liste: OffenesDuell[]; zeit: number } = { liste: [], zeit: 0 };
+
 /** Offene Duelle (Einladungen + Herausforderungen) – lädt beim Öffnen, bei Live-Änderungen und jede Minute neu */
 export function useOffeneDuelle() {
-  const [liste, setListe] = useState<OffenesDuell[]>([]);
+  const [liste, setListe] = useState<OffenesDuell[]>(merk.liste);
   useEffect(() => {
     let aktiv = true;
-    const holen = () => offeneDuelle().then((l) => aktiv && setListe(l)).catch(() => {});
-    holen();
+    const holen = () =>
+      offeneDuelle()
+        .then((l) => {
+          merk = { liste: l, zeit: Date.now() };
+          if (aktiv) setListe(l);
+        })
+        .catch(() => {});
+    // Beim Seitenwechsel nicht jedes Mal neu fragen: Live-Änderungen kommen sowieso sofort über den Kanal unten
+    if (Date.now() - merk.zeit > 30_000) holen();
     const sb = browserClient();
     const kanal = sb.channel("duell-hinweis").on("postgres_changes", { event: "*", schema: "public", table: "duelle" }, holen).subscribe();
     const id = setInterval(holen, 60_000);

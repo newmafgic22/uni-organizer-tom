@@ -29,11 +29,12 @@ export const dynamic = "force-dynamic";
 export default async function DuellSeite() {
   const { supabase, user } = await requireUser();
   if (!user) return null;
-  const [st, letzte, notenRpc, teilenRpc] = await Promise.all([
+  const [st, letzte, notenRpc, teilenRpc, box] = await Promise.all([
     ladeSpielstand(supabase, user.id),
     ladeLetzte(supabase),
     supabase.rpc("gruppe_noten"),
     supabase.rpc("gruppe_noten_teilen"),
+    boxStatus(),
   ]);
   const geteilteNoten = ((notenRpc.data ?? []) as { user_id: string; titel: string; note: number; ects: number }[]).map((n) => ({ ...n, note: Number(n.note), ects: Number(n.ects) }));
   const teilen = new Map(((teilenRpc.data ?? []) as { user_id: string; teilt: boolean }[]).map((t) => [t.user_id, t.teilt]));
@@ -79,7 +80,6 @@ export default async function DuellSeite() {
   const meineCh = st.challenges.proPerson.get(user.id) ?? [];
   const saison = st.saison;
   const sticker = stickerVon(st.kaeufe, user.id);
-  const box = await boxStatus();
   const endspurtId = endspurtFach(st.heute, st.faecher.filter((f) => f.klausur).map((f) => ({ id: f.id, tag: f.klausur! })));
   const endspurtName = st.faecher.find((f) => f.id === endspurtId)?.name;
   const albumIch = album(st.funde, user.id);

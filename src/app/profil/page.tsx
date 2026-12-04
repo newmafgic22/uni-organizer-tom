@@ -21,7 +21,14 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
   const { von } = await searchParams;
   const { supabase, user } = await requireUser();
   if (!user) return null;
-  const st = await ladeSpielstand(supabase, user.id);
+  // Spielstand und die eigenen Noten gleichzeitig laden (Noten werden nur auf dem eigenen Profil gezeigt)
+  const [st, notenAbfrage, handAbfrage, einstAbfrage, anmAbfrage] = await Promise.all([
+    ladeSpielstand(supabase, user.id),
+    supabase.from("pruefungen").select("nummer, titel, note, ects, status").eq("user_id", user.id).not("note", "is", null),
+    supabase.from("eigene_noten").select("id, titel, note, ects").eq("user_id", user.id).order("created_at"),
+    supabase.from("user_settings").select("noten_teilen").eq("user_id", user.id).maybeSingle(),
+    supabase.from("pruefungen").select("titel, beginn").eq("user_id", user.id).eq("angemeldet", true),
+  ]);
   if (!st) {
     return (
       <>
@@ -49,13 +56,13 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
   const geheimDa = new Set(st.ereignisse.filter((e) => e.user_id === m.id && e.schluessel.startsWith("geheim:")).map((e) => e.schluessel.slice(7)));
 
   // Noten nur für mich selbst (bleiben privat)
-  const { data: noten } = eigen ? await supabase.from("pruefungen").select("nummer, titel, note, ects, status").eq("user_id", user.id).not("note", "is", null) : { data: [] };
+  const noten = eigen ? notenAbfrage.data : [];
   const schnitt = (noten ?? []).find((n) => /-K$/.test(n.nummer));
   const einzelnoten = (noten ?? []).filter((n) => /-P$/.test(n.nummer));
 
   // Noten von Hand (z. B. ohne Portal2-Sync)
-  const { data: hand } = eigen ? await supabase.from("eigene_noten").select("id, titel, note, ects").eq("user_id", user.id).order("created_at") : { data: [] };
-  const { data: einst } = eigen ? await supabase.from("user_settings").select("noten_teilen").eq("user_id", user.id).maybeSingle() : { data: null };
+  const hand = eigen ? handAbfrage.data : [];
+  const einst = eigen ? einstAbfrage.data : null;
   const teilt = !!(einst as { noten_teilen?: boolean } | null)?.noten_teilen;
   const handNoten = (hand ?? []) as { id: string; titel: string; note: number; ects: number }[];
   type NotenZeile = { key: string; titel: string; note: number; ects: number; id?: string };
@@ -70,7 +77,7 @@ export default async function ProfilSeite({ searchParams }: { searchParams: Prom
   const schnittWert = !handNoten.length && schnitt ? Number(schnitt.note) : ectsBestanden ? Math.floor((bestanden.reduce((x, n) => x + n.note * n.ects, 0) / ectsBestanden) * 10) / 10 : null;
 
   // ECTS: diesen Semester angemeldete Klausuren (ohne schon bestandene)
-  const { data: anm } = eigen ? await supabase.from("pruefungen").select("titel, beginn").eq("user_id", user.id).eq("angemeldet", true) : { data: [] };
+  const anm = eigen ? anmAbfrage.data : [];
   const bestandenTitel = alleNoten.map((n) => n.titel);
   const geplant = alleSteckbriefe().flatMap((s) => {
     const p2 = (anm ?? []).find((a) => s.portal2.test(a.titel as string));

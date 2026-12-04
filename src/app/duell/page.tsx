@@ -19,6 +19,10 @@ import { SAMMEL_ITEMS, SELTENHEIT, album } from "@/lib/sammeln";
 import { Gluecksrad } from "@/components/Gluecksrad";
 import { aktiveEvents, endspurtFach } from "@/lib/events";
 import { boxStatus } from "@/app/duell/boxActions";
+import { Expedition } from "@/components/Expedition";
+import { EXPEDITION } from "@/lib/expedition";
+import { expeditionKarte } from "@/lib/expeditionKarte";
+import { BOSSE } from "@/lib/spiel";
 
 export const dynamic = "force-dynamic";
 
@@ -286,6 +290,60 @@ export default async function DuellSeite() {
             <p className="text-xs text-zinc-500">Alle XP der Klausurenphase zählen (Fragen, Challenges, Tages-Quiz, Boss-Herzen). Wer am Ende vorn liegt, bekommt den Pokal fürs Profil und den Champion-Rahmen.</p>
           </section>
         )}
+
+        {/* Team-Expedition (läuft neben den Bossen, die Bosse bleiben wie sie sind) */}
+        {(st.expedition.aktiv || (st.expedition.vorbei && st.expedition.schritte > 0)) &&
+          (() => {
+            const ex = st.expedition;
+            const BOSS_ART = [
+              { id: "drache", farbe: "#f97316" },
+              { id: "hydra", farbe: "#22c55e" },
+              { id: "golem", farbe: "#a78bfa" },
+              { id: "kraken", farbe: "#38bdf8" },
+              { id: "titan", farbe: "#fbbf24" },
+            ];
+            const karte = expeditionKarte({ schritte: ex.schritte, etappen: EXPEDITION.etappen, bosse: BOSS_ART }) as {
+              svg: string;
+              breite: number;
+              hoehe: number;
+              weg: [number, number][];
+              etappen: [number, number][];
+              bosse: [number, number][];
+              position: number;
+            };
+            const bosse = BOSS_ART.map((a, i) => {
+              const b = st.bosse.find((x) => BOSSE[i].passt.test(x.fach.name));
+              return {
+                ...a,
+                name: BOSSE[i].name,
+                fach: b?.fach.name ?? "",
+                datum: b?.fach.klausur ? `${b.fach.klausur.slice(8)}.${b.fach.klausur.slice(5, 7)}.` : "",
+                herzen: b ? 5 - b.stand.herzenWeg : 0,
+                besiegt: !!b?.stand.besiegt,
+                href: b ? `/duell/boss/${b.fach.id}` : null,
+              };
+            });
+            return (
+              <Expedition
+                svg={karte.svg}
+                breite={karte.breite}
+                hoehe={karte.hoehe}
+                weg={karte.weg}
+                etappenPunkte={karte.etappen}
+                bossPunkte={karte.bosse}
+                position={karte.position}
+                schritte={ex.schritte}
+                ziel={ex.ziel}
+                erreicht={ex.erreicht}
+                tageRest={ex.tageRest}
+                vorbei={ex.vorbei}
+                steilhang={ex.steilhang ? (st.faecher.find((f) => f.id === ex.steilhang)?.name ?? null) : null}
+                personen={mitglieder.map((m) => ({ id: m.id, name: m.name, farbe: farbe.get(m.id)!, schritte: ex.proPerson.get(m.id) ?? 0, heute: ex.heute.get(m.id) ?? 0 }))}
+                etappen={EXPEDITION.etappen.map(({ nr, name, bei, lohn, art }) => ({ nr, name, bei, lohn, art }))}
+                bosse={bosse}
+              />
+            );
+          })()}
 
         {/* Klausur-Bosse */}
         {st.bosse.length > 0 && (

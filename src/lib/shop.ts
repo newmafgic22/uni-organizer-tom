@@ -22,6 +22,8 @@ export type Artikel = {
   exklusiv?: boolean;
   /** nicht kaufbar, gibt es ab diesem Level geschenkt */
   meilenstein?: number;
+  /** nicht kaufbar, Team-Belohnung der Expedition (Nummer der Etappe) */
+  expedition?: number;
   /** nur in diesem Zeitraum kaufbar (Event), danach behält man es */
   saison?: { ab: string; bis: string; name: string };
 };
@@ -43,7 +45,7 @@ const ADVENT = { ab: "2026-12-01", bis: "2026-12-26", name: "Adventszeit" };
 
 /** Kann man den Artikel heute kaufen? */
 export function kaufbar(a: Artikel, heute: string) {
-  if (a.exklusiv || a.meilenstein) return false;
+  if (a.exklusiv || a.meilenstein || a.expedition) return false;
   if (a.saison && (heute < a.saison.ab || heute > a.saison.bis)) return false;
   return true;
 }
@@ -99,6 +101,10 @@ export const ARTIKEL: Artikel[] = [
   { id: "titel-veteran", kategorie: "titel", name: "🎖️ Lern-Veteran", emoji: "🎖️", preis: 0, meilenstein: 10, text: "Für Level 10", wert: "🎖️ Lern-Veteran" },
   { id: "ani-aura", kategorie: "animation", name: "Aura", emoji: "🌟", preis: 0, meilenstein: 20, text: "Für Level 20: leuchtet golden", wert: "avatar-aura" },
   { id: "name-legende", kategorie: "namensfarbe", name: "Legende", emoji: "👑", preis: 0, meilenstein: 20, text: "Für Level 20", wert: "linear-gradient(90deg,#fde047,#f59e0b,#fff7ae,#f59e0b,#fde047)" },
+
+  // Team-Expedition „Winterfeldzug Mannheim“: gibt es nur zusammen als Etappen-Belohnung
+  { id: "rahmen-feldzug", kategorie: "rahmen", name: "Winterfeldzug", emoji: "🧭", preis: 0, expedition: 3, text: "Team-Rahmen: Etappe Wasserturm erreicht", wert: "conic-gradient(#e0f2fe,#818cf8,#fbbf24,#f8fafc,#38bdf8,#e0f2fe)" },
+  { id: "hg-feldzug", kategorie: "hintergrund", name: "Schloss im Schnee", emoji: "🏰", preis: 0, expedition: 5, text: "Team-Banner: am Schloss angekommen", wert: "radial-gradient(circle at 18% 22%,#fff 0 1.5px,transparent 2px),radial-gradient(circle at 62% 12%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 82% 38%,#fff 0 1.5px,transparent 2px),radial-gradient(circle at 38% 48%,#fff 0 1px,transparent 1.5px),linear-gradient(180deg,#0d1430 0%,#24407a 55%,#e7a58f 78%,#f6ecdd 100%)" },
 
   // Event: Adventszeit (nur im Dezember kaufbar)
   { id: "rahmen-lichterkette", kategorie: "rahmen", name: "Lichterkette", emoji: "🎄", preis: 150, saison: ADVENT, text: "Rot, Grün und Gold", wert: "repeating-conic-gradient(#dc2626 0 30deg,#16a34a 30deg 60deg,#facc15 60deg 90deg)" },

@@ -9,6 +9,7 @@ import type { KatalogFrage } from "@/lib/lernen";
 import { tagKey } from "@/lib/zeit";
 import { artikel, stickerVon, type Kauf } from "@/lib/shop";
 import { GEHEIME, GEHEIM_XP, MEILENSTEINE, meilensteinSkins, type GeheimKontext } from "@/lib/geheim";
+import { EXPEDITION } from "@/lib/expedition";
 import { SAMMEL_FAECHER, SAMMEL_ITEMS, album, sammelItem } from "@/lib/sammeln";
 
 type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
@@ -66,6 +67,18 @@ export async function pruefeErfolge(): Promise<{ hinweise: Hinweis[]; level: Mei
     await supabase
       .from("spiel_funde")
       .upsert(meilensteine.map((m) => ({ user_id: user.id, art: "meilenstein", schluessel: `meilenstein:${m.level}`, inhalt: {}, muenzen: m.muenzen })), { onConflict: "user_id,schluessel", ignoreDuplicates: true });
+
+  // Team-Expedition: Etappen-Belohnungen (Münzen bzw. Team-Skins) für alle
+  const etappen = EXPEDITION.etappen.filter((x) => st.expedition.schritte >= x.bei);
+  for (const x of etappen)
+    neu.push({ schluessel: `expedition:${EXPEDITION.id}:${x.nr}`, art: "event", emoji: "🧭", titel: x.nr === 5 ? "Expedition geschafft: ihr seid am Schloss!" : `Expedition: Etappe ${x.nr} (${x.name}) erreicht`, text: `Team-Belohnung: ${x.lohn}`, still: x.nr < etappen.length });
+  if (etappen.length) {
+    await supabase
+      .from("spiel_funde")
+      .upsert(etappen.map((x) => ({ user_id: user.id, art: "meilenstein", schluessel: `expedition:${EXPEDITION.id}:${x.nr}`, inhalt: { artikel: x.artikel ?? null }, muenzen: x.muenzen ?? 0 })), { onConflict: "user_id,schluessel", ignoreDuplicates: true });
+    const skins = etappen.flatMap((x) => (x.artikel && !st.kaeufe.some((k) => k.user_id === user.id && k.artikel === x.artikel) ? [x.artikel] : []));
+    if (skins.length) await supabase.from("shop_kaeufe").insert(skins.map((id) => ({ user_id: user.id, artikel: id, preis: 0, ziel: "expedition" })));
+  }
 
   // Geheime Abzeichen
   const meineFunde = st.funde.filter((f) => f.user_id === user.id);

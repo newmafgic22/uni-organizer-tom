@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-03n",
+    datum: "2026-12-03",
+    titel: "Team-Expedition: Winterfeldzug Mannheim",
+    punkte: [
+      "🧭 Ihr lauft zusammen vom Karlsplatz über Neckarau, Hauptbahnhof, Wasserturm und Paradeplatz bis zum Schloss. Jede gewusste Frage ist ein Schritt, egal von wem.",
+      "🎁 An jeder der 5 Etappen gibt es eine Belohnung für alle: Münzen, einen Team-Rahmen und am Schloss ein Team-Banner fürs Profil (nicht kaufbar).",
+      "⛰️ Steilhang: euer am wenigsten geübtes Fach zählt jeden Tag doppelt.",
+      "🗺️ Die Karte lebt: eure Figuren laufen mit, der Nebel lichtet sich, Etappen und Boss-Festungen kann man antippen. Läuft bis 21.12.",
+    ],
+    link: { href: "/duell", label: "Zur Expedition" },
+  },
+  {
     id: "2026-12-03m",
     datum: "2026-12-03",
     titel: "Neuer Kalender",

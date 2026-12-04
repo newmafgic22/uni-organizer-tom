@@ -3,13 +3,20 @@
 
 export type Datei = { id: string; ordner: string | null; dateiname: string; hat_text?: boolean | null };
 
+/**
+ * Literatur und Zusatzmaterial sind keine Klausuren. Ausnahme: Ordner wie „Zusatzmaterial & Altklausuren“ (QM),
+ * dort liegen wirklich Altklausuren.
+ */
+export const istNebenmaterial = (pfad: string) =>
+  /nicht[ _-]*klausurrelevant|literatur/i.test(pfad) || (/zusatzmaterial/i.test(pfad) && !/altklausur/i.test(pfad));
+
 /** Ist das eine Altklausur (oder ihre Lösung)? Probeklausuren zählen mit, Infoblätter zur Klausur nicht. */
 export const istAltklausur = (m: { ordner: string | null; dateiname: string }) =>
   /klausur|exam|altklaus/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
   /\.pdf$/i.test(m.dateiname) &&
   !/deckblatt|zul[aä]ssig|taschenrechner|informationen zur klausur|hinweis|anmeldung|\.zip$/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
   // „Zusatzmaterial (Literatur usw. - nicht klausurrelevant)“ ist Literatur, keine Klausur
-  !/nicht[ _-]*klausurrelevant|zusatzmaterial|literatur/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
+  !istNebenmaterial(`${m.ordner ?? ""} ${m.dateiname}`) &&
   !/^uebung|^übung/i.test(m.dateiname) &&
   !istSammeldatei(m.dateiname) &&
   uebungsNr(m.dateiname) === null;

@@ -463,7 +463,7 @@ while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
   }
   const zusatz = [];
   for (const [i, z] of (prompt ? [] : (t.zusatz ?? [])).entries()) {
-    const art = z.art === "altklausur" ? "Altklausur" : "Literatur zur Vorlesung";
+    const art = z.art === "altklausur" ? "Altklausur" : z.art === "folien" ? "Folien der Vorlesung (Handout), genauso wichtig wie material.txt" : "Literatur zur Vorlesung";
     if (z.pdf_url) {
       const r = await holeMitRetry(z.pdf_url).catch(() => null);
       if (!r?.ok) continue;

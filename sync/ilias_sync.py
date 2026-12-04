@@ -19,11 +19,13 @@ import getpass
 import hashlib
 import io
 import logging
+import mimetypes
 import os
 import re
 import subprocess
 import sys
 import time
+import zipfile
 from urllib.parse import unquote, urljoin
 
 try:
@@ -130,6 +132,35 @@ class App:
 
 
 # ---------------------------------------------------------------- Text aus Dateien
+
+def zip_inhalt(daten):
+    """Dateien aus einem ZIP-Archiv (z. B. Handouts, Altklausuren): Liste aus (Pfad im Archiv, Inhalt)."""
+    out = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(daten)) as z:
+            for info in z.infolist():
+                name = info.filename
+                if not info.flag_bits & 0x800:  # Name nicht als UTF-8 markiert: Umlaute retten
+                    roh = name.encode("cp437", errors="replace")
+                    try:
+                        name = roh.decode("utf-8")
+                    except UnicodeDecodeError:
+                        name = roh.decode("cp850", errors="replace")
+                basis = name.rsplit("/", 1)[-1]
+                if info.is_dir() or name.startswith("__MACOSX") or basis.startswith(".") or not basis:
+                    continue
+                if not re.search(r"\.(pdf|pptx|txt|md|csv|docx|xlsx)$", basis, re.I):
+                    continue
+                if info.file_size > MAX_MB * 1024 * 1024:
+                    log("  im Archiv zu groß, übersprungen:", name)
+                    continue
+                out.append((name, z.read(info)))
+                if len(out) >= 80:
+                    break
+    except Exception as e:
+        log("  Archiv konnte nicht entpackt werden:", type(e).__name__)
+    return out
+
 
 def text_aus(dateiname, daten):
     endung = dateiname.lower().rsplit(".", 1)[-1] if "." in dateiname else ""
@@ -287,7 +318,9 @@ def sync_kurs(s, app, kurs, bekannt, besucht, stat):
                 iid = f"file_{rid}"
                 groesse = next((x for x in extra["props"] if re.search(r"\d\s*(KB|MB|GB|Bytes)", x)), "")
                 version = f"v{extra['v']}|{groesse}"
-                if bekannt.get(iid) == version:
+                # Archive werden entpackt (Version endet dann auf |zip). Alte, noch nicht entpackte Archive einmal neu holen.
+                wohl_zip = bool(re.search(r"\bzip\b", (titel + " " + " ".join(extra["props"])).lower()))
+                if bekannt.get(iid) == version + "|zip" or (bekannt.get(iid) == version and not wohl_zip):
                     continue
                 if "GB" in groesse or (groesse.endswith("MB") and float(groesse.split()[0].replace(",", ".")) > MAX_MB):
                     log("  zu groß, übersprungen:", titel, groesse)
@@ -297,7 +330,18 @@ def sync_kurs(s, app, kurs, bekannt, besucht, stat):
                     resp.raise_for_status()
                     name = dateiname_aus(resp, titel)
                     daten = resp.content
-                    app.hochladen(kurs["id"], iid, version, ordner, name, daten, text_aus(name, daten),
+                    ist_zip = name.lower().endswith(".zip")
+                    if ist_zip:
+                        # zuerst den Inhalt, dann das Archiv selbst (so wird bei einem Abbruch beim nächsten Mal alles wiederholt)
+                        for pfad, inhalt in zip_inhalt(daten):
+                            teile = pfad.split("/")
+                            unterordner = "/".join(x for x in [ordner, name[:-4], *teile[:-1]] if x)
+                            app.hochladen(kurs["id"], f"{iid}_z{hashlib.sha1(pfad.encode()).hexdigest()[:10]}", version, unterordner,
+                                          teile[-1], inhalt, text_aus(teile[-1], inhalt),
+                                          mimetypes.guess_type(teile[-1])[0] or "application/octet-stream")
+                            stat["dateien"] += 1
+                            log("  +", unterordner + "/" + teile[-1])
+                    app.hochladen(kurs["id"], iid, version + "|zip" if ist_zip else version, ordner, name, daten, text_aus(name, daten),
                                   resp.headers.get("content-type", "").split(";")[0])
                     stat["dateien"] += 1
                     log("  +", ordner + "/" + name if ordner else name)

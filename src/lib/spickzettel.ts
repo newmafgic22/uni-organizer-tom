@@ -6,7 +6,7 @@ export type Spickzettel = { bloecke: SpickBlock[] };
 
 /** Regeln je Fach: wie viele A4-Seiten erlaubt sind (Quelle: Orga-Folien, siehe Steckbrief) */
 const ERLAUBT: { passt: RegExp; seiten: number; regel: string }[] = [
-  { passt: /quantitative/i, seiten: 2, regel: "Erlaubt sind 2 Einzelseiten oder 1 Blatt beidseitig. Kein Taschenrechner." },
+  { passt: /quantitative/i, seiten: 2, regel: "Erlaubt sind 2 Einzelseiten oder 1 Blatt beidseitig, handschriftlich (am iPad geschrieben und ausgedruckt geht auch). Kein Taschenrechner." },
 ];
 
 export const spickRegel = (fach: string) => ERLAUBT.find((e) => e.passt.test(fach)) ?? null;

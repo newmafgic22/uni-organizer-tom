@@ -13,6 +13,12 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-04f",
+    datum: "2026-12-04",
+    titel: "Sticker nach dem Duell wieder auswählbar",
+    punkte: ["🩹 Die Auswahl bei „Sticker schicken“ nach einem Quizduell klappt jetzt nach oben auf und wird nicht mehr abgeschnitten."],
+  },
+  {
     id: "2026-12-04e",
     datum: "2026-12-04",
     titel: "QM: Spickzettel zum Abschreiben, Folien und Altklausuren",

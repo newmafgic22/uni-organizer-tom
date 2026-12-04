@@ -650,7 +650,7 @@ function Ende({ d, antworten, karten, ich, gegner, sticker }: { d: Duell; antwor
         >
           🔁 Revanche
         </button>
-        <Stupsen an={gegner.id} name={gegner.name} sticker={sticker} text={Object.keys(sticker).length ? "😏 Sticker schicken" : `👋 ${gegner.name} was sagen`} />
+        <Stupsen oben an={gegner.id} name={gegner.name} sticker={sticker} text={Object.keys(sticker).length ? "😏 Sticker schicken" : `👋 ${gegner.name} was sagen`} />
         <Link href="/duell" className="knopf-2">
           Zur Rangliste
         </Link>

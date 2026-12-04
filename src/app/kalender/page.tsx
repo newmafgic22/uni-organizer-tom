@@ -1,11 +1,12 @@
 import { Nav } from "@/components/Nav";
 import { Fehler } from "@/components/TerminListe";
-import { KalenderLegende, KlausurBox, KlausurLeiste, MiniMonat, Monatsblatt, TagesBox, Tagesliste, Umschalter, Wochenraster, zuEintrag, type Ansicht } from "@/components/Kalender";
+import { KalenderLegende, KlausurBox, KlausurLeiste, MiniMonat, Monatsblatt, TagesBox, Tagesliste, Umschalter, Wochenraster, zuEintrag, zuEintraege, type Ansicht } from "@/components/Kalender";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
 import { monatsStart, monatsTage } from "@/lib/kalender";
 import { requireUser } from "@/lib/supabase/server";
 import { ladeLernplan } from "@/lib/lernplan";
+import { ladeWiederholen } from "@/lib/wiederholen";
 import { plusTage, tagKey, tagStart, wochenStart } from "@/lib/zeit";
 
 export const dynamic = "force-dynamic";
@@ -43,9 +44,10 @@ export default async function Kalender({ searchParams }: { searchParams: Promise
   const von = tagStart(erster < heute ? erster : heute);
   const bisTag = plusTage(heute, 70);
   const bis = tagStart(plusTage(letzter > bisTag ? letzter : bisTag, 1));
-  const { termine: alle, fehler } = await ladeTermine(supabase, von, bis);
-  const plan = await ladeLernplan(supabase, alle).catch(() => []);
-  const eintraege = [...alle, ...plan].sort((a, b) => a.start.getTime() - b.start.getTime()).map(zuEintrag);
+  // Kalender und Lernstand gleichzeitig laden (der Lernplan braucht beides)
+  const [{ termine: alle, fehler }, lernstand] = await Promise.all([ladeTermine(supabase, von, bis), ladeWiederholen(supabase).catch(() => null)]);
+  const plan = await ladeLernplan(supabase, alle, undefined, jetzt, lernstand?.status).catch(() => []);
+  const eintraege = zuEintraege([...alle, ...plan]);
   const gesehen = new Set<string>();
   const klausuren = alle
     .filter((t) => istKlausur(t) && t.ende > jetzt)
@@ -66,7 +68,7 @@ export default async function Kalender({ searchParams }: { searchParams: Promise
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <Tagesliste tage={listenTage} eintraege={eintraege} heute={heute} />
       <aside className="hidden flex-col gap-4 lg:flex">
-        <MiniMonat monat={monatsStart(heute)} heute={heute} klausuren={klausuren} />
+        <MiniMonat monat={monatsStart(listenTage[0])} heute={heute} klausuren={klausuren} />
         <KlausurBox klausuren={klausuren} heute={heute} />
       </aside>
     </div>

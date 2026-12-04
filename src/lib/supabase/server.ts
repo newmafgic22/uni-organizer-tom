@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
+import { nutzerAusToken } from "@/lib/supabase/token";
+export type { Nutzer } from "@/lib/supabase/token";
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -31,8 +34,9 @@ export function createAdminClient() {
   );
 }
 
-export async function requireUser() {
+/** Pro Seitenaufruf nur einmal ausgeführt, egal wie viele Bausteine fragen. */
+export const requireUser = cache(async () => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  return { supabase, user: data.user };
-}
+  const user = await nutzerAusToken(supabase).catch(() => null);
+  return { supabase, user };
+});

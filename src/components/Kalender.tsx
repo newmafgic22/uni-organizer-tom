@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { istKlausur, type Termin } from "@/lib/ical";
+import { istFrist, istKlausur, type Termin } from "@/lib/ical";
 import { kurz, kursFarbeBekannt } from "@/lib/farben";
 import { anzeigeName } from "@/lib/lernen";
 import { inTagen, monatsTage, spalten, tageBis } from "@/lib/kalender";
-import { fmtZeit, tagKey, tagStart } from "@/lib/zeit";
+import { fmtZeit, plusTage, tagKey, tagStart } from "@/lib/zeit";
 
 export type Typ = "klausur" | "lernblock" | "frist" | "termin";
 export type Eintrag = {
@@ -20,7 +20,7 @@ export type Eintrag = {
   ort?: string;
   farbe: string;
   link?: string;
-  /** Tag, an dem der Eintrag angezeigt wird (Starttag, auch wenn er über Mitternacht geht) */
+  /** Tag, an dem der Eintrag angezeigt wird (Starttag, auch wenn er über Mitternacht geht; Fristen am Tag des Fristendes) */
   tag: string;
 };
 
@@ -33,7 +33,8 @@ const datum = (key: string, opt: Intl.DateTimeFormatOptions) =>
 export function zuEintrag(t: Termin): Eintrag {
   const klausur = istKlausur(t);
   const roh = kurz(t.quelle === "portal2" || t.quelle === "ilias" || t.kategorie === "Prüfung" ? anzeigeName(t.titel) : t.titel).replace(/^\p{Extended_Pictographic}️?\s*/u, "");
-  const frist = t.quelle === "ilias" && !klausur && (t.ende.getTime() - t.start.getTime() <= 5 * 60_000 || /abgabe|frist|einreich|deadline/i.test(t.titel));
+  const dauer = t.ende.getTime() - t.start.getTime();
+  const frist = istFrist(t);
   const typ: Typ = klausur ? "klausur" : t.quelle === "lernplan" ? "lernblock" : frist ? "frist" : "termin";
   const teil = typ === "lernblock" ? roh.match(/^([^:]+):\s*(.+)$/) : null;
   return {
@@ -47,11 +48,32 @@ export function zuEintrag(t: Termin): Eintrag {
     ort: t.ort?.split(/[,(]/)[0].trim() || undefined,
     farbe: kursFarbeBekannt(t.titel) ?? GRAU,
     link: t.quelle === "lernplan" ? t.beschreibung?.match(/https?:\/\/\S+/)?.[0].replace(/^https?:\/\/[^/]+/, "") : undefined,
-    tag: tagKey(t.start),
+    // Frist bis 0:00 Uhr zählt noch zum Vortag ("bis 24:00")
+    tag: tagKey(typ === "frist" && dauer > 0 ? new Date(t.ende.getTime() - 1) : t.start),
   };
 }
 
-const zeit = (e: Eintrag) => (e.ganztags ? "ganztags" : e.typ === "frist" ? `bis ${fmtZeit(e.ende)}` : `${fmtZeit(e.start)} – ${fmtZeit(e.ende)}`);
+const anzeigeZeit = (e: Eintrag) => (e.typ === "frist" ? e.ende : e.start).getTime();
+
+/** Termine für die Ansichten vorbereiten: mehrtägige Ganztags-Termine stehen an jedem ihrer Tage,
+ *  Fristen am Tag des Fristendes; sortiert nach der angezeigten Uhrzeit. */
+export function zuEintraege(termine: Termin[]): Eintrag[] {
+  const out: Eintrag[] = [];
+  for (const t of termine) {
+    const e = zuEintrag(t);
+    out.push(e);
+    if (!t.ganztags || e.typ === "frist") continue;
+    const letzter = tagKey(new Date(t.ende.getTime() - 1));
+    let k = e.tag;
+    for (let i = 1; i < 62 && k < letzter; i++) {
+      k = plusTage(k, 1);
+      out.push({ ...e, id: `${e.id}#${i}`, tag: k });
+    }
+  }
+  return out.sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : Number(b.ganztags) - Number(a.ganztags) || anzeigeZeit(a) - anzeigeZeit(b)));
+}
+
+const zeit = (e: Eintrag) => (e.ganztags ? "ganztags" : e.typ === "frist" ? `bis ${fmtZeit(e.ende).replace(/^00:00$/, "24:00")}` : `${fmtZeit(e.start)} – ${fmtZeit(e.ende)}`);
 const name = (e: Eintrag) => (e.typ === "klausur" ? `Klausur ${e.kurs}` : e.typ === "frist" ? `Frist: ${e.kurs}` : e.kurs);
 const voll = (e: Eintrag) => `${name(e)}${e.zusatz ? `: ${e.zusatz}` : ""} · ${zeit(e)}${e.ort ? ` · ${e.ort}` : ""}`;
 
@@ -164,9 +186,10 @@ export function Wochenraster({ tage, eintraege, heute, jetzt }: { tage: string[]
     const zeitlich = liste
       .filter((e) => !e.ganztags)
       .map((e) => {
-        // sehr späte Einträge (z. B. Frist 23:55) bleiben als halbe Stunde sichtbar
-        const von = Math.min((e.start.getTime() - start0) / 60_000, 23.5 * 60);
-        const bis = Math.min(Math.max((e.ende.getTime() - start0) / 60_000, von + 30), 24 * 60);
+        // Fristen: halbe Stunde vor dem Fristende. Sehr späte Einträge (z. B. 23:55) bleiben als halbe Stunde sichtbar
+        const endeMin = (e.ende.getTime() - start0) / 60_000;
+        const von = Math.max(0, Math.min(e.typ === "frist" ? endeMin - 30 : (e.start.getTime() - start0) / 60_000, 23.5 * 60));
+        const bis = Math.min(Math.max(endeMin, von + 30), 24 * 60);
         return { e, von, bis };
       });
     return { k, ganz, zeitlich };
@@ -262,9 +285,19 @@ function Zeile({ e, schmal }: { e: Eintrag; schmal?: boolean }) {
   );
 }
 
-export function Tagesliste({ tage, eintraege, heute }: { tage: string[]; eintraege: Eintrag[]; heute: string }) {
+/** Einträge eines Tages untereinander (auch für die Startseite) */
+export function EintragListe({ eintraege, leer }: { eintraege: Eintrag[]; leer: string }) {
+  if (!eintraege.length) return <p className="py-2 text-sm text-zinc-500 dark:text-zinc-400">{leer}</p>;
   return (
-    <div className="karte !py-1">
+    <div className="-mx-2 flex min-w-0 flex-col gap-0.5">
+      {eintraege.map((e) => <Zeile key={e.id} e={e} />)}
+    </div>
+  );
+}
+
+export function Tagesliste({ tage, eintraege, heute, rahmen = true }: { tage: string[]; eintraege: Eintrag[]; heute: string; rahmen?: boolean }) {
+  return (
+    <div className={rahmen ? "karte !py-1" : ""}>
       {tage.map((k) => {
         const liste = eintraege.filter((e) => e.tag === k);
         const n = tageBis(heute, k);
@@ -329,7 +362,7 @@ export function Monatsblatt({ monat, eintraege, heute, wahl, linkFuer }: { monat
           >
             <span className={`self-start text-xs font-semibold tabular-nums ${k === heute ? "rounded-full bg-accent-600 px-1.5 text-white dark:bg-accent-500" : aus ? "text-zinc-300 dark:text-zinc-600" : k < heute ? "text-zinc-400 dark:text-zinc-500" : ""}`}>{Number(k.slice(8))}</span>
             {klausuren.map((e) => (
-              <span key={e.id} className="kal-klausur truncate rounded-[5px] px-1.5 py-px font-semibold" style={farbVar(e.farbe)}>
+              <span key={e.id} className="kal-klausur overflow-hidden rounded-[5px] px-1 py-px font-semibold whitespace-nowrap lg:px-1.5 lg:text-ellipsis" style={farbVar(e.farbe)}>
                 {e.kurs}
                 {!e.ganztags && <span className="hidden lg:inline"> · {fmtZeit(e.start)}</span>}
               </span>

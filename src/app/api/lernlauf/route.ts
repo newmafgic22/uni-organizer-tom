@@ -12,7 +12,7 @@ import { hatFormeln, pruefeFormeln } from "@/lib/formeln";
 import { hatSpickzettel, MAX_ZEICHEN, pruefeSpickzettel, spickRegel, zeichen } from "@/lib/spickzettel";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
-import { istLernmodul, anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
+import { handoutPasst, istLernmodul, anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
 // Schnittstelle für den Lernlauf (GitHub Actions).
 // Anmeldung ohne gespeichertes Geheimnis: GitHub stellt jedem Lauf ein signiertes OIDC-Token aus.
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
 
   if (body?.aktion === "anzahl") {
     await klausurTermineAktualisieren(db).catch(() => {});
+    await handoutAuffrischen(db).catch(() => {});
     await uebungsblaetterPflegen(db).catch(() => {});
     const { count } = await db.from("lernthemen").select("id", { count: "exact", head: true }).eq("status", "wartet").lt("versuche", 3);
     // gemeldete Fragen zählen mit, damit der Lernlauf auch dafür startet
@@ -801,13 +802,7 @@ async function zusatzMaterial(
     .limit(1000);
   const altklausur = (x: { ordner: string | null; dateiname: string }) =>
     /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`) && !istNebenmaterial(`${x.ordner ?? ""} ${x.dateiname}`);
-  // Lernmodule (QM): Die Folien zu „Modul 3“ und die Aufgaben zu „Woche 3: Übung & Tutorium“ liegen im Archiv „VL3_Handouts“
-  const lm = istLernmodul(dateiname) ? dateiname.match(/^(Modul|Woche)\s*0*(\d{1,2})(?!\d)/i) : null;
-  const handout = (x: { ordner: string | null; dateiname: string }) => {
-    if (!lm || !new RegExp(`(?:^|[^a-z])VL[ _-]?0*${lm[2]}(?!\\d)`, "i").test(x.ordner ?? "")) return false;
-    const uebung = /(?:ue|ü)bung|tutorium/i.test(x.dateiname);
-    return /^woche$/i.test(lm[1]) ? uebung : !uebung;
-  };
+  const handout = (x: { ordner: string | null; dateiname: string }) => handoutPasst(dateiname, x);
   const autoren = (alle ?? []).map((x) => autorJahr(x.dateiname)?.autor).filter(Boolean);
   const eindeutig = (d: string) => autoren.filter((a) => a === autorJahr(d)?.autor).length === 1;
   const passend = (alle ?? []).filter((x) => {
@@ -861,6 +856,29 @@ async function uebungsblaetterPflegen(db: ReturnType<typeof createAdminClient>) 
       termine.map((t) => ({ user_id: vorlage.user_id, material_id: t.haupt.id, course_id: kursId, titel: t.titel, klausur_am: vorlage.klausur_am, art: "altklausur" })),
       { onConflict: "user_id,material_id", ignoreDuplicates: true },
     );
+  }
+}
+
+/**
+ * Lernmodul-Themen neu schreiben lassen, wenn nach ihrer Fertigstellung Folien-Handouts dazugekommen sind
+ * (QM: die Archive wurden erst später entpackt, die Lernmodul-Texte allein sind dünn).
+ * Erst wenn kein Thema mit früherer Klausur mehr wartet, damit das alte Material nicht tagelang fehlt,
+ * dann alle betroffenen Themen des Kurses auf einmal (Formelsammlung und Spickzettel entstehen danach einmal neu).
+ */
+async function handoutAuffrischen(db: ReturnType<typeof createAdminClient>) {
+  const { data: themen } = await db.from("lernthemen").select("id, user_id, course_id, material_id, status, art, klausur_am, fertig_at, materials(dateiname)");
+  const lm = (themen ?? []).filter((t) => t.status === "fertig" && t.art !== "altklausur" && t.fertig_at && istLernmodul((t.materials as unknown as { dateiname: string } | null)?.dateiname ?? ""));
+  for (const kursId of new Set(lm.map((t) => t.course_id))) {
+    const eigene = lm.filter((t) => t.course_id === kursId);
+    const klausur = eigene.map((t) => t.klausur_am).filter(Boolean).sort()[0] as string | undefined;
+    const frueher = (themen ?? []).some((t) => t.user_id === eigene[0].user_id && (t.status === "wartet" || t.status === "laeuft") && t.course_id !== kursId && (!klausur || (t.klausur_am && t.klausur_am < klausur)));
+    if (frueher) continue;
+    const { data: mats } = await db.from("materials").select("ordner, dateiname, hat_text, updated_at").eq("course_id", kursId).like("ordner", "%Handout%").limit(500);
+    const alt = eigene.filter((t) => {
+      const name = (t.materials as unknown as { dateiname: string }).dateiname;
+      return (mats ?? []).some((m) => m.hat_text && handoutPasst(name, m) && new Date(m.updated_at).getTime() > new Date(t.fertig_at!).getTime());
+    });
+    if (alt.length) await db.from("lernthemen").update({ status: "wartet", versuche: 0, fehler: null }).in("id", alt.map((t) => t.id));
   }
 }
 

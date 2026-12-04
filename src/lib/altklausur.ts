@@ -118,6 +118,9 @@ export function altklausurTitel(dateiname: string) {
   const t = s.match(/[_ -](T\d)(?![a-z0-9])/i)?.[1]?.toUpperCase();
   const nr = !t ? s.match(/(?:19|20)\d{2}[_ -](\d)(?!\d)/)?.[1] : undefined;
   if (/probe/i.test(s)) return "Probeklausur";
+  // "QM Klausur HWS17_18__1_Lsg" → "Altklausur HWS 2017/18 (1)"
+  const sem = s.match(/(?:^|[_ -])(H?WS)[ _-]?(\d{2})[_\/-](\d{2})(?:_+(\d))?(?!\d)/i);
+  if (sem && !jahr) return `Altklausur ${sem[1].toUpperCase()} 20${sem[2]}/${sem[3]}${sem[4] ? ` (${sem[4]})` : ""}`;
   if (jahr) return `Altklausur ${jahr}${t ? ` ${t}` : nr ? ` (${nr})` : ""}`;
   return `Altklausur ${s.replace(/[_]+/g, " ").replace(LOESUNG, "").replace(/^Klausur\s*/i, "").trim()}`.slice(0, 60);
 }

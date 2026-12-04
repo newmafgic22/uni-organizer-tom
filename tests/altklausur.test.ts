@@ -105,3 +105,18 @@ test("QM: „Lsg“ ist die Lösung zum selben Termin", async () => {
   const t = altklausurTermine([{ id: "a", ordner: o, dateiname: "QM Klausur 2022_1.pdf" }, { id: "b", ordner: o, dateiname: "QM Klausur 2022_1 Lsg.pdf" }, { id: "c", ordner: o, dateiname: "QM Klausur 2022_2.pdf" }]);
   assert.deepEqual(t.map((x) => [x.titel, x.haupt.id, x.partner.length]), [["Altklausur 2022 (2)", "c", 0], ["Altklausur 2022 (1)", "b", 1]]);
 });
+
+test("QM: Titel mit Semester und Handout-Zuordnung", async () => {
+  const { altklausurTitel } = await import("../src/lib/altklausur.ts");
+  const { handoutPasst } = await import("../src/lib/lernen.ts");
+  assert.equal(altklausurTitel("QM Klausur HWS17_18__1_Lsg.pdf"), "Altklausur HWS 2017/18 (1)");
+  assert.equal(altklausurTitel("QM Klausur 2024_2 Lsg.pdf"), "Altklausur 2024 (2)");
+  const o = "Dateien/Handouts/VL3_Handouts/VL3_Handouts";
+  assert.equal(handoutPasst("Modul 3_ Vorlesung (Lernmodul).txt", { ordner: o, dateiname: "VL3 Handout.pdf" }), true);
+  assert.equal(handoutPasst("Modul 3_ Vorlesung (Lernmodul).txt", { ordner: o, dateiname: "QM Übung 3.pdf" }), false);
+  assert.equal(handoutPasst("Woche 3_ Übung & Tutorium (Lernmodul).txt", { ordner: o, dateiname: "QM Übung & Tutorium 3_Handout.pdf" }), true);
+  assert.equal(handoutPasst("Woche 3_ Übung & Tutorium (Lernmodul).txt", { ordner: o, dateiname: "VL3 Handout.pdf" }), false);
+  assert.equal(handoutPasst("Modul 1_ Vorlesung (Lernmodul).txt", { ordner: "Dateien/Handouts/VL1_Handouts/VL1_Handouts", dateiname: "QM VL1_Handout.pdf" }), true);
+  assert.equal(handoutPasst("Modul 1_ Vorlesung (Lernmodul).txt", { ordner: o, dateiname: "VL3 Handout.pdf" }), false);
+  assert.equal(handoutPasst("VWL_03_Folien.pdf", { ordner: o, dateiname: "VL3 Handout.pdf" }), false);
+});

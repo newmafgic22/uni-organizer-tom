@@ -6,13 +6,14 @@ import { istKlausur } from "@/lib/ical";
 import { altklausurTermine, ausschnittMarke, istAltklausur, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
+import { themenAnlegen } from "@/lib/einreihen";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
 import { pruefeKiKarten } from "@/lib/karteikarten";
 import { hatFormeln, pruefeFormeln } from "@/lib/formeln";
 import { hatSpickzettel, MAX_ZEICHEN, pruefeSpickzettel, spickRegel, zeichen } from "@/lib/spickzettel";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
-import { handoutPasst, istLernmodul, anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
+import { handoutPasst, istFolienDatei, istLernmodul, anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
 // Schnittstelle für den Lernlauf (GitHub Actions).
 // Anmeldung ohne gespeichertes Geheimnis: GitHub stellt jedem Lauf ein signiertes OIDC-Token aus.
@@ -760,7 +761,7 @@ async function vorlesungsThemen(db: ReturnType<typeof createAdminClient>, kursId
 /** Altklausur als PDF (eingescannt bzw. Screenshots aus ILIAS) samt Lösung und der Liste der Vorlesungen zum Zuordnen */
 async function altklausurDateien(db: ReturnType<typeof createAdminClient>, kursId: string, materialId: string, klausurAm: string | null) {
   const { data: mats } = await db.from("materials").select("id, ilias_id, ordner, dateiname, storage_path, groesse").eq("course_id", kursId).limit(1000);
-  const termin = [...altklausurTermine(mats ?? []), ...uebungsTermine(mats ?? [])].find((x) => x.haupt.id === materialId);
+  const termin = [...altklausurTermine(mats ?? []), ...uebungsTermine(mats ?? [])].find((x) => x.haupt.id === materialId || x.partner.some((d) => d.id === materialId));
   const dateien = termin ? [termin.haupt, ...termin.partner] : (mats ?? []).filter((x) => x.id === materialId);
   const pdfs: { dateiname: string; rolle: string; pdf_url: string }[] = [];
   for (const d of dateien) {
@@ -849,13 +850,19 @@ async function uebungsblaetterPflegen(db: ReturnType<typeof createAdminClient>) 
   const echte = (themen ?? []).filter((t) => !falsch.includes(t) && !istUebungsTitel(t.titel));
   for (const kursId of new Set(echte.map((t) => t.course_id))) {
     const vorlage = echte.find((t) => t.course_id === kursId)!;
-    const { data: mats } = await db.from("materials").select("id, ordner, dateiname").eq("course_id", kursId).limit(1000);
-    const termine = uebungsTermine(mats ?? []);
-    if (!termine.length) continue;
-    await db.from("lernthemen").upsert(
-      termine.map((t) => ({ user_id: vorlage.user_id, material_id: t.haupt.id, course_id: kursId, titel: t.titel, klausur_am: vorlage.klausur_am, art: "altklausur" })),
-      { onConflict: "user_id,material_id", ignoreDuplicates: true },
-    );
+    const { data: mats } = await db.from("materials").select("id, course_id, ordner, dateiname, hat_text").eq("course_id", kursId).limit(1000);
+    // Später dazugekommene Altklausuren und Übungsblätter: je Termin/Blatt ein Thema, außer eine seiner Dateien hat schon eins
+    const { data: lt } = await db.from("lernthemen").select("material_id").eq("course_id", kursId);
+    const belegt = new Set((lt ?? []).map((t) => t.material_id));
+    const termine = [...uebungsTermine(mats ?? []), ...altklausurTermine(mats ?? [])].filter((t) => ![t.haupt, ...t.partner].some((d) => belegt.has(d.id)));
+    if (termine.length)
+      await db.from("lernthemen").upsert(
+        termine.map((t) => ({ user_id: vorlage.user_id, material_id: t.haupt.id, course_id: kursId, titel: t.titel, klausur_am: vorlage.klausur_am, art: "altklausur" })),
+        { onConflict: "user_id,material_id", ignoreDuplicates: true },
+      );
+    // Später hochgeladene Foliensätze (z. B. „Kapitel 36“), deren Nummer nicht vorn im Dateinamen steht
+    const folien = (mats ?? []).filter((m) => istFolienDatei(m) && !belegt.has(m.id));
+    if (folien.length) await themenAnlegen(db, vorlage.user_id, folien, vorlage.klausur_am).catch(() => 0);
   }
 }
 

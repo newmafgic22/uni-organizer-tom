@@ -801,10 +801,13 @@ async function zusatzMaterial(
     .limit(1000);
   const altklausur = (x: { ordner: string | null; dateiname: string }) =>
     /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`) && !istNebenmaterial(`${x.ordner ?? ""} ${x.dateiname}`);
-  // Lernmodul „Modul 3“ (QM): die Folien dazu liegen als Handout in einem Ordner/Archiv „VL3_Handouts“
-  const modulNr = istLernmodul(dateiname) ? dateiname.match(/^Modul\s*0*(\d{1,2})(?!\d)/i)?.[1] : undefined;
-  const handout = (x: { ordner: string | null; dateiname: string }) =>
-    !!modulNr && new RegExp(`(?:^|[^a-z])VL[ _-]?0*${modulNr}(?!\\d)`, "i").test(`${x.ordner ?? ""} ${x.dateiname}`);
+  // Lernmodule (QM): Die Folien zu „Modul 3“ und die Aufgaben zu „Woche 3: Übung & Tutorium“ liegen im Archiv „VL3_Handouts“
+  const lm = istLernmodul(dateiname) ? dateiname.match(/^(Modul|Woche)\s*0*(\d{1,2})(?!\d)/i) : null;
+  const handout = (x: { ordner: string | null; dateiname: string }) => {
+    if (!lm || !new RegExp(`(?:^|[^a-z])VL[ _-]?0*${lm[2]}(?!\\d)`, "i").test(x.ordner ?? "")) return false;
+    const uebung = /(?:ue|ü)bung|tutorium/i.test(x.dateiname);
+    return /^woche$/i.test(lm[1]) ? uebung : !uebung;
+  };
   const autoren = (alle ?? []).map((x) => autorJahr(x.dateiname)?.autor).filter(Boolean);
   const eindeutig = (d: string) => autoren.filter((a) => a === autorJahr(d)?.autor).length === 1;
   const passend = (alle ?? []).filter((x) => {

@@ -79,7 +79,7 @@ export function uebungsTermine(dateien: Datei[]): Termin[] {
     });
 }
 
-const LOESUNG = /[_ -]?(?:musterl(?:oe|ö)sung(?:en)?|l(?:oe|ö)sung(?:en)?|solution)s?\b/i;
+const LOESUNG = /[_ -]?(?:musterl(?:oe|ö)sung(?:en)?|l(?:oe|ö)sung(?:en)?|solution|lsg)s?\b/i;
 
 /** Schlüssel eines Klausurtermins: "Klausur_GVWL_2019_T1_A.pdf" und "…_T1_Musterloesung.pdf" → "klausur_gvwl_2019_t1" */
 export function terminSchluessel(dateiname: string) {

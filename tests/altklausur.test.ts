@@ -97,3 +97,11 @@ test("Sammeldatei: keine eigene Klausur, Termine über Marke, Seiten ausschneide
   assert.deepEqual(ausschnittSeiten(seiten, "7.2.2022", alle), { klausur: [5, 6], loesung: [7, 8] });
   assert.deepEqual(ausschnittSeiten(seiten, "1.1.1999", alle), { klausur: [], loesung: [] });
 });
+
+test("QM: „Lsg“ ist die Lösung zum selben Termin", async () => {
+  const { altklausurTermine, istLoesung } = await import("../src/lib/altklausur.ts");
+  assert.equal(istLoesung("QM Klausur 2022_1 Lsg.pdf"), true);
+  const o = "Dateien/Zusatzmaterial & Altklausuren/Altklausuren/Altklausuren";
+  const t = altklausurTermine([{ id: "a", ordner: o, dateiname: "QM Klausur 2022_1.pdf" }, { id: "b", ordner: o, dateiname: "QM Klausur 2022_1 Lsg.pdf" }, { id: "c", ordner: o, dateiname: "QM Klausur 2022_2.pdf" }]);
+  assert.deepEqual(t.map((x) => [x.titel, x.haupt.id, x.partner.length]), [["Altklausur 2022 (2)", "c", 0], ["Altklausur 2022 (1)", "b", 1]]);
+});

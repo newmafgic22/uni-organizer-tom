@@ -109,6 +109,17 @@ export function istHauptdatei(dateiname: string) {
 /** Lernmodule (z. B. CC 303) gelten immer als eigenes Thema. */
 export const istLernmodul = (dateiname: string) => /\(Lernmodul\)\.txt$/.test(dateiname);
 
+/**
+ * Gehört die Datei x als Handout zu diesem Lernmodul? (QM: Folien zu „Modul 3“ und Aufgaben zu
+ * „Woche 3: Übung & Tutorium“ liegen beide im entpackten Archiv „VL3_Handouts“.)
+ */
+export function handoutPasst(lernmodul: string, x: { ordner: string | null; dateiname: string }) {
+  const lm = istLernmodul(lernmodul) ? lernmodul.match(/^(Modul|Woche)\s*0*(\d{1,2})(?!\d)/i) : null;
+  if (!lm || !/\.pdf$/i.test(x.dateiname) || !new RegExp(`(?:^|[^a-z])VL[ _-]?0*${lm[2]}(?!\\d)`, "i").test(x.ordner ?? "")) return false;
+  const uebung = /(?:ue|ü)bung|tutorium/i.test(x.dateiname);
+  return /^woche$/i.test(lm[1]) ? uebung : !uebung;
+}
+
 /** Optionen einer MC-Frage prüfen (mind. 2, Texte vorhanden). */
 export function pruefeOptionen(x: unknown): Option[] | undefined {
   if (!Array.isArray(x)) return undefined;

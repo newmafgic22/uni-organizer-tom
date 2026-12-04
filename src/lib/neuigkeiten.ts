@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-04d",
+    datum: "2026-12-04",
+    titel: "Analysis: 12 echte Altklausuren und alle Übungsblätter",
+    punkte: [
+      "📝 Die 12 alten Analysis-Klausuren (2020 bis 2026, je 25 Ankreuz-Fragen) werden einzeln aufbereitet: jede Frage mit richtiger Antwort, Erklärung zu jeder Auswahl und Rechenweg.",
+      "📐 Dazu kommen die 12 Übungsblätter mit den Lösungen vom Lehrstuhl, Aufgabe für Aufgabe.",
+      "🎯 Prüfungs-Simulation, Probeklausur, Rechentrainer und „Altklausuren üben“ nehmen die echten Fragen automatisch dazu, sobald sie fertig sind. Sie erscheinen nach und nach unter Lernen bei Analysis.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-04c",
     datum: "2026-12-04",
     titel: "Schneller, Erinnerungen und Kalender-Feinschliff",

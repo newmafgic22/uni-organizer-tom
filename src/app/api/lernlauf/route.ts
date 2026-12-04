@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
-import { altklausurTermine, istAltklausur, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
+import { altklausurTermine, ausschnittMarke, istAltklausur, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
@@ -758,7 +758,7 @@ async function vorlesungsThemen(db: ReturnType<typeof createAdminClient>, kursId
 
 /** Altklausur als PDF (eingescannt bzw. Screenshots aus ILIAS) samt Lösung und der Liste der Vorlesungen zum Zuordnen */
 async function altklausurDateien(db: ReturnType<typeof createAdminClient>, kursId: string, materialId: string, klausurAm: string | null) {
-  const { data: mats } = await db.from("materials").select("id, ordner, dateiname, storage_path, groesse").eq("course_id", kursId).limit(1000);
+  const { data: mats } = await db.from("materials").select("id, ilias_id, ordner, dateiname, storage_path, groesse").eq("course_id", kursId).limit(1000);
   const termin = [...altklausurTermine(mats ?? []), ...uebungsTermine(mats ?? [])].find((x) => x.haupt.id === materialId);
   const dateien = termin ? [termin.haupt, ...termin.partner] : (mats ?? []).filter((x) => x.id === materialId);
   const pdfs: { dateiname: string; rolle: string; pdf_url: string }[] = [];
@@ -769,7 +769,13 @@ async function altklausurDateien(db: ReturnType<typeof createAdminClient>, kursI
     if (data?.signedUrl) pdfs.push({ dateiname: m.dateiname, rolle: istLoesung(m.dateiname) || (istUebungsblatt(m) && istUebungsLoesung(m)) ? "loesung" : "klausur", pdf_url: data.signedUrl });
   }
   const vorlesungen = (await vorlesungsThemen(db, kursId, klausurAm)).map((t) => t.titel).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
-  return { pdfs, vorlesungen };
+  // Termin aus einer Sammeldatei (alle Klausuren in einer PDF): der Lernlauf schneidet nur dessen Seiten aus
+  const ich = (mats ?? []).find((x) => x.id === materialId);
+  const marke = ausschnittMarke(ich?.ilias_id);
+  const ausschnitt = marke
+    ? { marke, alle: (mats ?? []).filter((x) => x.storage_path === ich?.storage_path).map((x) => ausschnittMarke(x.ilias_id)).filter(Boolean) as string[] }
+    : undefined;
+  return { pdfs, vorlesungen, ausschnitt };
 }
 
 const MAX_ZUSATZ = 120_000;

@@ -7,7 +7,7 @@ Im aktuellen Ordner liegen:
 - `vorlesungen.txt`: die Titel der Vorlesungen/Kapitel dieses Kurses, eine pro Zeile.
 - `material.txt`: der Text der Hauptdatei (meist unbrauchbar, weil die PDFs Bilder sind; im Zweifel die PDFs lesen).
 
-Lies **alle** Seiten der PDFs. Eine Lösung bzw. Musterlösung erkennst du an markierten Antworten, Häkchen, „richtig“, Punkten oder Lösungswegen. Gibt es keine Lösung, löse die Aufgaben selbst sorgfältig.
+Lies **alle** Seiten der PDFs. Eine Lösung bzw. Musterlösung erkennst du an markierten Antworten, Häkchen, „richtig“, Punkten oder Lösungswegen. Gibt es keine Lösung, löse die Aufgaben selbst sorgfältig. Hat der Dozent in der Lösung eine Aufgabe gestrichen oder korrigiert (z. B. „GESTRICHEN“, „Grund: …“), nimm sie trotzdem auf, in der korrigierten Fassung, und erkläre das kurz in `antwort`. Rechne bei Multiple Choice jede Aufgabe selbst nach; weicht dein Ergebnis von der markierten Lösung ab, prüfe noch einmal und richte dich im Zweifel nach der offiziellen Lösung.
 
 Schreibe genau diese Dateien in den aktuellen Ordner (auf Deutsch):
 

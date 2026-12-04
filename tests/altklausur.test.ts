@@ -120,3 +120,15 @@ test("QM: Titel mit Semester und Handout-Zuordnung", async () => {
   assert.equal(handoutPasst("Modul 1_ Vorlesung (Lernmodul).txt", { ordner: o, dateiname: "VL3 Handout.pdf" }), false);
   assert.equal(handoutPasst("VWL_03_Folien.pdf", { ordner: o, dateiname: "VL3 Handout.pdf" }), false);
 });
+
+test("Foliensätze mit Nummer mitten im Namen erkennen", async () => {
+  const { istFolienDatei } = await import("../src/lib/lernen.ts");
+  const f = (dateiname: string, hat_text = true) => istFolienDatei({ dateiname, hat_text });
+  assert.equal(f("GvwlHWS2026Kapitel36FiskalKomplett.pdf"), true);
+  assert.equal(f("GVWL Vorlesung 12.pdf"), true);
+  assert.equal(f("GVWL Vorlesung 06 - Ergaenzung zur Notation von Ableitungen .pdf"), false);
+  assert.equal(f("GVWL Vorlesung 02 - Loesung und Erlaeuterungen zum Zahlenbeispiel Handelsgewinne.pdf"), false);
+  assert.equal(f("zu Kapitel 8 (Informationsasymmetrie)_ Akerlof (1970) The Market for Lemons.pdf"), false);
+  assert.equal(f("GVWL Uebungsblatt 03.pdf"), false);
+  assert.equal(f("GvwlHWS2026Kapitel36FiskalKomplett.pdf", false), false);
+});

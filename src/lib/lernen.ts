@@ -106,6 +106,16 @@ export function istHauptdatei(dateiname: string) {
   return vorlesungsNr(dateiname) !== null && !NEBEN.test(dateiname.replace(/^[^_ ]*[_ ]\d{1,2}[_ ]/, ""));
 }
 
+/**
+ * Foliensatz, der die Nummer nicht vorn trägt: "GVWL Vorlesung 12.pdf", "GvwlHWS2026Kapitel36…Komplett.pptx".
+ * Ergänzungen, Lösungen und Literatur zählen nicht.
+ */
+export const istFolienDatei = (m: { dateiname: string; hat_text: boolean | null }) =>
+  !!m.hat_text &&
+  /\.(pdf|pptx)$/i.test(m.dateiname) &&
+  /(?:vorlesung|kapitel)[ _-]*\d{1,2}(?!\d)/i.test(m.dateiname) &&
+  !/erg(?:ae|ä)nzung|l(?:oe|ö)sung|literatur|\(\d{4}\)|(?:ue|ü)bung|klausur/i.test(m.dateiname);
+
 /** Lernmodule (z. B. CC 303) gelten immer als eigenes Thema. */
 export const istLernmodul = (dateiname: string) => /\(Lernmodul\)\.txt$/.test(dateiname);
 

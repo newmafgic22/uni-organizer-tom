@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       modus:
-        description: "alle oder sofort"
+        description: "alle, sofort oder stand (nur Überblick ins Protokoll)"
         default: "alle"
 
 permissions:
@@ -42,6 +42,8 @@ jobs:
       - name: Warteschlange prüfen
         id: queue
         if: steps.check.outputs.los == 'ja'
+        env:
+          MODUS: ${{ github.event.inputs.modus || 'alle' }}
         run: node lernlauf/run.mjs --pruefen
       - name: Claude Code installieren
         if: steps.queue.outputs.anzahl > 0

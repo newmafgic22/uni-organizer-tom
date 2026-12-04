@@ -77,8 +77,21 @@ function leseJson(datei) {
 }
 
 if (process.argv.includes("--pruefen")) {
-  const { anzahl } = await app({ aktion: "anzahl" });
+  let { anzahl } = await app({ aktion: "anzahl" });
   console.log(`${anzahl} Thema/Themen in der Warteschlange.`);
+  if (process.env.MODUS === "stand") {
+    // nur Überblick ins Protokoll schreiben, nichts bearbeiten
+    const { kurse } = await app({ aktion: "stand" });
+    for (const k of kurse ?? []) {
+      console.log(`\n== ${k.name} (Gliederung ${k.gliederung_at ?? "-"}, Formeln ${k.formeln_at ?? "-"})`);
+      for (const d of k.dateien) {
+        const t = d.thema;
+        const st = t ? `${t.status} [${t.art}] „${t.titel}“ Fragen:${t.fragen ?? "?"} K:${t.karten ? 1 : 0} G:${t.grafik ? 1 : 0} Gl:${t.glossar ? 1 : 0}${t.status !== "fertig" ? ` Versuche:${t.versuche} Fehler:${t.fehler ?? ""}` : ""}` : "kein Thema";
+        console.log(`STAND ${d.datei} (${d.kb} KB${d.text ? "" : ", ohne Text"}${d.altklausur ? ", Altklausur:" + d.altklausur : ""}) -> ${st}`);
+      }
+    }
+    anzahl = 0;
+  }
   if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, `anzahl=${anzahl}\n`, { flag: "a" });
   process.exit(0);
 }

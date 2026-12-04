@@ -26,6 +26,7 @@ async function holeMitRetry(url, opt = {}, versuche = 5) {
 const MODUS = process.env.MODUS ?? "alle";
 const PROMPT = readFileSync(new URL("./prompt.md", import.meta.url), "utf8");
 const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.meta.url), "utf8");
+const PROMPT_UEBUNG = readFileSync(new URL("./prompt-uebung.md", import.meta.url), "utf8");
 const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
 const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.meta.url), "utf8");
 const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.url), "utf8");
@@ -366,17 +367,17 @@ while (!limitErreicht && erledigt < MAX_THEMEN && Date.now() < ENDE) {
   writeFileSync(join(dir, "material.txt"), t.text);
   writeFileSync(join(dir, "klausur.txt"), t.klausur_info?.trim() || "Keine besonderen Infos zur Klausur bekannt.");
   let prompt;
-  if (t.art === "altklausur") {
+  if (t.art === "altklausur" || t.art === "uebung") {
     const dateien = [];
     for (const [i, p] of (t.pdfs ?? []).entries()) {
       const r = await holeMitRetry(p.pdf_url).catch(() => null);
       if (!r?.ok) continue;
       const datei = `${p.rolle}_${i + 1}.pdf`;
       writeFileSync(join(dir, datei), Buffer.from(await r.arrayBuffer()));
-      dateien.push(`- \`${datei}\` (${p.rolle === "loesung" ? "Lösung/Musterlösung" : "Klausur"}): ${p.dateiname}`);
+      dateien.push(`- \`${datei}\` (${p.rolle === "loesung" ? "Lösung/Musterlösung" : t.art === "uebung" ? "Übungsblatt" : "Klausur"}): ${p.dateiname}`);
     }
     writeFileSync(join(dir, "vorlesungen.txt"), (t.vorlesungen ?? []).join("\n") || "(keine Liste)");
-    prompt = PROMPT_ALTKLAUSUR.replaceAll("{{KURS}}", t.kurs)
+    prompt = (t.art === "uebung" ? PROMPT_UEBUNG : PROMPT_ALTKLAUSUR).replaceAll("{{KURS}}", t.kurs)
       .replaceAll("{{TITEL}}", t.titel)
       .replaceAll("{{DATEIEN}}", dateien.length ? dateien.join("\n") : "- (keine PDFs, nur material.txt)");
   }

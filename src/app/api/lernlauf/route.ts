@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
-import { altklausurTermine, istLoesung, vorlesungFinden } from "@/lib/altklausur";
+import { altklausurTermine, istAltklausur, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
 
   if (body?.aktion === "anzahl") {
     await klausurTermineAktualisieren(db).catch(() => {});
+    await uebungsblaetterPflegen(db).catch(() => {});
     const { count } = await db.from("lernthemen").select("id", { count: "exact", head: true }).eq("status", "wartet").lt("versuche", 3);
     // gemeldete Fragen zählen mit, damit der Lernlauf auch dafür startet
     const { count: meldungen } = await db.from("meldungen").select("id", { count: "exact", head: true }).eq("status", "offen");
@@ -122,7 +123,8 @@ export async function POST(req: NextRequest) {
       if (t.art === "altklausur") {
         aufgaben.push({
           id: t.id,
-          art: "altklausur",
+          // Übungsblätter laufen wie Altklausuren, bekommen aber einen eigenen Auftrag
+          art: istUebungsTitel(t.titel) ? "uebung" : "altklausur",
           titel: t.titel,
           kurs: c?.name ?? "",
           klausur_info: c?.klausur_info ?? "",
@@ -678,14 +680,14 @@ async function vorlesungsThemen(db: ReturnType<typeof createAdminClient>, kursId
 /** Altklausur als PDF (eingescannt bzw. Screenshots aus ILIAS) samt Lösung und der Liste der Vorlesungen zum Zuordnen */
 async function altklausurDateien(db: ReturnType<typeof createAdminClient>, kursId: string, materialId: string, klausurAm: string | null) {
   const { data: mats } = await db.from("materials").select("id, ordner, dateiname, storage_path, groesse").eq("course_id", kursId).limit(1000);
-  const termin = altklausurTermine(mats ?? []).find((x) => x.haupt.id === materialId);
+  const termin = [...altklausurTermine(mats ?? []), ...uebungsTermine(mats ?? [])].find((x) => x.haupt.id === materialId);
   const dateien = termin ? [termin.haupt, ...termin.partner] : (mats ?? []).filter((x) => x.id === materialId);
   const pdfs: { dateiname: string; rolle: string; pdf_url: string }[] = [];
   for (const d of dateien) {
     const m = (mats ?? []).find((x) => x.id === d.id);
     if (!m?.storage_path || (m.groesse ?? 0) > 30_000_000) continue;
     const { data } = await db.storage.from("materialien").createSignedUrl(m.storage_path, 3600);
-    if (data?.signedUrl) pdfs.push({ dateiname: m.dateiname, rolle: istLoesung(m.dateiname) ? "loesung" : "klausur", pdf_url: data.signedUrl });
+    if (data?.signedUrl) pdfs.push({ dateiname: m.dateiname, rolle: istLoesung(m.dateiname) || (istUebungsblatt(m) && istUebungsLoesung(m)) ? "loesung" : "klausur", pdf_url: data.signedUrl });
   }
   const vorlesungen = (await vorlesungsThemen(db, kursId, klausurAm)).map((t) => t.titel).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
   return { pdfs, vorlesungen };
@@ -712,7 +714,8 @@ async function zusatzMaterial(
     .select("id, ordner, dateiname, hat_text, storage_path, groesse")
     .eq("course_id", kursId)
     .limit(1000);
-  const altklausur = (x: { ordner: string | null; dateiname: string }) => /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`);
+  const altklausur = (x: { ordner: string | null; dateiname: string }) =>
+    /klausur|exam|probeklausur/i.test(`${x.ordner ?? ""} ${x.dateiname}`) && !/nicht[ _-]*klausurrelevant|zusatzmaterial|literatur/i.test(`${x.ordner ?? ""} ${x.dateiname}`);
   const autoren = (alle ?? []).map((x) => autorJahr(x.dateiname)?.autor).filter(Boolean);
   const eindeutig = (d: string) => autoren.filter((a) => a === autorJahr(d)?.autor).length === 1;
   const passend = (alle ?? []).filter((x) => {
@@ -741,6 +744,31 @@ async function zusatzMaterial(
     }
   }
   return ergebnis;
+}
+
+/**
+ * Hält die Übungs-Themen in Ordnung:
+ * 1. Themen der Art „altklausur“, deren Datei gar keine Klausur ist (z. B. Literatur aus „nicht klausurrelevant“), fliegen raus.
+ * 2. In Kursen, deren Altklausuren schon aufbereitet werden, kommen auch die Übungsblätter dazu (je Blatt ein Thema, Lösung als Partner).
+ */
+async function uebungsblaetterPflegen(db: ReturnType<typeof createAdminClient>) {
+  const { data: themen } = await db.from("lernthemen").select("id, user_id, course_id, material_id, klausur_am, titel, materials(ordner, dateiname)").eq("art", "altklausur").limit(2000);
+  const falsch = (themen ?? []).filter((t) => {
+    const m = t.materials as unknown as { ordner: string | null; dateiname: string } | null;
+    return m && !istAltklausur(m) && !istUebungsblatt(m);
+  });
+  if (falsch.length) await db.from("lernthemen").delete().in("id", falsch.map((t) => t.id));
+  const echte = (themen ?? []).filter((t) => !falsch.includes(t) && !istUebungsTitel(t.titel));
+  for (const kursId of new Set(echte.map((t) => t.course_id))) {
+    const vorlage = echte.find((t) => t.course_id === kursId)!;
+    const { data: mats } = await db.from("materials").select("id, ordner, dateiname").eq("course_id", kursId).limit(1000);
+    const termine = uebungsTermine(mats ?? []);
+    if (!termine.length) continue;
+    await db.from("lernthemen").upsert(
+      termine.map((t) => ({ user_id: vorlage.user_id, material_id: t.haupt.id, course_id: kursId, titel: t.titel, klausur_am: vorlage.klausur_am, art: "altklausur" })),
+      { onConflict: "user_id,material_id", ignoreDuplicates: true },
+    );
+  }
 }
 
 /** Klausurtermine der wartenden Themen aus Portal2 auffrischen, damit die Reihenfolge stimmt, wenn sich ein Termin ändert. */

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { altklausurTermine, altklausurTitel, istAltklausur, vorlesungFinden } from "../src/lib/altklausur.ts";
+import { altklausurTermine, altklausurTitel, istAltklausur, istUebungsTitel, uebungsNr, uebungsTermine, vorlesungFinden } from "../src/lib/altklausur.ts";
 
 const d = (dateiname: string, ordner = "Alte Klausuren") => ({ id: dateiname, ordner, dateiname });
 
@@ -43,4 +43,37 @@ test("Vorlesung zu einer Aufgabe finden", () => {
   assert.equal(vorlesungFinden("VL 03 (Teil 1)", th), "b");
   assert.equal(vorlesungFinden("Wettbewerbsmarkt", th), "b");
   assert.equal(vorlesungFinden("Geldpolitik", th), undefined);
+});
+
+test("Literatur aus „nicht klausurrelevant“ ist keine Altklausur", () => {
+  const ordner = "Dateien/Vorlesungsfolien/Teil 1 (Mikro, Donges)/Zusatzmaterial (Literatur usw. - nicht klausurrelevant)";
+  assert.equal(istAltklausur(d("zu Kapitel 8 (Informationsasymmetrie)_ Akerlof (1970) The Market for Lemons.pdf", ordner)), false);
+  assert.equal(istAltklausur(d("zu Kapitel 2 (Handelseffekte)_ Autor et al. (2016)_ The China Shock.pdf", ordner)), false);
+  assert.equal(istAltklausur(d("Klausur_GVWL_2024_T2.pdf", "Dateien/Alte Klausuren")), true);
+});
+
+test("Übungsblätter nach Nummer gruppieren, Lösung ist Partner", () => {
+  assert.equal(uebungsNr("GVWL Uebungsblatt 06 (Update_ 18.10.).pdf"), 6);
+  assert.equal(uebungsNr("GVWL_HWS26_Uebungsblatt12.pdf"), 12);
+  assert.equal(uebungsNr("GVWL Uebungen - Wochenplan.pdf"), null);
+  assert.equal(uebungsNr("GVWL Vorlesung 06 (Teil 1) (Update_ 05.10.).pdf"), null);
+  const t = uebungsTermine([
+    d("GVWL_HWS26_Uebungsblatt10.pdf", "Dateien/Uebungen"),
+    d("GVWL Uebungsblatt 02.pdf", "Dateien/Uebungen"),
+    d("GVWL Uebungen - Wochenplan.pdf", "Dateien/Uebungen"),
+    d("Ana26Uebung1Loesungen.pdf", "Dateien/Übungen"),
+    d("Ana26Uebung1.pdf", "Dateien/Übungen"),
+    d("Klausur_GVWL_2024_T2.pdf", "Dateien/Alte Klausuren"),
+  ]);
+  assert.deepEqual(
+    t.map((x) => [x.titel, x.haupt.dateiname, x.partner.map((p) => p.dateiname)]),
+    [
+      ["Übungsblatt 01", "Ana26Uebung1.pdf", ["Ana26Uebung1Loesungen.pdf"]],
+      ["Übungsblatt 02", "GVWL Uebungsblatt 02.pdf", []],
+      ["Übungsblatt 10", "GVWL_HWS26_Uebungsblatt10.pdf", []],
+    ],
+  );
+  assert.equal(istUebungsTitel("Übungsblatt 03"), true);
+  assert.equal(istUebungsTitel("Altklausur 2019 T1"), false);
+  assert.equal(istUebungsTitel("Übung 04 – Curriculare Bedingungen"), false);
 });

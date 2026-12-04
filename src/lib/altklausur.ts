@@ -8,7 +8,40 @@ export const istAltklausur = (m: { ordner: string | null; dateiname: string }) =
   /klausur|exam|altklaus/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
   /\.pdf$/i.test(m.dateiname) &&
   !/deckblatt|zul[aä]ssig|taschenrechner|informationen zur klausur|hinweis|anmeldung|\.zip$/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
-  !/^uebung|^übung/i.test(m.dateiname);
+  // „Zusatzmaterial (Literatur usw. - nicht klausurrelevant)“ ist Literatur, keine Klausur
+  !/nicht[ _-]*klausurrelevant|zusatzmaterial|literatur/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
+  !/^uebung|^übung/i.test(m.dateiname) &&
+  uebungsNr(m.dateiname) === null;
+
+/** Nummer eines Übungsblatts: "GVWL Uebungsblatt 03.pdf" → 3, "GVWL_HWS26_Uebungsblatt08.pdf" → 8, "Ana26Uebung10Loesungen.pdf" → 10 */
+export function uebungsNr(dateiname: string): number | null {
+  const m = dateiname.match(/(?:ue|ü)bung(?:sblatt|sblaetter|sblätter)?[ _-]*0*(\d{1,2})(?!\d)/i);
+  return m ? Number(m[1]) : null;
+}
+
+/** Ist das ein Übungsblatt (oder seine Lösung)? Wochenpläne u. Ä. haben keine Nummer und zählen nicht. */
+export const istUebungsblatt = (m: { ordner: string | null; dateiname: string }) => /\.pdf$/i.test(m.dateiname) && uebungsNr(m.dateiname) !== null;
+
+/** Übungsblätter werden wie Altklausuren aufbereitet (jede Aufgabe mit Lösungsweg) und am Titel erkannt. */
+export const istUebungsTitel = (titel: string) => /^Übungsblatt\b/i.test(titel);
+
+/** Lösung eines Übungsblatts: am Dateinamen oder am Ordner („Lösungsfolien“) erkennbar */
+export const istUebungsLoesung = (m: { ordner: string | null; dateiname: string }) => istLoesung(m.dateiname) || /l(?:oe|ö)sung/i.test(m.ordner ?? "");
+
+/** Gruppiert Übungsblätter nach Nummer. Hauptdatei ist das Aufgabenblatt, Lösungen sind Partner. */
+export function uebungsTermine(dateien: Datei[]): Termin[] {
+  const gruppen = new Map<number, Datei[]>();
+  for (const d of dateien.filter(istUebungsblatt)) {
+    const nr = uebungsNr(d.dateiname)!;
+    gruppen.set(nr, [...(gruppen.get(nr) ?? []), d]);
+  }
+  return [...gruppen.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([nr, l]) => {
+      const sortiert = [...l].sort((a, b) => Number(istUebungsLoesung(a)) - Number(istUebungsLoesung(b)));
+      return { schluessel: `uebungsblatt_${nr}`, titel: `Übungsblatt ${String(nr).padStart(2, "0")}`, haupt: sortiert[0], partner: sortiert.slice(1) };
+    });
+}
 
 const LOESUNG = /[_ -]?(?:musterl(?:oe|ö)sung(?:en)?|l(?:oe|ö)sung(?:en)?|solution)s?\b/i;
 

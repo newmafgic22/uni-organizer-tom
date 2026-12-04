@@ -13,6 +13,19 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-04a",
+    datum: "2026-12-04",
+    titel: "VWL: Übungsblätter zum Üben",
+    punkte: [
+      "📝 Die 12 VWL-Übungsblätter kommen in die App: jede Aufgabe einzeln, mit Tipp, Rechenweg Schritt für Schritt und Lösung. Sie werden gerade aufbereitet und erscheinen nach und nach.",
+      "🔎 Unter „Lernen“ gibt es bei VWL dafür den neuen Knopf „Übungsblätter üben“. Wie bei den Altklausuren zeigt „Wo steht das?“ die passende Stelle in der Vorlesung.",
+      "🧮 Die Rechenaufgaben der Blätter landen auch im Rechentrainer.",
+      "ℹ️ Zu den Blättern gibt es keine offizielle Musterlösung, die Lösungswege hat Claude erstellt.",
+      "🧹 Aufgeräumt: „Altklausur 1970“ war gar keine Klausur, sondern ein Aufsatz aus dem Zusatzmaterial, und ist wieder weg.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-03n",
     datum: "2026-12-03",
     titel: "Team-Expedition: Winterfeldzug Mannheim",

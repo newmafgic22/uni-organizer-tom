@@ -6,12 +6,18 @@ import { requireUser } from "@/lib/supabase/server";
 import { anzeigeName, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
 import { kurz, kursFarbe } from "@/lib/farben";
+import { istUebungsTitel } from "@/lib/altklausur";
 
 export const dynamic = "force-dynamic";
 
-/** Altklausur-Trainer: alle Aufgaben aus Altklausuren eines Kurses, filterbar nach Vorlesung, mit Lösung und "Wo steht das?" */
-export default async function Altklausuren({ searchParams }: { searchParams: Promise<{ kurs?: string; v?: string; termin?: string }> }) {
-  const { kurs, v, termin } = await searchParams;
+/**
+ * Altklausur-Trainer: alle Aufgaben aus Altklausuren eines Kurses, filterbar nach Vorlesung, mit Lösung und "Wo steht das?".
+ * Mit ?art=uebung dasselbe für die Übungsblätter.
+ */
+export default async function Altklausuren({ searchParams }: { searchParams: Promise<{ kurs?: string; v?: string; termin?: string; art?: string }> }) {
+  const { kurs, v, termin, art } = await searchParams;
+  const uebung = art === "uebung";
+  const wort = uebung ? "Übungsblätter" : "Altklausuren";
   if (!kurs) notFound();
   const { supabase } = await requireUser();
   const [{ data: k }, { data: alt }] = await Promise.all([
@@ -19,8 +25,11 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
     supabase.from("lernthemen").select("id, titel, status, katalog, klausur_am").eq("course_id", kurs).eq("art", "altklausur"),
   ]);
   if (!k) notFound();
-  const fertig = (alt ?? []).filter((t) => t.status === "fertig").sort((a, b) => b.titel.localeCompare(a.titel, "de", { numeric: true }));
-  const offen = (alt ?? []).length - fertig.length;
+  const passend = (alt ?? []).filter((t) => istUebungsTitel(t.titel) === uebung);
+  const fertig = passend
+    .filter((t) => t.status === "fertig")
+    .sort((a, b) => (uebung ? a.titel.localeCompare(b.titel, "de", { numeric: true }) : b.titel.localeCompare(a.titel, "de", { numeric: true })));
+  const offen = passend.length - fertig.length;
 
   // Titel der zugeordneten Vorlesungen
   const ids = [...new Set(fertig.flatMap((t) => ((t.katalog ?? []) as KatalogFrage[]).map((f) => f.stelle_thema).filter(Boolean)))] as string[];
@@ -46,7 +55,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
   const karten = alle.filter((x) => (!v || x.stelleThemaId === v) && (!termin || x.themaId === termin));
   const farbe = kursFarbe(anzeigeName(k.name));
   const link = (p: Record<string, string | undefined>) => {
-    const q = new URLSearchParams({ kurs, ...Object.fromEntries(Object.entries(p).filter(([, x]) => x)) } as Record<string, string>);
+    const q = new URLSearchParams({ kurs, ...(uebung ? { art: "uebung" } : {}), ...Object.fromEntries(Object.entries(p).filter(([, x]) => x)) } as Record<string, string>);
     return `/lernen/altklausuren?${q}`;
   };
 
@@ -60,16 +69,18 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: farbe }} aria-hidden />
             {kurz(anzeigeName(k.name))}
           </p>
-          <h1 className="seitentitel">Altklausuren üben</h1>
+          <h1 className="seitentitel">{wort} üben</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {alle.length} echte Aufgaben aus {fertig.length} Altklausuren{offen ? ` · ${offen} weitere werden gerade aufbereitet` : ""}. Unter jeder Aufgabe zeigt „Wo steht das?“ die passende Stelle aus der Vorlesung.
+            {alle.length} {uebung ? "Aufgaben" : "echte Aufgaben"} aus {fertig.length} {uebung ? "Übungsblättern" : "Altklausuren"}
+            {offen ? ` · ${offen} weitere werden gerade aufbereitet` : ""}. Unter jeder Aufgabe zeigt „Wo steht das?“ die passende Stelle aus der Vorlesung.
+            {uebung ? " Zu diesen Blättern gibt es keine offizielle Musterlösung: Die Lösungswege hat Claude erstellt." : ""}
           </p>
         </div>
 
         {rangliste.length > 0 && (
           <details className="karte group" open={!v && !termin}>
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
-              Was kommt am häufigsten dran?
+              {uebung ? "Welche Vorlesung wird wie oft geübt?" : "Was kommt am häufigsten dran?"}
               <svg viewBox="0 0 20 20" className="h-5 w-5 text-zinc-400 transition-transform group-open:rotate-180" aria-hidden>
                 <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -97,8 +108,9 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
           {v && <span className="chip !bg-accent-600 !py-1 !text-white">{vlTitel.get(v)} ({karten.length})</span>}
           <form action="/lernen/altklausuren" className="ml-auto">
             <input type="hidden" name="kurs" value={kurs} />
-            <select name="termin" defaultValue={termin ?? ""} className="eingabe !w-auto !py-1 text-sm" aria-label="Klausur auswählen">
-              <option value="">Alle Klausuren gemischt</option>
+            {uebung && <input type="hidden" name="art" value="uebung" />}
+            <select name="termin" defaultValue={termin ?? ""} className="eingabe !w-auto !py-1 text-sm" aria-label={uebung ? "Übungsblatt auswählen" : "Klausur auswählen"}>
+              <option value="">{uebung ? "Alle Blätter gemischt" : "Alle Klausuren gemischt"}</option>
               {fertig.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.titel}
@@ -113,7 +125,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
           <Abfrage key={`${v}-${termin}`} kursId={kurs} karten={kartenHtml(karten)} />
         ) : (
           <div className="karte text-sm text-zinc-500">
-            {offen ? "Die Altklausuren werden gerade vom Lernlauf aufbereitet. Schau in ein paar Minuten wieder rein." : "Noch keine Altklausuren eingereiht."}
+            {offen ? `Die ${wort} werden gerade vom Lernlauf aufbereitet. Schau in ein paar Minuten wieder rein.` : `Noch keine ${wort} eingereiht.`}
           </div>
         )}
       </main>

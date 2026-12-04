@@ -12,6 +12,8 @@ import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { Steckbrief, type PruefungInfo } from "@/components/Steckbrief";
 import { ladeVerlinker } from "@/lib/glossarDaten";
+import { hatFormeln } from "@/lib/formeln";
+import { hatSpickzettel } from "@/lib/spickzettel";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +63,16 @@ export default async function FachSeite({ params }: { params: Promise<{ id: stri
           <Link href={`/lernen/glossar?fach=${encodeURIComponent(kurz(fach.name))}`} className="knopf-2">
             Fachbegriffe
           </Link>
+          {hatFormeln(fach.name) && (
+            <Link href={`/lernen/formeln?kurs=${fach.id}`} className="knopf-2">
+              Formelsammlung
+            </Link>
+          )}
+          {hatSpickzettel(fach.name) && (
+            <Link href={`/lernen/spickzettel?kurs=${fach.id}`} className="knopf">
+              Spickzettel drucken
+            </Link>
+          )}
         </div>
         {fach.einleitung && <div data-vorlesen className="prosa karte !p-5 sm:!p-6" dangerouslySetInnerHTML={{ __html: markdown(fach.einleitung, begriffe) }} />}
         {!fach.hatGliederung && (

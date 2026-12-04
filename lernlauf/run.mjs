@@ -30,6 +30,7 @@ const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.me
 const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.meta.url), "utf8");
 const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.url), "utf8");
 const PROMPT_FORMELN = readFileSync(new URL("./prompt-formeln.md", import.meta.url), "utf8");
+const PROMPT_SPICKZETTEL = readFileSync(new URL("./prompt-spickzettel.md", import.meta.url), "utf8");
 const PROMPT_KARTEN = readFileSync(new URL("./prompt-karten.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN = readFileSync(new URL("./prompt-grafiken.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN_PRUEFEN = readFileSync(new URL("./prompt-grafiken-pruefen.md", import.meta.url), "utf8");
@@ -177,6 +178,49 @@ while (!limitErreicht && formelRunden < 4 && Date.now() < ENDE) {
     if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
     const r = await app({ aktion: "formeln_ergebnis", id: fach.id, formeln: leseJson(join(dir, "formeln.json")) });
     console.log(`✓ ${r.formeln} Formeln`);
+  } catch (e) {
+    console.log("✗", e.message);
+  }
+}
+
+// Spickzettel-Vorschlag für Fächer, in denen einer erlaubt ist (QM: 2 Seiten)
+let spickRunden = 0;
+while (!limitErreicht && spickRunden < 2 && Date.now() < ENDE) {
+  let fach;
+  try {
+    ({ fach } = await app({ aktion: "spickzettel_holen" }));
+  } catch (e) {
+    console.log("App nicht erreichbar:", e.message);
+    break;
+  }
+  if (!fach) break;
+  spickRunden++;
+  console.log(`\n✎ Spickzettel: ${fach.name} (${fach.themen.length} Themen, ${fach.altklausuren.length} Altklausuren)`);
+  const dir = join(process.cwd(), "arbeit", `spickzettel-${fach.id}`);
+  mkdirSync(join(dir, "themen"), { recursive: true });
+  mkdirSync(join(dir, "aufgaben"), { recursive: true });
+  const liste = [];
+  for (const [i, t] of fach.themen.entries()) {
+    const nr = String(i + 1).padStart(2, "0");
+    writeFileSync(join(dir, `themen/${nr}.md`), t.zusammenfassung);
+    liste.push(`- ${t.titel} → \`themen/${nr}.md\``);
+    if (t.aufgaben.length) writeFileSync(join(dir, `aufgaben/uebung-${nr}.md`), `# Übungsaufgaben: ${t.titel}\n\n${t.aufgaben.join("\n\n")}`);
+  }
+  writeFileSync(join(dir, "themen.txt"), liste.join("\n"));
+  for (const [i, a] of fach.altklausuren.entries()) writeFileSync(join(dir, `aufgaben/altklausur-${String(i + 1).padStart(2, "0")}.md`), `# ${a.titel}\n\n${a.aufgaben.join("\n\n")}`);
+  writeFileSync(join(dir, "formeln.md"), fach.formeln || "(noch keine Formelsammlung)");
+  writeFileSync(join(dir, "klausur.txt"), fach.klausur_info?.trim() || "Keine besonderen Infos zur Klausur bekannt.");
+  const c = claude(PROMPT_SPICKZETTEL.replaceAll("{{FACH}}", fach.name).replaceAll("{{MAX}}", String(fach.max_zeichen)), dir, "spickzettel.json", "Read,Write,Edit", "80");
+  if (c.limit) {
+    console.log("Abo-Limit erreicht.");
+    if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+    limitErreicht = true;
+    break;
+  }
+  try {
+    if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
+    const r = await app({ aktion: "spickzettel_ergebnis", id: fach.id, spickzettel: leseJson(join(dir, "spickzettel.json")) });
+    console.log(`✓ ${r.bloecke} Blöcke, ${r.zeichen} Zeichen`);
   } catch (e) {
     console.log("✗", e.message);
   }
@@ -467,4 +511,4 @@ while (!limitErreicht && korrigiert < 20 && Date.now() < ENDE) {
     break;
   }
 }
-console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${kartenRunden} Karteikarten-Runde(n), ${formelRunden} Formelsammlung(en), ${grafikRunden} Grafik-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);
+console.log(`\n${gegliedert} Gliederung(en), ${glossarRunden} Glossar-Runde(n), ${kartenRunden} Karteikarten-Runde(n), ${formelRunden} Formelsammlung(en), ${spickRunden} Spickzettel,${grafikRunden} Grafik-Runde(n), ${erledigt} Thema/Themen erledigt, ${korrigiert} Korrektur(en).`);

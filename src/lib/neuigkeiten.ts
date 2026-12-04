@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-04a",
+    datum: "2026-12-04",
+    titel: "Spickzettel für QM zum Ausdrucken",
+    punkte: [
+      "📄 In der QM-Klausur ist ein Spickzettel mit 2 Seiten erlaubt. Die App macht dir einen fertigen Vorschlag: Formeln, Verfahren als Kurzrezepte, typische Fallen und Kopfrechen-Hilfen.",
+      "🖨️ Er wird automatisch dreispaltig auf genau 2 A4-Seiten gesetzt, mit der größten Schrift, die passt. Ein Klick speichert ihn als PDF oder druckt ihn.",
+      "✂️ Blöcke, die du sicher kannst, kannst du ausblenden. Dann wird der Rest größer.",
+      "🧮 Rechenaufgaben in QM kommen ab jetzt mit Zahlen, die ohne Taschenrechner aufgehen, wie in der Klausur.",
+    ],
+    link: { href: "/lernen/spickzettel", label: "Zum Spickzettel" },
+  },
+  {
     id: "2026-12-03n",
     datum: "2026-12-03",
     titel: "Team-Expedition: Winterfeldzug Mannheim",

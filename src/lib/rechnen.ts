@@ -70,7 +70,7 @@ ${p.schritte.map((s, i) => `${i + 1}. ${alsText(s)}`).join("\n") || "(keiner)"}
 Ergebnis der Vorlage: ${alsText(p.ergebnis)}
 
 Regeln:
-- Andere, aber realistische Zahlen, die sich ohne programmierbaren Taschenrechner rechnen lassen (möglichst glatte Zwischenergebnisse).
+- Andere, aber realistische Zahlen, die sich ${/quantitative/i.test(p.fach ?? "") ? "ganz ohne Taschenrechner im Kopf oder schriftlich rechnen lassen (in dieser Klausur ist keiner erlaubt; glatte Zwischenergebnisse, einfache Brüche)" : "ohne programmierbaren Taschenrechner rechnen lassen (möglichst glatte Zwischenergebnisse)"}.
 - Rechne die neue Aufgabe vollständig durch und prüfe das Ergebnis zweimal. Es muss exakt stimmen.
 - Deutsch, Formeln in LaTeX zwischen $…$. Währungen immer als € oder USD schreiben, das Zeichen $ nur für Formeln.
 - Hatte die Vorlage Antwortmöglichkeiten, stelle die neue Aufgabe als offene Rechenaufgabe (ohne Antwortmöglichkeiten).

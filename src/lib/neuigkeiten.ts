@@ -13,6 +13,15 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-08b",
+    datum: "2026-12-08",
+    titel: "VWL: Prüfungs-Simulation im echten Format",
+    punkte: [
+      "Die Prüfungs-Simulation für Grundlagen der VWL nutzt jetzt die 5 festen Probeklausuren: 30 Aufgaben, 120 Minuten, Multiple Choice mit genau einer richtigen Antwort und Rechenaufgaben mit Lösungsfeld.",
+      "Alles wird automatisch korrigiert, am Ende gibt es direkt die Note. Auch gemeinsam schreiben geht mit diesen Klausuren.",
+    ],
+  },
+  {
     id: "2026-12-08a",
     datum: "2026-12-08",
     titel: "VWL: Probeklausuren im echten Klausurformat",

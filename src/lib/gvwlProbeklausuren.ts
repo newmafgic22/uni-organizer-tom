@@ -1596,3 +1596,17 @@ export function gvwlKlausur(nr: number) {
 
 /** Ist das GVWL? (Kursname "Grundlagen der Volkswirtschaftslehre [V] (HWS 2026)") */
 export const istGvwl = (kursName: string) => /volkswirtschaft/i.test(kursName ?? "");
+
+/** Aufgaben einer festen GVWL-Klausur als Karten (für Probeklausur und Prüfungs-Simulation) */
+export function gvwlKarten(nr: number, kursId: string) {
+  return gvwlKlausur(nr).aufgaben.map((a, i) => ({
+    frage: a.f,
+    antwort: a.e,
+    afb: 0,
+    thema: a.t,
+    quelle: `Aufgabe ${i + 1}`,
+    kursId,
+    nr: i,
+    ...(a.o ? { optionen: a.o.map((text, j) => ({ text, richtig: j === a.r })), einzeln: true } : { zahl: { wert: a.z!, toleranz: a.tol } }),
+  }));
+}

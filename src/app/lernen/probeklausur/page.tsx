@@ -8,7 +8,7 @@ import type { Termin } from "@/lib/ical";
 import { probeAuswahl } from "@/lib/probeklausur";
 import { kartenHtml } from "@/lib/karten";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
-import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, gvwlKlausur, istGvwl } from "@/lib/gvwlProbeklausuren";
+import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, gvwlKarten, gvwlKlausur, istGvwl } from "@/lib/gvwlProbeklausuren";
 
 export const dynamic = "force-dynamic";
 
@@ -68,18 +68,7 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
 /** GVWL: fünf feste Probeklausuren im echten Format (je 15 Mikro/Makro, 11 MC + 4 Rechenaufgaben, 120 Minuten). */
 function GvwlProbeklausur({ kursId, name, nr }: { kursId: string; name: string; nr: number }) {
   const klausur = gvwlKlausur(nr);
-  const liste: Karte[] = kartenHtml(
-    klausur.aufgaben.map((a, i) => ({
-      frage: a.f,
-      antwort: a.e,
-      afb: 0,
-      thema: a.t,
-      quelle: `Aufgabe ${i + 1}`,
-      kursId,
-      nr: i,
-      ...(a.o ? { optionen: a.o.map((text, j) => ({ text, richtig: j === a.r })), einzeln: true } : { zahl: { wert: a.z!, toleranz: a.tol } }),
-    })),
-  );
+  const liste: Karte[] = kartenHtml(gvwlKarten(klausur.nr, kursId));
   const naechste = (klausur.nr % GVWL_PROBEKLAUSUREN.length) + 1;
   const chip = (aktiv: boolean) => `chip !px-3 !py-1.5 ${aktiv ? "!bg-accent-600 !text-white" : ""}`;
   return (

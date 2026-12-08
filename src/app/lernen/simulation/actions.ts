@@ -5,6 +5,7 @@ import { noteText } from "@/lib/noten";
 import { probeAuswahl } from "@/lib/probeklausur";
 import type { KatalogFrage } from "@/lib/lernen";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
+import { GVWL_MINUTEN, gvwlKlausur, istGvwl } from "@/lib/gvwlProbeklausuren";
 
 export type SimDetail = { t: string; n: number; art: "katalog" | "aufgabe"; afb: number; b: SimBewertung; max: number };
 
@@ -40,7 +41,9 @@ export async function simulationSpeichern(p: { kursId: string; rundeId?: string 
     console.error("Simulation nicht gespeichert:", error.message);
     return { ok: false as const };
   }
-  await supabase.from("antworten").insert(details.map((d) => ({ user_id: user.id, thema_id: d.t, art: d.art, nr: d.n, afb: d.afb, bewertung: d.b })));
+  // feste Probeklausuren (GVWL) haben kein Lernthema: zählen nur für die Simulation, nicht für den Lernfortschritt
+  const mitThema = details.filter((d) => d.t && !d.t.startsWith("gvwl:"));
+  if (mitThema.length) await supabase.from("antworten").insert(mitThema.map((d) => ({ user_id: user.id, thema_id: d.t, art: d.art, nr: d.n, afb: d.afb, bewertung: d.b })));
   const xp = simXp(e.prozent);
   await supabase.from("spiel_ereignisse").insert({
     user_id: user.id,
@@ -55,11 +58,22 @@ export async function simulationSpeichern(p: { kursId: string; rundeId?: string 
 }
 
 /** Gemeinsame Simulation anlegen: Fragen werden einmal gezogen, alle schreiben dieselben */
-export async function rundeAnlegen(kursId: string, anzahl: number, minuten: number) {
+export async function rundeAnlegen(kursId: string, anzahl: number, minuten: number, nr?: number) {
   const { supabase, user } = await requireUser();
   if (!user) return { fehler: "nicht angemeldet" };
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kursId).maybeSingle();
   if (!k) return { fehler: "Kurs nicht gefunden" };
+  if (istGvwl(k.name)) {
+    // GVWL: alle schreiben dieselbe feste Probeklausur im echten Format
+    const fest = gvwlKlausur(nr ?? 1);
+    const { data: r, error } = await supabase
+      .from("sim_runden")
+      .insert({ von: user.id, course_id: kursId, karten: fest.aufgaben.map((_, i) => ({ t: `gvwl:${fest.nr}`, n: i })), minuten: GVWL_MINUTEN })
+      .select("id")
+      .single();
+    if (error) return { fehler: error.message };
+    return { id: r.id as string };
+  }
   const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kursId)?.kursIds ?? [kursId];
   const { data } = await supabase.from("lernthemen").select("id, titel, katalog").in("course_id", fachKurse).eq("status", "fertig");
   const themen = (data ?? []).map((t) => ({ id: t.id as string, titel: t.titel as string, katalog: (t.katalog ?? []) as KatalogFrage[] }));

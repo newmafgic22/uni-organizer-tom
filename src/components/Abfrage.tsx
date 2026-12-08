@@ -7,6 +7,7 @@ import { Ring } from "@/components/Ring";
 import type { KiErgebnis } from "@/lib/bewerten";
 import { PartnerPunkt } from "@/components/PartnerPunkt";
 import { FokusKnopf } from "@/components/LernHinweise";
+import { zahlRichtig, zahlText } from "@/lib/gvwlProbeklausuren";
 
 export type Option = { text: string; richtig: boolean; erklaerung?: string; html?: string; erklaerungHtml?: string };
 
@@ -34,6 +35,10 @@ export type Karte = {
   h?: { frage: string; antwort: string; schritte?: string[]; tipp?: string; grafik?: string };
   /** Grafik zur Lösung (z. B. Marktdiagramm), siehe src/lib/grafik.ts */
   grafik?: unknown;
+  /** Rechenaufgabe: nur die Zahl ins Lösungsfeld, automatisch bewertet (mit Rundungstoleranz) */
+  zahl?: { wert: number; toleranz?: number };
+  /** MC mit genau einer richtigen Antwort (wie in der GVWL-Klausur): nur ein Kreuz, kein „teilweise“ */
+  einzeln?: boolean;
 };
 
 const AFB = ["", "AFB I", "AFB II", "AFB III"];
@@ -48,6 +53,7 @@ export function Abfrage({
   ende,
   zeitMin,
   bestehen,
+  fest,
 }: {
   themaId?: string;
   kursId?: string;
@@ -57,13 +63,15 @@ export function Abfrage({
   zeitMin?: number;
   /** Probeklausur: Bestehensgrenze in Prozent */
   bestehen?: number;
+  /** feste Klausur: Reihenfolge von Aufgaben und Antworten nicht mischen */
+  fest?: boolean;
 }) {
   const probe = zeitMin !== undefined;
   const [startZeit] = useState(() => Date.now());
   const [rest, setRest] = useState(zeitMin ? zeitMin * 60 : 0);
   const [filter, setFilter] = useState(0);
   // Standard: gemischt. Gemischt wird erst im Browser (seed), damit Server- und Browser-Ansicht beim Laden gleich sind.
-  const [mischen, setMischen] = useState(true);
+  const [mischen, setMischen] = useState(!fest);
   const [seed, setSeed] = useState(0);
   useEffect(() => setSeed(Math.floor(Math.random() * 2 ** 31) + 1), []);
   const [nurIdx, setNurIdx] = useState<number[] | null>(null);
@@ -93,16 +101,16 @@ export function Abfrage({
   const liste = useMemo(() => {
     const zufall = zufallsZahlen(seed);
     const l = karten
-      .map((k, i) => ({ ...k, nr: k.nr ?? i, idx: i, optionen: k.optionen && seed ? mische(k.optionen, zufall) : k.optionen }))
+      .map((k, i) => ({ ...k, nr: k.nr ?? i, idx: i, optionen: k.optionen && seed && !fest ? mische(k.optionen, zufall) : k.optionen }))
       .filter((k) => (!filter || k.afb === filter) && (!nurMc || k.optionen) && (!nurIdx || nurIdx.includes(k.idx)));
     return mischen && seed ? mische(l, zufall) : l;
-  }, [karten, filter, mischen, nurMc, seed, nurIdx]);
+  }, [karten, filter, mischen, nurMc, seed, nurIdx, fest]);
   const k = liste[pos];
   const fertig = pos >= liste.length;
 
   // Schritte: eigene Schritte vom Lernlauf, sonst bei mehrzeiligen Rechenwegen zeilenweise aufdecken
   const schritte = useMemo(() => {
-    if (!k || k.optionen) return [] as string[];
+    if (!k || k.optionen || k.zahl) return [] as string[];
     if (k.h?.schritte?.length) return k.h.schritte;
     return [];
   }, [k]);
@@ -204,12 +212,21 @@ export function Abfrage({
   /** MC automatisch bewerten: alles richtig angekreuzt → gewusst, ein Fehler → teilweise */
   const mcBewertung = useCallback((): Bewertung => {
     if (!k?.optionen) return "falsch";
+    if (k.einzeln) return gewaehlt.length === 1 && k.optionen[gewaehlt[0]]?.richtig ? "richtig" : "falsch";
     let fehler = 0;
     k.optionen.forEach((o, i) => {
       if (o.richtig !== gewaehlt.includes(i)) fehler++;
     });
     return fehler === 0 ? "richtig" : fehler === 1 ? "teilweise" : "falsch";
   }, [k, gewaehlt]);
+
+  const zahlBewertung = useCallback((): Bewertung => (k?.zahl && zahlRichtig(eingabe, k.zahl.wert, k.zahl.toleranz) ? "richtig" : "falsch"), [k, eingabe]);
+
+  /** Auswahl einer Antwort: bei „genau eine richtig“ ersetzt ein Klick das bisherige Kreuz */
+  const waehle = useCallback(
+    (i: number) => setGewaehlt((g) => (g.includes(i) ? g.filter((x) => x !== i) : k?.einzeln ? [i] : [...g, i])),
+    [k],
+  );
 
   const aufdecken = useCallback(() => {
     if (!offen && schritte.length && schritt < schritte.length) setSchritt((s) => s + 1);
@@ -252,13 +269,17 @@ export function Abfrage({
         const i = "1234abcd".indexOf(key) % 4;
         if (i >= 0 && "1234abcd".includes(key) && i < k.optionen.length) {
           e.preventDefault();
-          setGewaehlt((g) => (g.includes(i) ? g.filter((x) => x !== i) : [...g, i]));
+          waehle(i);
           return;
         }
       }
       if (key === " " || key === "enter") {
         e.preventDefault();
         if (k?.optionen && offen) bewerten(mcBewertung());
+        else if (k?.zahl) {
+          if (offen) bewerten(zahlBewertung());
+          else (document.querySelector("[data-zahl-feld]") as HTMLInputElement | null)?.focus();
+        }
         else if (offen && kiVorschlag) bewerten(kiVorschlag);
         else if (!offen) {
           if (k?.optionen) setOffen(true);
@@ -266,7 +287,7 @@ export function Abfrage({
         }
         return;
       }
-      if (offen && !k?.optionen) {
+      if (offen && !k?.optionen && !k?.zahl) {
         const b = ({ "1": "falsch", arrowleft: "falsch", "2": "teilweise", arrowdown: "teilweise", "3": "richtig", arrowright: "richtig" } as Record<string, Bewertung>)[key];
         if (b) {
           e.preventDefault();
@@ -276,11 +297,11 @@ export function Abfrage({
     };
     window.addEventListener("keydown", taste);
     return () => window.removeEventListener("keydown", taste);
-  }, [fertig, k, offen, bewerten, mcBewertung, aufdecken, kiVorschlag]);
+  }, [fertig, k, offen, bewerten, mcBewertung, zahlBewertung, waehle, aufdecken, kiVorschlag]);
 
   // ---- Wischen (iPad/iPhone): nach dem Aufdecken rechts = gewusst, links = nicht gewusst ----
   const wisch = useRef<{ x: number; y: number } | null>(null);
-  const darfWischen = offen && !!k && !k.optionen;
+  const darfWischen = offen && !!k && !k.optionen && !k.zahl;
   const onPointerDown = (e: React.PointerEvent) => {
     if (!darfWischen || e.pointerType === "mouse") return;
     wisch.current = { x: e.clientX, y: e.clientY };
@@ -388,13 +409,13 @@ export function Abfrage({
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
               <PartnerPunkt themaId={k.themaId ?? themaId} art={k.art ?? "katalog"} nr={k.nr} />
-              <span className="chip">{AFB[k.afb]}</span>
+              {AFB[k.afb] && <span className="chip">{AFB[k.afb]}</span>}
             </span>
           </div>
           <div className="text-lg font-semibold leading-snug sm:text-xl [&_.katex]:text-[1.05em]" dangerouslySetInnerHTML={{ __html: k.h?.frage ?? esc(k.frage) }} />
           {k.optionen && (
             <div className="flex flex-col gap-2">
-              {!offen && <p className="text-xs text-zinc-500">Alle richtigen Aussagen ankreuzen (eine oder mehrere).</p>}
+              {!offen && <p className="text-xs text-zinc-500">{k.einzeln ? "Genau eine Antwort ist richtig." : "Alle richtigen Aussagen ankreuzen (eine oder mehrere)."}</p>}
               {k.optionen.map((o, i) => {
                 const an = gewaehlt.includes(i);
                 const farbe = !offen
@@ -410,11 +431,11 @@ export function Abfrage({
                   <button
                     key={i}
                     disabled={offen}
-                    onClick={() => setGewaehlt((g) => (an ? g.filter((x) => x !== i) : [...g, i]))}
+                    onClick={() => waehle(i)}
                     className={`flex gap-3 rounded-xl border-2 p-3 text-left transition-colors ${farbe}`}
                   >
                     <span
-                      className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 text-[10px] font-bold ${
+                      className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center ${k.einzeln ? "rounded-full" : "rounded-md"} border-2 text-[10px] font-bold ${
                         an ? (offen && !o.richtig ? "border-red-500 bg-red-500 text-white" : "border-accent-500 bg-accent-500 text-white") : "border-zinc-300 text-zinc-400 dark:border-zinc-600"
                       }`}
                       aria-hidden
@@ -434,7 +455,49 @@ export function Abfrage({
           )}
 
           {/* Tipp und Rechenweg Schritt für Schritt */}
-          {!k.optionen && !offen && (tippOffen || schritt > 0) && (
+          {/* Rechenaufgabe: nur das Ergebnis eintragen */}
+          {k.zahl && (
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (offen) bewerten(zahlBewertung());
+                else if (eingabe.trim()) setOffen(true);
+              }}
+            >
+              <label className="text-xs text-zinc-500" htmlFor="zahl-feld">
+                Lösungsfeld: nur das Ergebnis eintragen (Komma oder Punkt, ohne Einheit). Gerundet wird auf 2 Nachkommastellen.
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="zahl-feld"
+                  data-zahl-feld
+                  autoFocus
+                  inputMode="decimal"
+                  autoComplete="off"
+                  readOnly={offen}
+                  value={eingabe}
+                  onChange={(e) => setEingabe(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && (e.target as HTMLInputElement).blur()}
+                  placeholder="Ergebnis"
+                  className={`w-44 rounded-xl border-2 bg-white px-3 py-2 text-lg font-semibold tabular-nums outline-none transition dark:bg-zinc-900 ${
+                    !offen
+                      ? "border-zinc-200 focus:border-accent-400 focus:ring-2 focus:ring-accent-200 dark:border-zinc-700 dark:focus:ring-accent-500/30"
+                      : zahlBewertung() === "richtig"
+                        ? "border-emerald-500"
+                        : "border-red-500"
+                  }`}
+                />
+                {!offen && (
+                  <button type="submit" className="knopf !py-2.5" disabled={!eingabe.trim()}>
+                    Prüfen <Taste>Enter</Taste>
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
+
+          {!k.optionen && !k.zahl && !offen && (tippOffen || schritt > 0) && (
             <div className="flex flex-col gap-2">
               {tippOffen && k.h?.tipp && (
                 <p className="kasten kasten-tipp !m-0" dangerouslySetInnerHTML={{ __html: `💡 ${k.h.tipp}` }} />
@@ -448,7 +511,17 @@ export function Abfrage({
             </div>
           )}
 
-          {offen && k.optionen ? (
+          {offen && k.zahl ? (
+            <div className="flex flex-col items-start gap-2">
+              <p className={`text-sm font-semibold ${zahlBewertung() === "richtig" ? "text-emerald-600" : "text-red-600"}`}>
+                {zahlBewertung() === "richtig" ? "✓ Richtig!" : `✗ Leider falsch. Richtig ist ${zahlText(k.zahl.wert)}.`}
+              </p>
+              <div className="w-full rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? esc(k.antwort) }} />
+              <button className="knopf w-full sm:w-auto" onClick={() => bewerten(zahlBewertung())}>
+                Weiter → <Taste>Leertaste</Taste>
+              </button>
+            </div>
+          ) : k.zahl ? null : offen && k.optionen ? (
             <div className="flex flex-col items-start gap-2">
               <p className={`text-sm font-semibold ${{ richtig: "text-emerald-600", teilweise: "text-amber-600", falsch: "text-red-600" }[mcBewertung()]}`}>
                 {{ richtig: "✓ Alles richtig!", teilweise: "~ Fast, eine Aussage falsch eingeschätzt", falsch: "✗ Noch nicht" }[mcBewertung()]}

@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-08a",
+    datum: "2026-12-08",
+    titel: "VWL: Probeklausuren im echten Klausurformat",
+    punkte: [
+      "Für Grundlagen der VWL gibt es jetzt 5 feste Probeklausuren genau wie die echte Klausur: 30 Aufgaben, zuerst 15 Mikro, dann 15 Makro, 120 Minuten, bestanden ab 50 %.",
+      "Pro Teil 11 Multiple-Choice-Fragen mit genau einer richtigen Antwort und 4 Rechenaufgaben, bei denen du nur das Ergebnis einträgst. Die App prüft die Zahl selbst (gerundet auf 2 Nachkommastellen).",
+      "Zu jeder Aufgabe gibt es eine kurze Erklärung mit Rechenweg. Offene Fragen gibt es weiter beim Üben und bei den Karteikarten.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-04f",
     datum: "2026-12-04",
     titel: "Sticker nach dem Duell wieder auswählbar",

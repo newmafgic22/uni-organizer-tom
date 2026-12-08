@@ -7,6 +7,7 @@ import { maxPunkte, mcBewertung, simErgebnis, type SimBewertung } from "@/lib/si
 import { noteText, notenFarbe } from "@/lib/noten";
 import { rundeStarten, rundenErgebnisse, simulationSpeichern } from "@/app/lernen/simulation/actions";
 import { browserClient } from "@/lib/supabase/browser";
+import { zahlRichtig, zahlText } from "@/lib/gvwlProbeklausuren";
 
 type Phase = "start" | "warten" | "schreiben" | "korrektur" | "ergebnis";
 type Person = { id: string; name: string };
@@ -41,7 +42,7 @@ export function Simulation(p: {
 
   const ende = startAt ? startAt + minuten * 60_000 : null;
   const rest = ende ? Math.max(0, Math.round((ende - jetzt) / 1000)) : minuten * 60;
-  const offeneIdx = useMemo(() => karten.map((k, i) => (k.optionen ? -1 : i)).filter((i) => i >= 0), [karten]);
+  const offeneIdx = useMemo(() => karten.map((k, i) => (k.optionen || k.zahl ? -1 : i)).filter((i) => i >= 0), [karten]);
 
   useEffect(() => {
     fetch("/api/bewerten")
@@ -88,6 +89,7 @@ export function Simulation(p: {
     const b: Record<number, SimBewertung> = {};
     karten.forEach((k, i) => {
       if (k.optionen) b[i] = mcBewertung(k.optionen, gewaehlt[i] ?? []);
+      else if (k.zahl) b[i] = zahlRichtig(texte[i] ?? "", k.zahl.wert, k.zahl.toleranz) ? "richtig" : "falsch";
       else if (!(texte[i] ?? "").trim()) b[i] = "falsch";
     });
     setBewertung(b);
@@ -191,7 +193,7 @@ export function Simulation(p: {
             <li>Keine Tipps, kein „Wo steht das?“, keine Lösungen bis zur Abgabe.</li>
             <li>Du kannst zwischen den Fragen springen und Fragen markieren.</li>
             <li>Verlässt du die App (anderer Tab, andere App), wird das gezählt.</li>
-            <li>Danach: Multiple Choice wird automatisch korrigiert, offene Antworten korrigiert die KI oder du selbst. Am Ende gibt es eine Note.</li>
+            <li>Danach: Multiple Choice und Rechenaufgaben werden automatisch korrigiert, offene Antworten korrigiert die KI oder du selbst. Am Ende gibt es eine Note.</li>
           </ul>
         </div>
         {runde ? (
@@ -289,20 +291,35 @@ export function Simulation(p: {
           <div className="text-lg font-semibold leading-snug sm:text-xl" dangerouslySetInnerHTML={{ __html: k.h?.frage ?? k.frage }} />
           {opts ? (
             <div className="flex flex-col gap-2">
-              <p className="text-xs text-zinc-500">Alle richtigen Aussagen ankreuzen.</p>
+              <p className="text-xs text-zinc-500">{k.einzeln ? "Genau eine Antwort ist richtig." : "Alle richtigen Aussagen ankreuzen."}</p>
               {opts.map((o, i) => {
                 const an = (gewaehlt[pos] ?? []).includes(i);
                 return (
                   <button
                     key={i}
-                    onClick={() => setGewaehlt((g) => ({ ...g, [pos]: an ? (g[pos] ?? []).filter((x) => x !== i) : [...(g[pos] ?? []), i] }))}
+                    onClick={() => setGewaehlt((g) => ({ ...g, [pos]: an ? (g[pos] ?? []).filter((x) => x !== i) : k.einzeln ? [i] : [...(g[pos] ?? []), i] }))}
                     className={`flex gap-3 rounded-xl border-2 p-3 text-left transition-colors ${an ? "border-accent-500 bg-accent-50 dark:bg-accent-500/10" : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/60"}`}
                   >
-                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 text-[10px] font-bold ${an ? "border-accent-500 bg-accent-500 text-white" : "border-zinc-300 dark:border-zinc-600"}`}>{an ? "✓" : ""}</span>
+                    <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center ${k.einzeln ? "rounded-full" : "rounded-md"} border-2 text-[10px] font-bold ${an ? "border-accent-500 bg-accent-500 text-white" : "border-zinc-300 dark:border-zinc-600"}`}>{an ? "✓" : ""}</span>
                     <span className="font-medium" dangerouslySetInnerHTML={{ __html: o.html ?? o.text }} />
                   </button>
                 );
               })}
+            </div>
+          ) : k.zahl ? (
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-zinc-500" htmlFor="sim-zahl">
+                Lösungsfeld: nur das Ergebnis (Komma oder Punkt, ohne Einheit), gerundet auf 2 Nachkommastellen.
+              </label>
+              <input
+                id="sim-zahl"
+                inputMode="decimal"
+                autoComplete="off"
+                value={texte[pos] ?? ""}
+                onChange={(e) => setTexte((t) => ({ ...t, [pos]: e.target.value }))}
+                placeholder="Ergebnis"
+                className="eingabe w-44 text-lg font-semibold tabular-nums"
+              />
             </div>
           ) : (
             <textarea
@@ -466,6 +483,11 @@ export function Simulation(p: {
                   {(gewaehlt[i] ?? []).includes(j) ? "☒" : "☐"} <span dangerouslySetInnerHTML={{ __html: o.html ?? o.text }} />
                 </div>
               ))}
+              {k.zahl && (
+                <div>
+                  Deine Eingabe: <b>{(texte[i] ?? "").trim() || "leer"}</b> · richtig: <b className="text-emerald-700 dark:text-emerald-400">{zahlText(k.zahl.wert)}</b>
+                </div>
+              )}
               <div className="border-l-4 border-accent-400 pl-3 text-zinc-600 dark:text-zinc-300" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? k.antwort }} />
             </li>
           ))}

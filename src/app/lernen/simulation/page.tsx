@@ -13,11 +13,12 @@ import { steckbriefFuer } from "@/lib/steckbrief";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { SimEinladen } from "@/components/SimEinladen";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
+import { GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, gvwlKarten, istGvwl } from "@/lib/gvwlProbeklausuren";
 
 export const dynamic = "force-dynamic";
 
 /** Prüfungs-Simulation unter Klausurbedingungen: echte Dauer, keine Hilfen, Note am Ende. Allein oder gemeinsam (?runde=). */
-export default async function SimulationSeite({ searchParams }: { searchParams: Promise<{ kurs?: string; runde?: string; kurz?: string }> }) {
+export default async function SimulationSeite({ searchParams }: { searchParams: Promise<{ kurs?: string; runde?: string; kurz?: string; nr?: string }> }) {
   const sp = await searchParams;
   const { supabase, user } = await requireUser();
   if (!user) notFound();
@@ -61,7 +62,13 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
     auswahl = probeAuswahl(themen, `${echt} Minuten. ${k.klausur_info ?? ""}`, kurz ? Math.ceil(n / 2) : n).karten;
     minuten = kurz ? Math.ceil(echt / 2) : echt;
   }
-  const karten: Karte[] = kartenHtml(auswahl.map((x) => ({ ...x.frage, themaId: x.themaId, nr: x.nr, thema: x.thema, kursId: k.id, art: "katalog" as const })));
+  // GVWL: feste Probeklausuren im echten Format (11 MC 1 aus 4 + 4 Zahl-Aufgaben je Teil), keine offenen Fragen
+  const gvwl = istGvwl(k.name);
+  const gvwlNr = gvwl ? Number(runde?.karten[0]?.t.match(/^gvwl:(\d)$/)?.[1] ?? sp.nr) || 1 : 0;
+  if (gvwl) minuten = runde?.minuten ?? GVWL_MINUTEN;
+  const karten: Karte[] = gvwl
+    ? kartenHtml(gvwlKarten(gvwlNr, k.id).map((x) => ({ ...x, themaId: `gvwl:${gvwlNr}` })))
+    : kartenHtml(auswahl.map((x) => ({ ...x.frage, themaId: x.themaId, nr: x.nr, thema: x.thema, kursId: k.id, art: "katalog" as const })));
   const mitglieder = await ladeMitglieder(supabase, user.id);
 
   return (
@@ -72,18 +79,28 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
         <div>
           <h1 className="seitentitel">Prüfungs-Simulation</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {fach} · {runde ? "gemeinsam" : kurz ? "halbe Klausur" : "so lang wie die echte Klausur"}
+            {fach} · {runde ? "gemeinsam" : gvwl ? `Probeklausur ${gvwlNr} im echten Format, ${GVWL_MINUTEN} Minuten` : kurz ? "halbe Klausur" : "so lang wie die echte Klausur"}
           </p>
         </div>
         {!runde && (
           <div className="flex flex-wrap gap-2 text-sm">
-            <a href={`/lernen/simulation?kurs=${k.id}`} className={`chip !px-3 !py-1.5 ${!kurz ? "!bg-accent-600 !text-white" : ""}`}>
-              Ganze Klausur ({echt} min)
-            </a>
-            <a href={`/lernen/simulation?kurs=${k.id}&kurz=1`} className={`chip !px-3 !py-1.5 ${kurz ? "!bg-accent-600 !text-white" : ""}`}>
-              Halbe Klausur ({Math.ceil(echt / 2)} min)
-            </a>
-            {mitglieder.length > 1 && <SimEinladen kursId={k.id} anzahl={karten.length} minuten={minuten} />}
+            {gvwl ? (
+              GVWL_PROBEKLAUSUREN.map((x) => (
+                <a key={x.nr} href={`/lernen/simulation?kurs=${k.id}&nr=${x.nr}`} className={`chip !px-3 !py-1.5 ${x.nr === gvwlNr ? "!bg-accent-600 !text-white" : ""}`}>
+                  {x.titel}
+                </a>
+              ))
+            ) : (
+              <>
+                <a href={`/lernen/simulation?kurs=${k.id}`} className={`chip !px-3 !py-1.5 ${!kurz ? "!bg-accent-600 !text-white" : ""}`}>
+                  Ganze Klausur ({echt} min)
+                </a>
+                <a href={`/lernen/simulation?kurs=${k.id}&kurz=1`} className={`chip !px-3 !py-1.5 ${kurz ? "!bg-accent-600 !text-white" : ""}`}>
+                  Halbe Klausur ({Math.ceil(echt / 2)} min)
+                </a>
+              </>
+            )}
+            {mitglieder.length > 1 && <SimEinladen kursId={k.id} anzahl={karten.length} minuten={minuten} nr={gvwl ? gvwlNr : undefined} />}
           </div>
         )}
         {karten.length ? (

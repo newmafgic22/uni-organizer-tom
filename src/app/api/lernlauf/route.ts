@@ -92,6 +92,33 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // Lesender Export für die Probeklausur-Erstellung (modus=export:<Muster> im Lernlauf): Klausur-Infos,
+  // Zusammenfassungen der Vorlesungsthemen und die Aufgaben der Altklausuren eines Fachs. Ändert nichts.
+  if (body?.aktion === "export") {
+    let muster: RegExp;
+    try {
+      muster = new RegExp(String(body.kurs ?? "").slice(0, 60), "i");
+    } catch {
+      return NextResponse.json({ fehler: "kurs ist kein gültiges Muster" }, { status: 400 });
+    }
+    const { data: kurse } = await db.from("courses").select("id, name, klausur_info").order("name");
+    const passend = (kurse ?? []).filter((k) => muster.test(k.name));
+    const { data: themen } = await db
+      .from("lernthemen")
+      .select("course_id, titel, art, zusammenfassung, katalog")
+      .in("course_id", passend.map((k) => k.id))
+      .eq("status", "fertig")
+      .order("titel")
+      .limit(400);
+    return NextResponse.json({
+      kurse: passend.map((k) => ({
+        name: k.name,
+        klausur_info: k.klausur_info,
+        themen: (themen ?? []).filter((t) => t.course_id === k.id).map((t) => ({ titel: t.titel, art: t.art, zusammenfassung: t.art === "altklausur" ? undefined : t.zusammenfassung, katalog: t.katalog })),
+      })),
+    });
+  }
+
   if (body?.aktion === "holen") {
     // Hängengebliebene Läufe wieder freigeben (Läufe laufen nie parallel, ein Thema dauert max. 25 min)
     await db

@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { ausschnittSeiten } from "../src/lib/altklausur.ts";
 
 const APP = process.env.APP_URL ?? "https://uni-organizer-tom-ufyt.vercel.app";
@@ -123,6 +124,14 @@ if (process.argv.includes("--pruefen")) {
         console.log(`STAND ${d.datei} (${d.kb} KB${d.text ? "" : ", ohne Text"}${d.altklausur ? ", Altklausur:" + d.altklausur : ""}) -> ${st}`);
       }
     }
+    anzahl = 0;
+  }
+  if ((process.env.MODUS ?? "").startsWith("export:")) {
+    // Lernstoff und Altklausur-Aufgaben eines Fachs ins Protokoll schreiben (gepackt, in Zeilen "EXPORT <nr> <base64>"), nichts bearbeiten
+    const daten = await app({ aktion: "export", kurs: process.env.MODUS.slice(7) });
+    const b64 = gzipSync(Buffer.from(JSON.stringify(daten))).toString("base64");
+    for (let i = 0; i * 4000 < b64.length; i++) console.log(`EXPORT ${i} ${b64.slice(i * 4000, (i + 1) * 4000)}`);
+    console.log(`EXPORT-ENDE ${b64.length}`);
     anzahl = 0;
   }
   if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, `anzahl=${anzahl}\n`, { flag: "a" });

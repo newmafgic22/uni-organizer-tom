@@ -128,7 +128,9 @@ if (process.argv.includes("--pruefen")) {
   }
   if ((process.env.MODUS ?? "").startsWith("export:")) {
     // Lernstoff und Altklausur-Aufgaben eines Fachs ins Protokoll schreiben (gepackt, in Zeilen "EXPORT <nr> <base64>"), nichts bearbeiten
-    const daten = await app({ aktion: "export", kurs: process.env.MODUS.slice(7) });
+    // "export:<Fach>" oder "export:<Fach>::<Suchmuster>" (Textstellen aus den Original-Dateien)
+    const [kurs, suche] = process.env.MODUS.slice(7).split("::");
+    const daten = await app({ aktion: "export", kurs, suche });
     const b64 = gzipSync(Buffer.from(JSON.stringify(daten))).toString("base64");
     // auf das vollständige Schreiben warten: sonst schneidet process.exit unten die Ausgabe ab
     let text = "";

@@ -103,6 +103,27 @@ export async function POST(req: NextRequest) {
     }
     const { data: kurse } = await db.from("courses").select("id, name, klausur_info").order("name");
     const passend = (kurse ?? []).filter((k) => muster.test(k.name));
+    if (body.suche) {
+      // Textstellen aus den Original-Dateien (z. B. Hinweise zum Klausurformat in den Folien)
+      let suche: RegExp;
+      try {
+        suche = new RegExp(String(body.suche).slice(0, 200), "gi");
+      } catch {
+        return NextResponse.json({ fehler: "suche ist kein gültiges Muster" }, { status: 400 });
+      }
+      const { data: mats } = await db.from("materials").select("dateiname, ordner, inhalt").in("course_id", passend.map((k) => k.id)).eq("hat_text", true).limit(1000);
+      const stellen: { datei: string; text: string }[] = [];
+      for (const m of mats ?? []) {
+        const inhalt = (m.inhalt ?? "") as string;
+        let letzte = -5000;
+        for (const t of inhalt.matchAll(suche)) {
+          if (t.index - letzte < 1500 || stellen.length >= 150) continue;
+          letzte = t.index;
+          stellen.push({ datei: `${m.ordner ? m.ordner + "/" : ""}${m.dateiname}`, text: inhalt.slice(Math.max(0, t.index - 1200), t.index + 1800) });
+        }
+      }
+      return NextResponse.json({ stellen });
+    }
     const { data: themen } = await db
       .from("lernthemen")
       .select("course_id, titel, art, zusammenfassung, katalog")

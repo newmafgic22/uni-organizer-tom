@@ -1,7 +1,7 @@
 // Lernlauf: holt Themen aus der App, lässt Claude Code Lernmaterial schreiben und lädt es hoch.
 // Läuft in GitHub Actions und stößt sich selbst wieder an, solange etwas in der Warteschlange ist. Macht so viele Themen, bis das Abo-Limit erreicht ist.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -130,9 +130,10 @@ if (process.argv.includes("--pruefen")) {
     // Lernstoff und Altklausur-Aufgaben eines Fachs ins Protokoll schreiben (gepackt, in Zeilen "EXPORT <nr> <base64>"), nichts bearbeiten
     const daten = await app({ aktion: "export", kurs: process.env.MODUS.slice(7) });
     const b64 = gzipSync(Buffer.from(JSON.stringify(daten))).toString("base64");
-    // writeSync: console.log würde beim process.exit unten abgeschnitten
-    for (let i = 0; i * 4000 < b64.length; i++) writeSync(1, `EXPORT ${i} ${b64.slice(i * 4000, (i + 1) * 4000)}\n`);
-    writeSync(1, `EXPORT-ENDE ${b64.length}\n`);
+    // auf das vollständige Schreiben warten: sonst schneidet process.exit unten die Ausgabe ab
+    let text = "";
+    for (let i = 0; i * 4000 < b64.length; i++) text += `EXPORT ${i} ${b64.slice(i * 4000, (i + 1) * 4000)}\n`;
+    await new Promise((ok) => process.stdout.write(`${text}EXPORT-ENDE ${b64.length}\n`, ok));
     anzahl = 0;
   }
   if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, `anzahl=${anzahl}\n`, { flag: "a" });

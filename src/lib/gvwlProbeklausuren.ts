@@ -4,13 +4,16 @@
 // Selbst geschrieben im Stil der Altklausuren (Mankiw/Taylor, Vorlesung und Übungen), alle Zahlen nachgerechnet
 // (tests/gvwlProbeklausuren.test.ts rechnet die Rechenaufgaben noch einmal nach).
 
-/** Eine Teilaufgabe: MC mit genau einer richtigen Option (o + r) oder Zahl-Aufgabe (z) */
+/** Eine Teilaufgabe: MC mit genau einer richtigen Option (o + r als Zahl), Kreuz-Aufgabe mit bekannter Zahl richtiger Antworten
+ *  (o + r als Liste), Zahl-Aufgabe (z) oder offene Aufgabe (nur f und e, selbst bewertet). */
 export type ProbeAufgabe = {
   /** "Mikro · Elastizität" */
   t: string;
   f: string;
-  o?: [string, string, string, string];
-  r?: 0 | 1 | 2 | 3;
+  o?: string[];
+  r?: number | number[];
+  /** Punkte der Aufgabe (sonst 1, bei Kreuz-Aufgaben 1 je richtiger Antwort) */
+  p?: number;
   z?: number;
   /** eigene Toleranz (sonst Rundung auf 2 Nachkommastellen) */
   tol?: number;

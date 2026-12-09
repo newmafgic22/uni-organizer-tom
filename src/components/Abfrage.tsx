@@ -8,6 +8,7 @@ import type { KiErgebnis } from "@/lib/bewerten";
 import { PartnerPunkt } from "@/components/PartnerPunkt";
 import { FokusKnopf } from "@/components/LernHinweise";
 import { zahlRichtig, zahlText } from "@/lib/gvwlProbeklausuren";
+import { kreuzPunkte, stufeFuer } from "@/lib/simulation";
 
 export type Option = { text: string; richtig: boolean; erklaerung?: string; html?: string; erklaerungHtml?: string };
 
@@ -39,6 +40,10 @@ export type Karte = {
   zahl?: { wert: number; toleranz?: number };
   /** MC mit genau einer richtigen Antwort (wie in der GVWL-Klausur): nur ein Kreuz, kein „teilweise“ */
   einzeln?: boolean;
+  /** Kreuz-Aufgabe (Bildungspsychologie): Zahl der richtigen Antworten steht dabei, 1 Punkt je richtigem Kreuz, zu viele Kreuze = 0 */
+  kreuze?: boolean;
+  /** Punkte der Aufgabe in festen Klausuren (sonst 1) */
+  punkte?: number;
 };
 
 const AFB = ["", "AFB I", "AFB II", "AFB III"];
@@ -80,6 +85,8 @@ export function Abfrage({
   const [schritt, setSchritt] = useState(0);
   const [tippOffen, setTippOffen] = useState(false);
   const [ergebnis, setErgebnis] = useState<Record<number, Bewertung>>({});
+  // erreichte Punkte je Karte (feste Klausuren haben Aufgaben mit mehreren Punkten)
+  const [erreicht, setErreicht] = useState<Record<number, number>>({});
   const [nurMc, setNurMc] = useState(false);
   const [gewaehlt, setGewaehlt] = useState<number[]>([]);
   const [offline, setOffline] = useState(0);
@@ -148,14 +155,15 @@ export function Abfrage({
   }, [probe, fertig, zeitMin, startZeit, liste.length]);
 
   const werte = liste.map((x) => ergebnis[x.idx]).filter(Boolean) as Bewertung[];
-  const punkte = werte.reduce((s, w) => s + (w === "richtig" ? 1 : w === "teilweise" ? 0.5 : 0), 0);
-  const prozent = liste.length ? Math.round((punkte / liste.length) * 100) : 0;
+  const gesamtMax = liste.reduce((s, x) => s + (x.punkte ?? 1), 0);
+  const punkte = liste.reduce((s, x) => s + (ergebnis[x.idx] ? (erreicht[x.idx] ?? 0) : 0), 0);
+  const prozent = gesamtMax ? Math.round((punkte / gesamtMax) * 100) : 0;
   const proThema = new Map<string, { p: number; n: number }>();
   for (const x of liste) {
     if (!x.thema || !ergebnis[x.idx]) continue;
     const t = proThema.get(x.thema) ?? { p: 0, n: 0 };
-    t.n++;
-    t.p += ergebnis[x.idx] === "richtig" ? 1 : ergebnis[x.idx] === "teilweise" ? 0.5 : 0;
+    t.n += x.punkte ?? 1;
+    t.p += erreicht[x.idx] ?? 0;
     proThema.set(x.thema, t);
   }
   const falsche = liste.filter((x) => ergebnis[x.idx] && ergebnis[x.idx] !== "richtig");
@@ -164,6 +172,7 @@ export function Abfrage({
     setNurIdx(idx);
     setPos(0);
     setErgebnis({});
+    setErreicht({});
     setOffen(false);
     setGewaehlt([]);
     setSchritt(0);
@@ -178,6 +187,9 @@ export function Abfrage({
     (b: Bewertung) => {
       if (!k) return;
       setErgebnis((e) => ({ ...e, [k.idx]: b }));
+      const max = k.punkte ?? 1;
+      const p = k.kreuze && k.optionen ? kreuzPunkte(k.optionen, gewaehlt) : max * (b === "richtig" ? 1 : b === "teilweise" ? 0.5 : 0);
+      setErreicht((e) => ({ ...e, [k.idx]: p }));
       const kurs = k.kursId ?? kursId;
       if (kurs) {
         const sek = Math.min((Date.now() - letzte.current) / 1000, 120);
@@ -206,13 +218,14 @@ export function Abfrage({
       setZug(0);
       setPos((p) => p + 1);
     },
-    [k, kursId, themaId],
+    [k, kursId, themaId, gewaehlt],
   );
 
   /** MC automatisch bewerten: alles richtig angekreuzt → gewusst, ein Fehler → teilweise */
   const mcBewertung = useCallback((): Bewertung => {
     if (!k?.optionen) return "falsch";
     if (k.einzeln) return gewaehlt.length === 1 && k.optionen[gewaehlt[0]]?.richtig ? "richtig" : "falsch";
+    if (k.kreuze) return stufeFuer(kreuzPunkte(k.optionen, gewaehlt), k.optionen.filter((o) => o.richtig).length);
     let fehler = 0;
     k.optionen.forEach((o, i) => {
       if (o.richtig !== gewaehlt.includes(i)) fehler++;
@@ -266,8 +279,8 @@ export function Abfrage({
       if (document.querySelector("[data-blatt-offen]")) return;
       const key = e.key.toLowerCase();
       if (k?.optionen && !offen) {
-        const i = "1234abcd".indexOf(key) % 4;
-        if (i >= 0 && "1234abcd".includes(key) && i < k.optionen.length) {
+        const i = key.length === 1 ? Math.max("12345".indexOf(key), "abcde".indexOf(key)) : -1;
+        if (i >= 0 && i < k.optionen.length) {
           e.preventDefault();
           waehle(i);
           return;
@@ -372,7 +385,8 @@ export function Abfrage({
           probe={probe}
           prozent={prozent}
           punkte={punkte}
-          gesamt={liste.length}
+          gesamt={gesamtMax}
+          fragen={liste.length}
           beantwortet={werte.length}
           bestehen={bestehen}
           anzahl={anzahl}
@@ -410,12 +424,21 @@ export function Abfrage({
             <span className="flex shrink-0 items-center gap-1.5">
               <PartnerPunkt themaId={k.themaId ?? themaId} art={k.art ?? "katalog"} nr={k.nr} />
               {AFB[k.afb] && <span className="chip">{AFB[k.afb]}</span>}
+              {k.punkte && !k.kreuze ? <span className="chip">{k.punkte} {k.punkte === 1 ? "Punkt" : "Punkte"}</span> : null}
             </span>
           </div>
           <div className="text-lg font-semibold leading-snug sm:text-xl [&_.katex]:text-[1.05em]" dangerouslySetInnerHTML={{ __html: k.h?.frage ?? esc(k.frage) }} />
           {k.optionen && (
             <div className="flex flex-col gap-2">
-              {!offen && <p className="text-xs text-zinc-500">{k.einzeln ? "Genau eine Antwort ist richtig." : "Alle richtigen Aussagen ankreuzen (eine oder mehrere)."}</p>}
+              {!offen && (
+                <p className="text-xs text-zinc-500">
+                  {k.einzeln
+                    ? "Genau eine Antwort ist richtig."
+                    : k.kreuze
+                      ? `${k.punkte} richtige ${k.punkte === 1 ? "Antwort" : "Antworten"}, ${k.punkte} ${k.punkte === 1 ? "Punkt" : "Punkte"}. Mehr Kreuze als richtige Antworten = 0 Punkte.`
+                      : "Alle richtigen Aussagen ankreuzen (eine oder mehrere)."}
+                </p>
+              )}
               {k.optionen.map((o, i) => {
                 const an = gewaehlt.includes(i);
                 const farbe = !offen
@@ -524,7 +547,11 @@ export function Abfrage({
           ) : k.zahl ? null : offen && k.optionen ? (
             <div className="flex flex-col items-start gap-2">
               <p className={`text-sm font-semibold ${{ richtig: "text-emerald-600", teilweise: "text-amber-600", falsch: "text-red-600" }[mcBewertung()]}`}>
-                {{ richtig: "✓ Alles richtig!", teilweise: "~ Fast, eine Aussage falsch eingeschätzt", falsch: "✗ Noch nicht" }[mcBewertung()]}
+                {k.kreuze
+                  ? gewaehlt.length > (k.punkte ?? 0)
+                    ? "✗ Zu viele Kreuze: 0 Punkte"
+                    : `${{ richtig: "✓", teilweise: "~", falsch: "✗" }[mcBewertung()]} ${kreuzPunkte(k.optionen, gewaehlt)} von ${k.punkte} Punkten`
+                  : { richtig: "✓ Alles richtig!", teilweise: "~ Fast, eine Aussage falsch eingeschätzt", falsch: "✗ Noch nicht" }[mcBewertung()]}
               </p>
               <div className="w-full rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed dark:bg-zinc-800/60" dangerouslySetInnerHTML={{ __html: k.h?.antwort ?? esc(k.antwort) }} />
               {k.h?.grafik && <div className="antwort-rein w-full" dangerouslySetInnerHTML={{ __html: k.h.grafik }} />}
@@ -681,6 +708,7 @@ function Auswertung(p: {
   prozent: number;
   punkte: number;
   gesamt: number;
+  fragen: number;
   beantwortet: number;
   bestehen?: number;
   anzahl: { richtig: number; teilweise: number; falsch: number };
@@ -704,7 +732,7 @@ function Auswertung(p: {
           </p>
           <p className="mt-1 text-sm text-zinc-500">
             {p.probe
-              ? `${p.punkte} von ${p.gesamt} Punkten (teilweise = halber Punkt)${p.bestehen !== undefined ? `, bestanden ab ${p.bestehen} %` : ""}.${p.beantwortet < p.gesamt ? ` ${p.gesamt - p.beantwortet} Fragen nicht mehr geschafft.` : ""}`
+              ? `${p.punkte} von ${p.gesamt} Punkten${p.gesamt === p.fragen ? " (teilweise = halber Punkt)" : ""}${p.bestehen !== undefined ? `, bestanden ab ${p.bestehen} %` : ""}.${p.beantwortet < p.fragen ? ` ${p.fragen - p.beantwortet} Fragen nicht mehr geschafft.` : ""}`
               : `${p.beantwortet} Fragen beantwortet`}
           </p>
           <p className="mt-2 flex flex-wrap gap-2 text-sm">

@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-09a",
+    datum: "2026-12-09",
+    titel: "Bildungspsychologie: Probeklausuren im echten Klausurformat",
+    punkte: [
+      "Für Bildungspsychologie gibt es jetzt 5 feste Probeklausuren wie in der echten Klausur: Fragen nach Themen sortiert, jede mit 5 Antworten, 90 Minuten, bestanden ab 50 %.",
+      "Bei jeder Frage steht, wie viele Antworten richtig sind. Jedes richtige Kreuz gibt 1 Punkt, Minuspunkte gibt es nicht. Wer mehr ankreuzt als richtig sind, bekommt für die Frage 0 Punkte.",
+      "Die Prüfungs-Simulation nutzt dieselben Klausuren, auch gemeinsam. Die echte Zahl der Fragen ist nicht bekannt, hier sind es 30.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-08b",
     datum: "2026-12-08",
     titel: "VWL: Prüfungs-Simulation im echten Format",

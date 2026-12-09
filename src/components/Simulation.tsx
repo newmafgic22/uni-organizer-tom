@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Karte } from "@/components/Abfrage";
 import type { KiErgebnis } from "@/lib/bewerten";
-import { maxPunkte, mcBewertung, simErgebnis, type SimBewertung } from "@/lib/simulation";
+import { kreuzPunkte, maxPunkte, mcBewertung, punkteFuer, simErgebnis, stufeFuer, type SimBewertung } from "@/lib/simulation";
 import { noteText, notenFarbe } from "@/lib/noten";
 import { rundeStarten, rundenErgebnisse, simulationSpeichern } from "@/app/lernen/simulation/actions";
 import { browserClient } from "@/lib/supabase/browser";
@@ -88,7 +88,8 @@ export function Simulation(p: {
     // MC sofort, leere offene Antworten = falsch
     const b: Record<number, SimBewertung> = {};
     karten.forEach((k, i) => {
-      if (k.optionen) b[i] = mcBewertung(k.optionen, gewaehlt[i] ?? []);
+      if (k.optionen && k.kreuze) b[i] = stufeFuer(kreuzPunkte(k.optionen, gewaehlt[i] ?? []), maxPunkte(k));
+      else if (k.optionen) b[i] = mcBewertung(k.optionen, gewaehlt[i] ?? []);
       else if (k.zahl) b[i] = zahlRichtig(texte[i] ?? "", k.zahl.wert, k.zahl.toleranz) ? "richtig" : "falsch";
       else if (!(texte[i] ?? "").trim()) b[i] = "falsch";
     });
@@ -148,7 +149,7 @@ export function Simulation(p: {
     await Promise.all([arbeiter(), arbeiter()]);
   }
 
-  const details = karten.map((k, i) => ({ t: k.themaId ?? "", n: k.nr ?? i, art: k.art ?? ("katalog" as const), afb: k.afb, b: bewertung[i], max: maxPunkte(k) }));
+  const details = karten.map((k, i) => ({ t: k.themaId ?? "", n: k.nr ?? i, art: k.art ?? ("katalog" as const), afb: k.afb, b: bewertung[i], max: maxPunkte(k), p: k.kreuze && k.optionen ? kreuzPunkte(k.optionen, gewaehlt[i] ?? []) : undefined }));
   const fehlend = details.filter((d) => !d.b).length;
 
   async function auswerten() {
@@ -291,7 +292,13 @@ export function Simulation(p: {
           <div className="text-lg font-semibold leading-snug sm:text-xl" dangerouslySetInnerHTML={{ __html: k.h?.frage ?? k.frage }} />
           {opts ? (
             <div className="flex flex-col gap-2">
-              <p className="text-xs text-zinc-500">{k.einzeln ? "Genau eine Antwort ist richtig." : "Alle richtigen Aussagen ankreuzen."}</p>
+              <p className="text-xs text-zinc-500">
+                {k.einzeln
+                  ? "Genau eine Antwort ist richtig."
+                  : k.kreuze
+                    ? `${maxPunkte(k)} richtige ${maxPunkte(k) === 1 ? "Antwort" : "Antworten"}. Mehr Kreuze als richtige Antworten = 0 Punkte.`
+                    : "Alle richtigen Aussagen ankreuzen."}
+              </p>
               {opts.map((o, i) => {
                 const an = (gewaehlt[pos] ?? []).includes(i);
                 return (
@@ -433,7 +440,7 @@ export function Simulation(p: {
     const key = k.thema ?? "Sonstiges";
     const x = proThema.get(key) ?? { thema: key, p: 0, max: 0 };
     x.max += details[i].max;
-    x.p += details[i].b === "richtig" ? details[i].max : details[i].b === "teilweise" ? details[i].max / 2 : 0;
+    x.p += details[i].p ?? punkteFuer(details[i].b, details[i].max);
     proThema.set(key, x);
   });
   const dauer = startAt && abgegebenAm ? Math.round((abgegebenAm - startAt) / 60000) : null;

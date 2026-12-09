@@ -5,22 +5,28 @@ import { noteText } from "@/lib/noten";
 import { probeAuswahl } from "@/lib/probeklausur";
 import type { KatalogFrage } from "@/lib/lernen";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
-import { GVWL_MINUTEN, gvwlKlausur, istGvwl } from "@/lib/gvwlProbeklausuren";
+import { FEST_THEMA, festeKlausur, festesFach } from "@/lib/festeKlausuren";
 
-export type SimDetail = { t: string; n: number; art: "katalog" | "aufgabe"; afb: number; b: SimBewertung; max: number };
+export type SimDetail = { t: string; n: number; art: "katalog" | "aufgabe"; afb: number; b: SimBewertung; max: number; p?: number };
 
 /** Ergebnis speichern: Simulation + Antworten (zählen für Fortschritt und Rangliste) + XP */
 export async function simulationSpeichern(p: { kursId: string; rundeId?: string | null; minuten: number; dauerSek: number; details: SimDetail[]; fach: string }) {
   const { supabase, user } = await requireUser();
   if (!user || !p.details.length) return { ok: false as const };
-  const details = p.details.slice(0, 80).map((d) => ({
+  const details = p.details.slice(0, 80).map((d) => {
+    // feste Klausuren: Aufgaben mit bis zu 9 Punkten, bei Kreuz-Aufgaben die genau erreichten Punkte
+    const fest = FEST_THEMA.test(String(d.t));
+    const max = Math.min(fest ? 9 : 3, Math.max(1, Math.round(d.max) || 1));
+    return {
     t: String(d.t),
     n: Math.round(d.n),
     art: d.art === "aufgabe" ? ("aufgabe" as const) : ("katalog" as const),
     afb: Math.min(3, Math.max(1, Math.round(d.afb) || 1)),
     b: (["richtig", "teilweise", "falsch"].includes(d.b) ? d.b : "falsch") as SimBewertung,
-    max: Math.min(3, Math.max(1, Math.round(d.max) || 1)),
-  }));
+    max,
+    ...(fest && typeof d.p === "number" && Number.isFinite(d.p) ? { p: Math.min(max, Math.max(0, Math.round(d.p))) } : {}),
+    };
+  });
   const e = simErgebnis(details);
   const { data, error } = await supabase
     .from("simulationen")
@@ -41,8 +47,8 @@ export async function simulationSpeichern(p: { kursId: string; rundeId?: string 
     console.error("Simulation nicht gespeichert:", error.message);
     return { ok: false as const };
   }
-  // feste Probeklausuren (GVWL) haben kein Lernthema: zählen nur für die Simulation, nicht für den Lernfortschritt
-  const mitThema = details.filter((d) => d.t && !d.t.startsWith("gvwl:"));
+  // feste Probeklausuren haben kein Lernthema: zählen nur für die Simulation, nicht für den Lernfortschritt
+  const mitThema = details.filter((d) => d.t && !FEST_THEMA.test(d.t));
   if (mitThema.length) await supabase.from("antworten").insert(mitThema.map((d) => ({ user_id: user.id, thema_id: d.t, art: d.art, nr: d.n, afb: d.afb, bewertung: d.b })));
   const xp = simXp(e.prozent);
   await supabase.from("spiel_ereignisse").insert({
@@ -63,12 +69,13 @@ export async function rundeAnlegen(kursId: string, anzahl: number, minuten: numb
   if (!user) return { fehler: "nicht angemeldet" };
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kursId).maybeSingle();
   if (!k) return { fehler: "Kurs nicht gefunden" };
-  if (istGvwl(k.name)) {
-    // GVWL: alle schreiben dieselbe feste Probeklausur im echten Format
-    const fest = gvwlKlausur(nr ?? 1);
+  const festFach = festesFach(k.name);
+  if (festFach) {
+    // Fächer mit festen Probeklausuren: alle schreiben dieselbe Klausur im echten Format
+    const fest = festeKlausur(festFach, nr ?? 1);
     const { data: r, error } = await supabase
       .from("sim_runden")
-      .insert({ von: user.id, course_id: kursId, karten: fest.aufgaben.map((_, i) => ({ t: `gvwl:${fest.nr}`, n: i })), minuten: GVWL_MINUTEN })
+      .insert({ von: user.id, course_id: kursId, karten: fest.aufgaben.map((_, i) => ({ t: `${festFach.kuerzel}:${fest.nr}`, n: i })), minuten: festFach.minuten })
       .select("id")
       .single();
     if (error) return { fehler: error.message };

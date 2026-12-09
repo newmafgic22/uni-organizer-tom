@@ -1,0 +1,60 @@
+// Feste Probeklausuren im Format der echten Klausur, je Fach fünf Stück.
+// Probeklausur (/lernen/probeklausur) und Prüfungs-Simulation (/lernen/simulation) nutzen dieselben Klausuren.
+import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest } from "./gvwlProbeklausuren.ts";
+import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
+
+export type FestesFach = {
+  /** Kürzel für gemeinsame Runden: Karten werden als "<kuerzel>:<nr>" gespeichert */
+  kuerzel: "gvwl" | "bp" | "ana" | "qm";
+  /** erkennt den Kurs am Namen */
+  passt: RegExp;
+  minuten: number;
+  bestehen: number;
+  klausuren: ProbeKlausurFest[];
+  /** ein Satz zum Aufbau, steht über der Probeklausur */
+  format: string;
+};
+
+const FAECHER: FestesFach[] = [
+  {
+    kuerzel: "gvwl",
+    passt: /volkswirtschaft/i,
+    minuten: GVWL_MINUTEN,
+    bestehen: GVWL_BESTEHEN,
+    klausuren: GVWL_PROBEKLAUSUREN,
+    format:
+      "30 Aufgaben, zuerst 15 Mikro, dann 15 Makro, je 11 Multiple Choice (genau eine Antwort richtig) und 4 Rechenaufgaben, bei denen nur das Ergebnis ins Lösungsfeld kommt. Jede Aufgabe 1 Punkt",
+  },
+  {
+    kuerzel: "bp",
+    passt: /bildungspsychologie/i,
+    minuten: 90,
+    bestehen: 50,
+    klausuren: BP_PROBEKLAUSUREN,
+    format:
+      "30 Fragen, nach Themen sortiert. Jede Frage hat 5 Antworten, und es steht dabei, wie viele davon richtig sind. Jedes richtige Kreuz zählt 1 Punkt. Wer mehr ankreuzt, als richtig sind, bekommt für die Frage 0 Punkte. Minuspunkte gibt es nicht",
+  },
+];
+
+/** Hat dieses Fach feste Probeklausuren? (Kursname, z. B. "Grundlagen der Volkswirtschaftslehre [V] (HWS 2026)") */
+export const festesFach = (kursName: string | null | undefined) => FAECHER.find((f) => f.passt.test(kursName ?? ""));
+
+export const festeKlausur = (fach: FestesFach, nr: number) => fach.klausuren.find((k) => k.nr === nr) ?? fach.klausuren[0];
+
+/** Themen-Kennung einer festen Klausur in Simulationen und gemeinsamen Runden: "gvwl:3", "bp:1" */
+export const FEST_THEMA = /^(gvwl|bp|ana|qm):(\d)$/;
+
+/** Aufgaben einer festen Klausur als Karten (für Probeklausur und Prüfungs-Simulation) */
+export function festeKarten(fach: FestesFach, nr: number, kursId: string) {
+  return festeKlausur(fach, nr).aufgaben.map((a, i) => {
+    const basis = { frage: a.f, antwort: a.e, afb: 0, thema: a.t, quelle: `Aufgabe ${i + 1}`, kursId, nr: i };
+    if (a.o && Array.isArray(a.r)) {
+      // Kreuz-Aufgabe: Zahl der richtigen Antworten ist bekannt, jedes richtige Kreuz 1 Punkt
+      const r = a.r;
+      return { ...basis, optionen: a.o.map((text, j) => ({ text, richtig: r.includes(j) })), kreuze: true, punkte: r.length };
+    }
+    if (a.o) return { ...basis, optionen: a.o.map((text, j) => ({ text, richtig: j === a.r })), einzeln: true, punkte: a.p };
+    if (a.z !== undefined) return { ...basis, zahl: { wert: a.z, toleranz: a.tol }, punkte: a.p };
+    return { ...basis, punkte: a.p };
+  });
+}

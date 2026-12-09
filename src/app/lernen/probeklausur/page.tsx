@@ -8,7 +8,7 @@ import type { Termin } from "@/lib/ical";
 import { probeAuswahl } from "@/lib/probeklausur";
 import { kartenHtml } from "@/lib/karten";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
-import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, gvwlKarten, gvwlKlausur, istGvwl } from "@/lib/gvwlProbeklausuren";
+import { festeKarten, festeKlausur, festesFach, type FestesFach } from "@/lib/festeKlausuren";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,8 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
   const { supabase } = await requireUser();
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kurs).maybeSingle();
   if (!k) notFound();
-  if (istGvwl(k.name)) return <GvwlProbeklausur kursId={k.id} name={k.name} nr={Number(nr) || 1} />;
+  const fest = festesFach(k.name);
+  if (fest) return <FesteProbeklausur fach={fest} kursId={k.id} name={k.name} nr={Number(nr) || 1} />;
   const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kurs)?.kursIds ?? [kurs];
   const { data } = await supabase.from("lernthemen").select("id, titel, katalog").in("course_id", fachKurse).eq("status", "fertig");
   const themen = (data ?? []).map((t) => ({ id: t.id, titel: kurzTitel(t.titel), katalog: (t.katalog ?? []) as KatalogFrage[] }));
@@ -65,11 +66,11 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
   );
 }
 
-/** GVWL: fünf feste Probeklausuren im echten Format (je 15 Mikro/Makro, 11 MC + 4 Rechenaufgaben, 120 Minuten). */
-function GvwlProbeklausur({ kursId, name, nr }: { kursId: string; name: string; nr: number }) {
-  const klausur = gvwlKlausur(nr);
-  const liste: Karte[] = kartenHtml(gvwlKarten(klausur.nr, kursId));
-  const naechste = (klausur.nr % GVWL_PROBEKLAUSUREN.length) + 1;
+/** Fünf feste Probeklausuren im echten Format des Fachs (Aufbau, Dauer und Bestehensgrenze wie in der Klausur). */
+function FesteProbeklausur({ fach, kursId, name, nr }: { fach: FestesFach; kursId: string; name: string; nr: number }) {
+  const klausur = festeKlausur(fach, nr);
+  const liste: Karte[] = kartenHtml(festeKarten(fach, klausur.nr, kursId));
+  const naechste = (klausur.nr % fach.klausuren.length) + 1;
   const chip = (aktiv: boolean) => `chip !px-3 !py-1.5 ${aktiv ? "!bg-accent-600 !text-white" : ""}`;
   return (
     <>
@@ -78,22 +79,21 @@ function GvwlProbeklausur({ kursId, name, nr }: { kursId: string; name: string; 
         <Link href="/lernen" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Lernen</Link>
         <h1 className="seitentitel">Probeklausur</h1>
         <div className="flex flex-wrap gap-2 text-sm">
-          {GVWL_PROBEKLAUSUREN.map((p) => (
+          {fach.klausuren.map((p) => (
             <a key={p.nr} href={`/lernen/probeklausur?kurs=${kursId}&nr=${p.nr}`} className={chip(p.nr === klausur.nr)}>
               {p.titel}
             </a>
           ))}
         </div>
         <p className="text-sm text-zinc-500">
-          {anzeigeName(name)} · {klausur.titel} · Format wie die echte Klausur: 30 Aufgaben, zuerst 15 Mikro, dann 15 Makro, je 11 Multiple Choice (genau eine Antwort richtig) und 4
-          Rechenaufgaben, bei denen nur das Ergebnis ins Lösungsfeld kommt. Jede Aufgabe 1 Punkt, {GVWL_MINUTEN} Minuten, bestanden ab {GVWL_BESTEHEN} %.
+          {anzeigeName(name)} · {klausur.titel} · Format wie die echte Klausur: {fach.format}. {fach.minuten} Minuten, bestanden ab {fach.bestehen} %.
         </p>
         <Abfrage
           key={klausur.nr}
           karten={liste}
           kursId={kursId}
-          zeitMin={GVWL_MINUTEN}
-          bestehen={GVWL_BESTEHEN}
+          zeitMin={fach.minuten}
+          bestehen={fach.bestehen}
           fest
           ende={
             <div className="flex flex-wrap gap-2">

@@ -14,7 +14,17 @@ export function simUmfang(fach: string, minuten: number): number {
 }
 
 /** Punkte einer Frage: MC 1 Punkt, offene Fragen je nach Anforderungsbereich 1–3 */
-export const maxPunkte = (k: { optionen?: unknown[]; afb?: number }) => (k.optionen?.length ? 1 : Math.min(3, Math.max(1, k.afb ?? 1)));
+export const maxPunkte = (k: { optionen?: unknown[]; afb?: number; punkte?: number }) => k.punkte ?? (k.optionen?.length ? 1 : Math.min(3, Math.max(1, k.afb ?? 1)));
+
+/** Kreuz-Aufgabe (Bildungspsychologie): 1 Punkt je richtigem Kreuz. Mehr Kreuze als richtige Antworten → 0 Punkte. Keine Minuspunkte. */
+export function kreuzPunkte(optionen: { richtig: boolean }[], gewaehlt: number[]): number {
+  const richtige = optionen.filter((o) => o.richtig).length;
+  if (gewaehlt.length > richtige) return 0;
+  return gewaehlt.filter((i) => optionen[i]?.richtig).length;
+}
+
+/** Punkte in die drei Stufen übersetzen (für Farben und Statistik) */
+export const stufeFuer = (punkte: number, max: number): SimBewertung => (punkte >= max ? "richtig" : punkte > 0 ? "teilweise" : "falsch");
 
 export const punkteFuer = (b: SimBewertung | undefined, max: number) => (b === "richtig" ? max : b === "teilweise" ? max / 2 : 0);
 
@@ -28,9 +38,10 @@ export function mcBewertung(optionen: { richtig: boolean }[], gewaehlt: number[]
   return fehler === 1 && !eineRichtig && optionen.length >= 4 ? "teilweise" : "falsch";
 }
 
-export function simErgebnis(details: { b?: SimBewertung; max: number }[], bestehen = 50) {
+export function simErgebnis(details: { b?: SimBewertung; max: number; p?: number }[], bestehen = 50) {
   const gesamt = details.reduce((a, d) => a + d.max, 0);
-  const punkte = details.reduce((a, d) => a + punkteFuer(d.b, d.max), 0);
+  // p = genau erreichte Punkte (Kreuz-Aufgaben), sonst aus der Stufe
+  const punkte = details.reduce((a, d) => a + (d.p ?? punkteFuer(d.b, d.max)), 0);
   const prozent = gesamt ? (punkte / gesamt) * 100 : 0;
   return { gesamt, punkte, prozent, note: noteFuer(prozent, bestehen) };
 }

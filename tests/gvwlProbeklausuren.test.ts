@@ -18,7 +18,7 @@ test("5 GVWL-Probeklausuren im echten Format: je 15 Mikro/Makro, davon 11 MC (ge
       assert.ok(x.f.length > 20 && x.e.length > 20, x.f);
       if (x.o) {
         assert.equal(x.o.length, 4);
-        assert.ok(x.r !== undefined && x.r >= 0 && x.r <= 3, x.f);
+        assert.ok(typeof x.r === "number" && x.r >= 0 && x.r <= 3, x.f);
         assert.equal(new Set(x.o).size, 4, x.f);
         assert.equal(x.z, undefined);
       } else assert.ok(Number.isFinite(x.z), x.f);

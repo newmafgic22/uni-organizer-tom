@@ -71,8 +71,10 @@ const STECKBRIEFE: { passt: RegExp; s: Steckbrief }[] = [
       portal2: /Bildungspsychologie/i,
       klausur: [
         { label: "Aufbau", wert: "Multiple Choice in Präsenz, Fragen zu allen Themen, Verständnis mit Argumenten statt Auswendiglernen", quelle: "Folien 01 Einführung" },
+        { label: "Fragen", wert: "nach Themen sortiert (auch selbstreguliertes Lernen und Statistik), je 5 Antworten A–E. Bei jeder Frage steht, wie viele Antworten richtig sind", quelle: "Folien 13 Schulsystem" },
+        { label: "Wertung", wert: "1 Punkt je richtigem Kreuz, keine Minuspunkte. Mehr Kreuze als richtige Antworten = 0 Punkte für die Frage", quelle: "Folien 13 Schulsystem" },
         { label: "Bestehen", wert: "mindestens die Hälfte der möglichen Punkte", quelle: "README zur Vorlesung" },
-        { label: "Punkte", wert: "unbekannt" },
+        { label: "Punkte", wert: "Gesamtzahl unbekannt, pro Frage so viele Punkte wie richtige Antworten", quelle: "Folien 13 Schulsystem" },
         { label: "Erfahrung", wert: "Durchfallen ist laut Lehrstuhl selten, sehr gute Noten aber auch nicht häufig", quelle: "README zur Vorlesung" },
         { label: "Zweittermin", wert: "kurz vor Beginn der Vorlesungszeit im Frühjahr 2027", quelle: "README zur Vorlesung" },
         { label: "Für WiPäd", wert: "benotet, Anmeldung für 1. oder 2. Termin möglich", quelle: "Folien 01 Einführung" },

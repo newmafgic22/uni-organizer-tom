@@ -13,7 +13,7 @@ import { steckbriefFuer } from "@/lib/steckbrief";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { SimEinladen } from "@/components/SimEinladen";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
-import { GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, gvwlKarten, istGvwl } from "@/lib/gvwlProbeklausuren";
+import { FEST_THEMA, festeKarten, festesFach } from "@/lib/festeKlausuren";
 
 export const dynamic = "force-dynamic";
 
@@ -62,12 +62,12 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
     auswahl = probeAuswahl(themen, `${echt} Minuten. ${k.klausur_info ?? ""}`, kurz ? Math.ceil(n / 2) : n).karten;
     minuten = kurz ? Math.ceil(echt / 2) : echt;
   }
-  // GVWL: feste Probeklausuren im echten Format (11 MC 1 aus 4 + 4 Zahl-Aufgaben je Teil), keine offenen Fragen
-  const gvwl = istGvwl(k.name);
-  const gvwlNr = gvwl ? Number(runde?.karten[0]?.t.match(/^gvwl:(\d)$/)?.[1] ?? sp.nr) || 1 : 0;
-  if (gvwl) minuten = runde?.minuten ?? GVWL_MINUTEN;
-  const karten: Karte[] = gvwl
-    ? kartenHtml(gvwlKarten(gvwlNr, k.id).map((x) => ({ ...x, themaId: `gvwl:${gvwlNr}` })))
+  // Fächer mit festen Probeklausuren im echten Format (z. B. GVWL, Bildungspsychologie): dieselben Klausuren wie in der Probeklausur
+  const fest = festesFach(k.name);
+  const festNr = fest ? Number(runde?.karten[0]?.t.match(FEST_THEMA)?.[2] ?? sp.nr) || 1 : 0;
+  if (fest) minuten = runde?.minuten ?? fest.minuten;
+  const karten: Karte[] = fest
+    ? kartenHtml(festeKarten(fest, festNr, k.id).map((x) => ({ ...x, themaId: `${fest.kuerzel}:${festNr}` })))
     : kartenHtml(auswahl.map((x) => ({ ...x.frage, themaId: x.themaId, nr: x.nr, thema: x.thema, kursId: k.id, art: "katalog" as const })));
   const mitglieder = await ladeMitglieder(supabase, user.id);
 
@@ -79,14 +79,14 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
         <div>
           <h1 className="seitentitel">Prüfungs-Simulation</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {fach} · {runde ? "gemeinsam" : gvwl ? `Probeklausur ${gvwlNr} im echten Format, ${GVWL_MINUTEN} Minuten` : kurz ? "halbe Klausur" : "so lang wie die echte Klausur"}
+            {fach} · {runde ? "gemeinsam" : fest ? `Probeklausur ${festNr} im echten Format, ${fest.minuten} Minuten` : kurz ? "halbe Klausur" : "so lang wie die echte Klausur"}
           </p>
         </div>
         {!runde && (
           <div className="flex flex-wrap gap-2 text-sm">
-            {gvwl ? (
-              GVWL_PROBEKLAUSUREN.map((x) => (
-                <a key={x.nr} href={`/lernen/simulation?kurs=${k.id}&nr=${x.nr}`} className={`chip !px-3 !py-1.5 ${x.nr === gvwlNr ? "!bg-accent-600 !text-white" : ""}`}>
+            {fest ? (
+              fest.klausuren.map((x) => (
+                <a key={x.nr} href={`/lernen/simulation?kurs=${k.id}&nr=${x.nr}`} className={`chip !px-3 !py-1.5 ${x.nr === festNr ? "!bg-accent-600 !text-white" : ""}`}>
                   {x.titel}
                 </a>
               ))
@@ -100,7 +100,7 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
                 </a>
               </>
             )}
-            {mitglieder.length > 1 && <SimEinladen kursId={k.id} anzahl={karten.length} minuten={minuten} nr={gvwl ? gvwlNr : undefined} />}
+            {mitglieder.length > 1 && <SimEinladen kursId={k.id} anzahl={karten.length} minuten={minuten} nr={fest ? festNr : undefined} />}
           </div>
         )}
         {karten.length ? (

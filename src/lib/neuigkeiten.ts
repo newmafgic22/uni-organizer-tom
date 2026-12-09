@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-09c",
+    datum: "2026-12-09",
+    titel: "Quantitative Methoden: Probeklausuren im echten Klausurformat",
+    punkte: [
+      "Für QM gibt es jetzt 5 feste Probeklausuren wie in den Altklausuren: 5 Aufgaben mit je 9 Punkten, zusammen 45 Punkte in 45 Minuten, alles ohne Taschenrechner lösbar.",
+      "Aufbau wie in der Klausur: Matrixrechnung, Lineare Algebra, Optimierung grafisch, Simplex und Anwendung der Optimierung.",
+      "Du rechnest auf Papier und trägst das Ergebnis ein, die App korrigiert. Nur die Zeichnung und das Modell bewertest du selbst mit der Musterlösung.",
+      "Die Prüfungs-Simulation nutzt dieselben Klausuren, auch gemeinsam.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-09b",
     datum: "2026-12-09",
     titel: "Analysis: Probeklausuren im echten Klausurformat",

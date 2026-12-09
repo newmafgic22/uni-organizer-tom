@@ -3,6 +3,7 @@
 import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest } from "./gvwlProbeklausuren.ts";
 import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
 import { ANA_PROBEKLAUSUREN } from "./anaProbeklausuren.ts";
+import { QM_PROBEKLAUSUREN } from "./qmProbeklausuren.ts";
 
 export type FestesFach = {
   /** Kürzel für gemeinsame Runden: Karten werden als "<kuerzel>:<nr>" gespeichert */
@@ -42,6 +43,15 @@ const FAECHER: FestesFach[] = [
     bestehen: 50,
     klausuren: ANA_PROBEKLAUSUREN,
     format: "25 Multiple-Choice-Aufgaben quer durch alle Themen, je 4 Antworten, genau eine ist richtig. Jede Aufgabe 1 Punkt",
+  },
+  {
+    kuerzel: "qm",
+    passt: /quantitative/i,
+    minuten: 45,
+    bestehen: 50,
+    klausuren: QM_PROBEKLAUSUREN,
+    format:
+      "5 Aufgaben mit je 9 Punkten (Matrixrechnung, Lineare Algebra, Optimierung grafisch, Simplex, Anwendung), zusammen 45 Punkte. Ohne Taschenrechner, mit Stift und Papier rechnen. Meist trägst du nur das Ergebnis ein oder wählst eine Antwort. Zeichnung und Modell bewertest du selbst mit der Musterlösung",
   },
 ];
 

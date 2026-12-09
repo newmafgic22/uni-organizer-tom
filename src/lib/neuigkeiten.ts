@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-09b",
+    datum: "2026-12-09",
+    titel: "Analysis: Probeklausuren im echten Klausurformat",
+    punkte: [
+      "Für Analysis gibt es jetzt 5 feste Probeklausuren wie in den Altklausuren: 25 Multiple-Choice-Aufgaben quer durch alle Themen, je 4 Antworten, genau eine ist richtig, 90 Minuten.",
+      "Alle Aufgaben sind neu geschrieben und jede Rechnung ist nachgerechnet. Zu jeder Aufgabe gibt es den Rechenweg.",
+      "Die Prüfungs-Simulation nutzt dieselben Klausuren, auch gemeinsam.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-09a",
     datum: "2026-12-09",
     titel: "Bildungspsychologie: Probeklausuren im echten Klausurformat",

@@ -2,6 +2,7 @@
 // Probeklausur (/lernen/probeklausur) und Prüfungs-Simulation (/lernen/simulation) nutzen dieselben Klausuren.
 import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest } from "./gvwlProbeklausuren.ts";
 import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
+import { ANA_PROBEKLAUSUREN } from "./anaProbeklausuren.ts";
 
 export type FestesFach = {
   /** Kürzel für gemeinsame Runden: Karten werden als "<kuerzel>:<nr>" gespeichert */
@@ -33,6 +34,14 @@ const FAECHER: FestesFach[] = [
     klausuren: BP_PROBEKLAUSUREN,
     format:
       "30 Fragen, nach Themen sortiert. Jede Frage hat 5 Antworten, und es steht dabei, wie viele davon richtig sind. Jedes richtige Kreuz zählt 1 Punkt. Wer mehr ankreuzt, als richtig sind, bekommt für die Frage 0 Punkte. Minuspunkte gibt es nicht",
+  },
+  {
+    kuerzel: "ana",
+    passt: /analysis/i,
+    minuten: 90,
+    bestehen: 50,
+    klausuren: ANA_PROBEKLAUSUREN,
+    format: "25 Multiple-Choice-Aufgaben quer durch alle Themen, je 4 Antworten, genau eine ist richtig. Jede Aufgabe 1 Punkt",
   },
 ];
 

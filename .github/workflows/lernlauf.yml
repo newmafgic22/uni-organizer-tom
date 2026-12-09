@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       modus:
-        description: "alle, sofort oder stand (nur Überblick ins Protokoll)"
+        description: "alle, sofort, stand (nur Überblick ins Protokoll) oder export:<Fach> (Lernstoff ins Protokoll)"
         default: "alle"
 
 permissions:

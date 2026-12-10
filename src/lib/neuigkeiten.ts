@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-10a",
+    datum: "2026-12-10",
+    titel: "Probeklausuren: Bestehensgrenzen geprüft",
+    punkte: [
+      "QM: Laut Deckblatt der Klausuren 2024 bestehst du sicher ab 22,5 von 45 Punkten (50 %), höchstens 30 % fallen durch. Steht jetzt auch in den Kurs-Fakten.",
+      "Bildungspsychologie: Bestehen ab der Hälfte der Punkte ist bestätigt. Wie viele Fragen die echte Klausur hat, steht nirgends, die Probeklausuren bleiben bei 30 Fragen.",
+      "Analysis: Eine Bestehensgrenze steht in keiner Altklausur, die Probeklausuren rechnen weiter mit 50 %.",
+    ],
+    link: { href: "/lernen/fakten", label: "Zu den Kurs-Fakten" },
+  },
+  {
     id: "2026-12-09c",
     datum: "2026-12-09",
     titel: "Quantitative Methoden: Probeklausuren im echten Klausurformat",

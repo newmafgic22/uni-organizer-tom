@@ -124,6 +124,7 @@ const STECKBRIEFE: { passt: RegExp; s: Steckbrief }[] = [
       portal2: /Quantitative Methoden/i,
       klausur: [
         { label: "Punkte", wert: "45 Punkte in 45 Minuten, also etwa 1 Punkt pro Minute", quelle: "QM Orga Slides 2026" },
+        { label: "Bestehen", wert: "sicher bestanden ab 22,5 Punkten (50 %), höchstens 30 % fallen durch (Altklausuren 2024)", quelle: "Deckblatt QM-Klausur 2024" },
         { label: "Hilfsmittel", wert: "Cheat Sheet: 2 Einzelseiten oder 1 Doppelseite. Kein Taschenrechner", quelle: "QM Orga Slides 2026" },
         { label: "Bonus", wert: "keine Bonuspunkte", quelle: "QM Orga Slides 2026" },
         { label: "Zweittermin", wert: "08.02.2027 (Einsicht Ersttermin 15.01.2027)", quelle: "QM Orga Slides 2026" },

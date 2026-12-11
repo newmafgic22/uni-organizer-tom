@@ -12,6 +12,7 @@ import { altklausurTermine } from "@/lib/altklausur";
 import { markdown } from "@/lib/markdown";
 import { schoenerTitel } from "@/lib/lernen";
 import { tagKey, tagStart } from "@/lib/zeit";
+import { FEST_THEMA } from "@/lib/festeKlausuren";
 import { FUND_CHANCE, SELTENHEIT, comboBonus, comboMulti, comboSerie, fundZiehen, sammelFachVon, type SammelItem } from "@/lib/sammeln";
 
 type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
@@ -116,7 +117,29 @@ export async function antwortSpeichern(themaId: string, art: "katalog" | "aufgab
   // Spiel-Extras dürfen das Speichern nie kaputt machen
   const [combo, fund] = await Promise.all([
     comboPruefen(supabase, user.id, bewertung).catch(() => null),
-    bewertung === "richtig" ? fundPruefen(supabase, user.id, themaId).catch(() => null) : null,
+    bewertung === "richtig" ? fundPruefen(supabase, user.id, { themaId }).catch(() => null) : null,
+  ]);
+  return { ok: true, ...(combo ?? {}), fund };
+}
+
+/**
+ * Antwort in einer festen Probeklausur (z. B. „gvwl:3“, Aufgabe 7). Zählt wie eine normale Frage:
+ * Tagesziel und Glücksrad, Serie, XP, Rangliste und Abzeichen (über karten_antworten), Combo und Sammel-Funde.
+ */
+export async function probeAntwortSpeichern(klausur: string, nr: number, kursId: string | null, bewertung: string): Promise<AntwortErgebnis> {
+  const { supabase, user } = await requireUser();
+  const aufgabe = Math.round(Number(nr));
+  if (!user || !FEST_THEMA.test(klausur) || !Number.isInteger(aufgabe) || aufgabe < 0 || aufgabe > 99 || !["richtig", "teilweise", "falsch"].includes(bewertung)) return { ok: false };
+  const { error } = await supabase
+    .from("karten_antworten")
+    .insert({ user_id: user.id, quelle: "probe", schluessel: `probe:${klausur}:${aufgabe}`, course_id: kursId || null, bewertung });
+  if (error) {
+    console.error("Probeklausur-Antwort nicht gespeichert:", error.message);
+    return { ok: false };
+  }
+  const [combo, fund] = await Promise.all([
+    comboPruefen(supabase, user.id, bewertung).catch(() => null),
+    bewertung === "richtig" && kursId ? fundPruefen(supabase, user.id, { kursId }).catch(() => null) : null,
   ]);
   return { ok: true, ...(combo ?? {}), fund };
 }
@@ -125,14 +148,14 @@ export async function antwortSpeichern(themaId: string, art: "katalog" | "aufgab
 async function comboPruefen(supabase: Db, userId: string, bewertung: string) {
   if (bewertung !== "richtig") return { combo: 0, multi: 1, bonus: 0 };
   const heute = tagKey(new Date());
-  const { data } = await supabase
-    .from("antworten")
-    .select("bewertung")
-    .eq("user_id", userId)
-    .gte("created_at", tagStart(heute).toISOString())
-    .order("created_at", { ascending: false })
-    .limit(60);
-  const serie = comboSerie((data ?? []).map((x) => x.bewertung as string));
+  const ab = tagStart(heute).toISOString();
+  // normale Fragen und Probeklausur-Aufgaben zählen gemeinsam, neueste zuerst
+  const [{ data }, { data: probe }] = await Promise.all([
+    supabase.from("antworten").select("bewertung, created_at").eq("user_id", userId).gte("created_at", ab).order("created_at", { ascending: false }).limit(60),
+    supabase.from("karten_antworten").select("bewertung, created_at").eq("user_id", userId).eq("quelle", "probe").gte("created_at", ab).order("created_at", { ascending: false }).limit(60),
+  ]);
+  const alle = [...(data ?? []), ...(probe ?? [])].sort((a, b) => Date.parse(b.created_at as string) - Date.parse(a.created_at as string));
+  const serie = comboSerie(alle.map((x) => x.bewertung as string));
   const bonus = comboBonus(serie);
   if (bonus > 0) {
     const schluessel = `combo:${heute}`;
@@ -148,10 +171,16 @@ async function comboPruefen(supabase: Db, userId: string, bewertung: string) {
 }
 
 /** Sammel-Item finden (4 % je richtige Antwort, passend zum Fach). Doppelte geben Münzen. */
-async function fundPruefen(supabase: Db, userId: string, themaId: string) {
+async function fundPruefen(supabase: Db, userId: string, wo: { themaId: string } | { kursId: string }) {
   if (Math.random() >= FUND_CHANCE) return null;
-  const { data: t } = await supabase.from("lernthemen").select("courses(name)").eq("id", themaId).maybeSingle();
-  const kurs = (t as unknown as { courses: { name: string } | null } | null)?.courses?.name ?? "";
+  let kurs = "";
+  if ("themaId" in wo) {
+    const { data: t } = await supabase.from("lernthemen").select("courses(name)").eq("id", wo.themaId).maybeSingle();
+    kurs = (t as unknown as { courses: { name: string } | null } | null)?.courses?.name ?? "";
+  } else {
+    const { data: c } = await supabase.from("courses").select("name").eq("id", wo.kursId).maybeSingle();
+    kurs = c?.name ?? "";
+  }
   const fach = sammelFachVon(kurs);
   if (!fach) return null;
   const item = fundZiehen(fach.key, Math.random(), Math.random());

@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-11b",
+    datum: "2026-12-11",
+    titel: "Probeklausuren zählen mit, Formeln nach Klausur-Häufigkeit, Suche im Fach",
+    punkte: [
+      "Aufgaben aus den Probeklausuren zählen jetzt wie normale Fragen: fürs Tagesziel und Glücksrad, die Serie, XP, Combo, Sammel-Funde und die Rangliste, auch in der Prüfungs-Simulation. Altklausur-Fragen zählen wie bisher.",
+      "Formelsammlung: Suche wie im Glossar und die Sortierung „Am häufigsten in Altklausuren“. Bei jeder Formel steht, wie oft sie im Schnitt pro Altklausur gebraucht wurde (nur echte Altklausuren, ohne Übungsblätter).",
+      "Auf jeder Fach-Seite gibt es eine Suche über alles: Skript, Fragen, Altklausuren, Probeklausuren, Formeln, Fachbegriffe, Karteikarten und Original-Dateien.",
+    ],
+    link: { href: "/lernen/formeln?sort=klausur", label: "Zur Formelsammlung" },
+  },
+  {
     id: "2026-12-11a",
     datum: "2026-12-11",
     titel: "VWL: Phillips-Kurve nur bis Folie 22",

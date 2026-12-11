@@ -226,6 +226,7 @@ const KAPITEL: [RegExp, string][] = [
   [/^Open\s?Econ\b/, "Offene Volkswirtschaft"],
   [/^ASAD/, "AS-AD-Modell"],
   [/^Stabilisier\w*/, "Stabilisierungspolitik"],
+  [/^Phillips\s?Curve/i, "Phillips-Kurve"],
 ];
 
 /** Nummer des Themas in Kurzform: "VL 03 (Teil 1)", "Kapitel 23", "Foliensatz 0", "Übung 02", "Modul 4", "Woche 3", "07" */
@@ -285,7 +286,7 @@ export function schoenerTitel(titel: string, zusammenfassung?: string | null): s
       .replace(/^\d{1,2}\s+/, "")
       .replace(/^Lec\s?\d+\s*/i, "")
       .replace(/\(Teil\s*\d+\)\s*/i, "")
-      .replace(/\s*Komplett\b|\s*\bUP\b/g, "")
+      .replace(/\s*Komplett\b|\s*\bUP\b|(?<=[a-z])UP\b/g, "")
       .replace(/\s*Analysis(?:\s?(?:NEU|BWL))?\s?\d{2}$/i, "")
       .replace(/^\s*[-–]\s*/, "")
       .trim();

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { antwortSpeichern, lernzeitPlus } from "@/app/lernen/actions";
+import { antwortSpeichern, lernzeitPlus, probeAntwortSpeichern } from "@/app/lernen/actions";
 import { StelleKnopf, MeldenKnopf, ErklaerKnopf } from "@/components/FrageWerkzeuge";
 import { ausstehendSenden, merkeAusstehend } from "@/lib/offline";
 import { Ring } from "@/components/Ring";
@@ -44,6 +44,8 @@ export type Karte = {
   kreuze?: boolean;
   /** Punkte der Aufgabe in festen Klausuren (sonst 1) */
   punkte?: number;
+  /** Aufgabe einer festen Probeklausur ("gvwl:3"): zählt wie eine normale Frage, ohne Lernthema */
+  festKlausur?: string;
 };
 
 const AFB = ["", "AFB I", "AFB II", "AFB III"];
@@ -208,6 +210,12 @@ export function Abfrage({
             merkeAusstehend({ themaId: tid, art, nr: k.nr, afb: k.afb, bewertung: b });
             setOffline((n) => n + 1);
           });
+      else if (k.festKlausur)
+        probeAntwortSpeichern(k.festKlausur, k.nr, kurs ?? null, b)
+          .then((r) => {
+            if (r?.ok) window.dispatchEvent(new CustomEvent("spiel-antwort", { detail: r }));
+          })
+          .catch(() => {});
       setOffen(false);
       setGewaehlt([]);
       setSchritt(0);

@@ -52,9 +52,10 @@ const STECKBRIEFE: { passt: RegExp; s: Steckbrief }[] = [
         { label: "Format", wert: "Papier-Klausur in Präsenz, Lösungen in einen Lösungsbogen übertragen (2024 und 2025 war sie noch am Laptop)", quelle: "GVWL Vorlesung 01" },
         { label: "Hilfsmittel", wert: "Schreibmittel und ein nicht-programmierbarer Taschenrechner (Stand Altklausur 2024, für 2026 nicht extra bestätigt)", quelle: "Klausur GVWL 2024 Musterlösung" },
         { label: "Klausurrelevant", wert: "Vorlesung und Übungen. Das Lehrbuch (Mankiw/Taylor) weicht teils ab", quelle: "GVWL Vorlesung 01" },
+        { label: "Nicht klausurrelevant", wert: "Kapitel 36 (Phillips-Kurve) ab Folie 23: disinflatorische Geldpolitik mit adaptiven und rationalen Erwartungen, Kosten der Disinflation. Relevant sind nur die Folien 1–22", quelle: "Vorlesung am 11.12.2026 (nur bis Folie 22 gekommen)" },
       ],
       kurs: [
-        { label: "Vorlesungen", wert: "11 Mikro-Vorlesungen (Dr. Alexander Donges) und 10 Makro-Kapitel (Steffen Habermalz, PhD)", quelle: "ILIAS-Ordner Vorlesungsfolien" },
+        { label: "Vorlesungen", wert: "11 Mikro-Vorlesungen (Dr. Alexander Donges) und 11 Makro-Kapitel plus Einführung (Steffen Habermalz, PhD)", quelle: "ILIAS-Ordner Vorlesungsfolien" },
         { label: "Altklausuren", wert: "gleiches Format wie die Herbst-Klausuren 2014 bis 2025", quelle: "GVWL Vorlesung 01" },
       ],
     },

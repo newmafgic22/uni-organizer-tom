@@ -66,7 +66,8 @@ export const FEST_THEMA = /^(gvwl|bp|ana|qm):(\d+)$/;
 /** Aufgaben einer festen Klausur als Karten (für Probeklausur und Prüfungs-Simulation) */
 export function festeKarten(fach: FestesFach, nr: number, kursId: string) {
   return festeKlausur(fach, nr).aufgaben.map((a, i) => {
-    const basis = { frage: a.f, antwort: a.e, afb: 0, thema: a.t, quelle: `Aufgabe ${i + 1}`, kursId, nr: i };
+    // festKlausur: Antworten zählen wie normale Fragen (Tagesziel, Glücksrad, XP …), gespeichert als "probe:<kuerzel>:<nr>:<aufgabe>"
+    const basis = { frage: a.f, antwort: a.e, afb: 0, thema: a.t, quelle: `Aufgabe ${i + 1}`, kursId, nr: i, festKlausur: `${fach.kuerzel}:${nr}` };
     if (a.o && Array.isArray(a.r)) {
       // Kreuz-Aufgabe: Zahl der richtigen Antworten ist bekannt, jedes richtige Kreuz 1 Punkt
       const r = a.r;

@@ -9,7 +9,7 @@ type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
 export type BoxStatus = { fragen: number; ziel: number; offen: boolean; gewinn: { feld: number; text: string } | null };
 
-/** Fragen heute (Abfrage + Karteikarten) gegen das Tagesziel, und ob die Box heute schon geöffnet wurde */
+/** Fragen heute (Abfrage, Altklausuren, Karteikarten und Probeklausuren) gegen das Tagesziel, und ob die Box heute schon geöffnet wurde */
 async function status(supabase: Db, userId: string): Promise<BoxStatus> {
   const heute = tagKey(new Date());
   const ab = tagStart(heute).toISOString();

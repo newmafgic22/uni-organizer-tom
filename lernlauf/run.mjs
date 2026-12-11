@@ -34,6 +34,7 @@ const PROMPT_GLIEDERUNG = readFileSync(new URL("./prompt-gliederung.md", import.
 const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.url), "utf8");
 const PROMPT_FORMELN = readFileSync(new URL("./prompt-formeln.md", import.meta.url), "utf8");
 const PROMPT_SPICKZETTEL = readFileSync(new URL("./prompt-spickzettel.md", import.meta.url), "utf8");
+const PROMPT_HAEUFIGKEIT = readFileSync(new URL("./prompt-haeufigkeit.md", import.meta.url), "utf8");
 const PROMPT_KARTEN = readFileSync(new URL("./prompt-karten.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN = readFileSync(new URL("./prompt-grafiken.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN_PRUEFEN = readFileSync(new URL("./prompt-grafiken-pruefen.md", import.meta.url), "utf8");
@@ -101,6 +102,22 @@ function sammeldateiZerlegen(dir, datei, { marke, alle }) {
     return zeilen;
   } catch {
     return null;
+  }
+}
+
+/** folien.pdf auf die Seiten 1 bis bis kürzen (für Stoffgrenzen). false, wenn das nicht geklappt hat. */
+function folienKuerzen(dir, bis) {
+  const quelle = join(dir, "folien.pdf");
+  const teile = join(dir, "kurz");
+  mkdirSync(teile, { recursive: true });
+  try {
+    if (spawnSync("pdfseparate", ["-f", "1", "-l", String(bis), quelle, join(teile, "seite-%d.pdf")]).status !== 0) return false;
+    const seiten = Array.from({ length: bis }, (_, i) => join(teile, `seite-${i + 1}.pdf`)).filter((d) => existsSync(d));
+    if (!seiten.length || spawnSync("pdfunite", [...seiten, quelle]).status !== 0) return false;
+    console.log(`  Folien auf 1–${bis} gekürzt (Stoffgrenze)`);
+    return true;
+  } finally {
+    rmSync(teile, { recursive: true, force: true });
   }
 }
 
@@ -223,6 +240,43 @@ while (!limitErreicht && formelRunden < 4 && Date.now() < ENDE) {
     if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
     const r = await app({ aktion: "formeln_ergebnis", id: fach.id, formeln: leseJson(join(dir, "formeln.json")) });
     console.log(`✓ ${r.formeln} Formeln`);
+  } catch (e) {
+    console.log("✗", e.message);
+  }
+}
+
+// Altklausur-Häufigkeit der Formeln: jede Formel den Aufgaben echter Altklausuren zuordnen (Sortierung „am häufigsten dran“)
+let haeufigRunden = 0;
+while (!limitErreicht && haeufigRunden < 4 && Date.now() < ENDE) {
+  let fach;
+  try {
+    ({ fach } = await app({ aktion: "haeufigkeit_holen" }));
+  } catch (e) {
+    console.log("App nicht erreichbar:", e.message);
+    break;
+  }
+  if (!fach) break;
+  haeufigRunden++;
+  console.log(`\n📊 Formel-Häufigkeit: ${fach.name} (${fach.formeln.length} Formeln, ${fach.klausuren.length} Altklausuren)`);
+  const dir = join(process.cwd(), "arbeit", `haeufigkeit-${fach.id}`);
+  mkdirSync(join(dir, "altklausuren"), { recursive: true });
+  writeFileSync(
+    join(dir, "formeln.md"),
+    fach.formeln.map((f) => `- \`${f.id}\` **${f.name}** (${f.gruppe}): $${f.formel}$${f.wann ? ` – ${f.wann}` : ""}`).join("\n"),
+  );
+  for (const k of fach.klausuren)
+    writeFileSync(join(dir, `altklausuren/${k.id}.md`), `# ${k.id}: ${k.titel}\n\n${k.aufgaben.map((a) => `## ${a.id}\n${a.text}`).join("\n\n")}`);
+  const c = claude(PROMPT_HAEUFIGKEIT.replaceAll("{{FACH}}", fach.name), dir, "zuordnung.json", "Read,Write,Edit", "80");
+  if (c.limit) {
+    console.log("Abo-Limit erreicht.");
+    if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, "limit=ja\n", { flag: "a" });
+    limitErreicht = true;
+    break;
+  }
+  try {
+    if (!c.ok) throw new Error("Claude-Fehler: " + c.out);
+    const r = await app({ aktion: "haeufigkeit_ergebnis", id: fach.id, basis: fach.basis, zuordnung: leseJson(join(dir, "zuordnung.json")) });
+    console.log(`✓ ${r.formeln} Formeln kamen in ${r.klausuren} Altklausuren vor`);
   } catch (e) {
     console.log("✗", e.message);
   }
@@ -384,6 +438,11 @@ async function grafiken(vorThemen) {
       if (r?.ok) {
         writeFileSync(join(dir, "folien.pdf"), Buffer.from(await r.arrayBuffer()));
         folien = `- \`folien.pdf\`: die Originalfolien (${thema.dateiname}); mit dem Read-Tool lesbar, Seiten mit \`node grafik.mjs seite N\` als Bild`;
+        // Stoffgrenze: nur die klausurrelevanten Folien 1 bis bis_folie behalten
+        if (thema.bis_folie && !folienKuerzen(dir, thema.bis_folie)) {
+          rmSync(join(dir, "folien.pdf"), { force: true });
+          folien = "";
+        }
       }
     }
     const ersetzen = (p) =>

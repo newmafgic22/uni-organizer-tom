@@ -13,15 +13,38 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-11a",
+    id: "2026-12-11c",
     datum: "2026-12-11",
     titel: "VWL: 5 weitere Probeklausuren",
     punkte: [
       "Für Grundlagen der VWL gibt es jetzt 10 statt 5 feste Probeklausuren. Probeklausur 6 bis 10 haben dasselbe Format wie die echte Klausur: 15 Mikro, dann 15 Makro, 120 Minuten.",
       "Alle Fragen sind neu, mit anderen Unterthemen und anderen Zahlen als in Probeklausur 1 bis 5, zum Beispiel Barwert, Verdrängungseffekt, Zwillingsdefizit, Klubgüter und versunkene Kosten.",
       "Die neuen Klausuren gibt es auch in der Prüfungs-Simulation, allein oder zu zweit.",
+      "Zur Phillips-Kurve kommt nur der klausurrelevante Teil bis Folie 22 vor, nichts zu den Kosten der Disinflation.",
     ],
     link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
+    id: "2026-12-11b",
+    datum: "2026-12-11",
+    titel: "Probeklausuren zählen mit, Formeln nach Klausur-Häufigkeit, Suche im Fach",
+    punkte: [
+      "Aufgaben aus den Probeklausuren zählen jetzt wie normale Fragen: fürs Tagesziel und Glücksrad, die Serie, XP, Combo, Sammel-Funde und die Rangliste, auch in der Prüfungs-Simulation. Altklausur-Fragen zählen wie bisher.",
+      "Formelsammlung: Suche wie im Glossar und die Sortierung „Am häufigsten in Altklausuren“. Bei jeder Formel steht, wie oft sie im Schnitt pro Altklausur gebraucht wurde (nur echte Altklausuren, ohne Übungsblätter).",
+      "Auf jeder Fach-Seite gibt es eine Suche über alles: Skript, Fragen, Altklausuren, Probeklausuren, Formeln, Fachbegriffe, Karteikarten und Original-Dateien.",
+    ],
+    link: { href: "/lernen/formeln?sort=klausur", label: "Zur Formelsammlung" },
+  },
+  {
+    id: "2026-12-11a",
+    datum: "2026-12-11",
+    titel: "VWL: Phillips-Kurve nur bis Folie 22",
+    punkte: [
+      "In der Vorlesung zu Kapitel 36 (Phillips-Kurve) sind wir nur bis Folie 22 gekommen. Der Rest (Disinflation mit adaptiven und rationalen Erwartungen, Kosten der Disinflation) ist nicht klausurrelevant.",
+      "Zusammenfassung, Fragen und Karteikarten zu Kapitel 36 werden gerade nur aus den Folien 1–22 neu erstellt. Bis das fertig ist, fehlt das Kapitel kurz.",
+      "In Probeklausur 5 ist die Frage zur Disinflation durch eine Frage zum Okunschen Gesetz ersetzt.",
+    ],
+    link: { href: "/lernen/fakten", label: "Zu den Kurs-Fakten" },
   },
   {
     id: "2026-12-10a",

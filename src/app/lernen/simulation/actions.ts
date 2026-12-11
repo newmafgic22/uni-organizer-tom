@@ -47,9 +47,15 @@ export async function simulationSpeichern(p: { kursId: string; rundeId?: string 
     console.error("Simulation nicht gespeichert:", error.message);
     return { ok: false as const };
   }
-  // feste Probeklausuren haben kein Lernthema: zählen nur für die Simulation, nicht für den Lernfortschritt
   const mitThema = details.filter((d) => d.t && !FEST_THEMA.test(d.t));
   if (mitThema.length) await supabase.from("antworten").insert(mitThema.map((d) => ({ user_id: user.id, thema_id: d.t, art: d.art, nr: d.n, afb: d.afb, bewertung: d.b })));
+  // feste Probeklausuren haben kein Lernthema: zählen trotzdem wie normale Fragen (Tagesziel, Glücksrad, XP, Rangliste)
+  const fest = details.filter((d) => FEST_THEMA.test(d.t) && d.n >= 0 && d.n <= 99);
+  if (fest.length)
+    await supabase
+      .from("karten_antworten")
+      .insert(fest.map((d) => ({ user_id: user.id, quelle: "probe", schluessel: `probe:${d.t}:${d.n}`, course_id: p.kursId || null, bewertung: d.b })))
+      .then(({ error }) => error && console.error("Probeklausur-Antworten nicht gespeichert:", error.message));
   const xp = simXp(e.prozent);
   await supabase.from("spiel_ereignisse").insert({
     user_id: user.id,

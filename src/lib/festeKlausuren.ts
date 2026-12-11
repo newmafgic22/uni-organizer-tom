@@ -1,4 +1,4 @@
-// Feste Probeklausuren im Format der echten Klausur, je Fach fünf Stück.
+// Feste Probeklausuren im Format der echten Klausur (GVWL zehn, die anderen Fächer je fünf).
 // Probeklausur (/lernen/probeklausur) und Prüfungs-Simulation (/lernen/simulation) nutzen dieselben Klausuren.
 import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest } from "./gvwlProbeklausuren.ts";
 import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
@@ -61,7 +61,7 @@ export const festesFach = (kursName: string | null | undefined) => FAECHER.find(
 export const festeKlausur = (fach: FestesFach, nr: number) => fach.klausuren.find((k) => k.nr === nr) ?? fach.klausuren[0];
 
 /** Themen-Kennung einer festen Klausur in Simulationen und gemeinsamen Runden: "gvwl:3", "bp:1" */
-export const FEST_THEMA = /^(gvwl|bp|ana|qm):(\d)$/;
+export const FEST_THEMA = /^(gvwl|bp|ana|qm):(\d+)$/;
 
 /** Aufgaben einer festen Klausur als Karten (für Probeklausur und Prüfungs-Simulation) */
 export function festeKarten(fach: FestesFach, nr: number, kursId: string) {

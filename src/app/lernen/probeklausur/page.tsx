@@ -66,7 +66,7 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
   );
 }
 
-/** Fünf feste Probeklausuren im echten Format des Fachs (Aufbau, Dauer und Bestehensgrenze wie in der Klausur). */
+/** Feste Probeklausuren im echten Format des Fachs (Aufbau, Dauer und Bestehensgrenze wie in der Klausur). */
 function FesteProbeklausur({ fach, kursId, name, nr }: { fach: FestesFach; kursId: string; name: string; nr: number }) {
   const klausur = festeKlausur(fach, nr);
   const liste: Karte[] = kartenHtml(festeKarten(fach, klausur.nr, kursId));

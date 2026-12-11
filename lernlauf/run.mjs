@@ -104,6 +104,22 @@ function sammeldateiZerlegen(dir, datei, { marke, alle }) {
   }
 }
 
+/** folien.pdf auf die Seiten 1 bis bis kürzen (für Stoffgrenzen). false, wenn das nicht geklappt hat. */
+function folienKuerzen(dir, bis) {
+  const quelle = join(dir, "folien.pdf");
+  const teile = join(dir, "kurz");
+  mkdirSync(teile, { recursive: true });
+  try {
+    if (spawnSync("pdfseparate", ["-f", "1", "-l", String(bis), quelle, join(teile, "seite-%d.pdf")]).status !== 0) return false;
+    const seiten = Array.from({ length: bis }, (_, i) => join(teile, `seite-${i + 1}.pdf`)).filter((d) => existsSync(d));
+    if (!seiten.length || spawnSync("pdfunite", [...seiten, quelle]).status !== 0) return false;
+    console.log(`  Folien auf 1–${bis} gekürzt (Stoffgrenze)`);
+    return true;
+  } finally {
+    rmSync(teile, { recursive: true, force: true });
+  }
+}
+
 function leseJson(datei) {
   let t = readFileSync(datei, "utf8").trim();
   t = t.replace(/^```(?:json)?\s*|\s*```$/g, "");
@@ -384,6 +400,11 @@ async function grafiken(vorThemen) {
       if (r?.ok) {
         writeFileSync(join(dir, "folien.pdf"), Buffer.from(await r.arrayBuffer()));
         folien = `- \`folien.pdf\`: die Originalfolien (${thema.dateiname}); mit dem Read-Tool lesbar, Seiten mit \`node grafik.mjs seite N\` als Bild`;
+        // Stoffgrenze: nur die klausurrelevanten Folien 1 bis bis_folie behalten
+        if (thema.bis_folie && !folienKuerzen(dir, thema.bis_folie)) {
+          rmSync(join(dir, "folien.pdf"), { force: true });
+          folien = "";
+        }
       }
     }
     const ersetzen = (p) =>

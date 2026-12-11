@@ -12,6 +12,7 @@ import { pruefeKiKarten } from "@/lib/karteikarten";
 import { hatFormeln, pruefeFormeln } from "@/lib/formeln";
 import { hatSpickzettel, MAX_ZEICHEN, pruefeSpickzettel, spickRegel, zeichen } from "@/lib/spickzettel";
 import { steckbriefFuer } from "@/lib/steckbrief";
+import { klausurInfoMitGrenze, STOFFGRENZEN, stoffgrenzeFuer, textBisGrenze } from "@/lib/stoffgrenze";
 import { leseGrafik, ohneGrafiken, pruefeGrafik } from "@/lib/grafik";
 import { handoutPasst, istFolienDatei, istLernmodul, anzeigeName, schoenerTitel, autorJahr, istHauptdatei, klausurFuer, pruefeListe, vorlesungsNr, wirdZitiert, type Aufgabe, type KatalogFrage } from "@/lib/lernen";
 
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
     .lt("gestartet_at", new Date(Date.now() - 6 * 3600_000).toISOString());
 
   if (body?.aktion === "anzahl") {
+    await stoffgrenzenAnwenden(db).catch(() => {});
     await klausurTermineAktualisieren(db).catch(() => {});
     await handoutAuffrischen(db).catch(() => {});
     await uebungsblaetterPflegen(db).catch(() => {});
@@ -193,9 +195,10 @@ export async function POST(req: NextRequest) {
         art: "vorlesung",
         titel: t.titel,
         kurs: c?.name ?? "",
-        klausur_info: c?.klausur_info ?? "",
+        // nicht klausurrelevante Folien (Stoffgrenze) bekommt der Lernlauf gar nicht erst zu sehen
+        klausur_info: klausurInfoMitGrenze(c?.klausur_info, m?.dateiname),
         dateiname: m?.dateiname,
-        text: m?.inhalt ?? "",
+        text: textBisGrenze(m?.dateiname, m?.inhalt ?? ""),
         zusatz,
       });
     }
@@ -495,13 +498,15 @@ export async function POST(req: NextRequest) {
         art: t.art,
         kurs: c?.name ?? "",
         fach: erstes.fach,
-        klausur_info: c?.klausur_info ?? "",
+        klausur_info: klausurInfoMitGrenze(c?.klausur_info, m?.dateiname),
         zusammenfassung: t.zusammenfassung ?? "",
         katalog: t.katalog ?? [],
         aufgaben: t.aufgaben ?? [],
-        text: m?.inhalt ?? "",
+        text: textBisGrenze(m?.dateiname, m?.inhalt ?? ""),
         dateiname: m?.dateiname ?? "",
         pdf_url,
+        // Lernlauf schneidet die Folien-PDF dann auf die Seiten 1 bis bis_folie zu
+        bis_folie: stoffgrenzeFuer(m?.dateiname)?.bisFolie ?? null,
         begriffe,
       },
     });
@@ -870,7 +875,7 @@ async function zusatzMaterial(
     if (x.hat_text) {
       if (platz < 2000) continue;
       const { data } = await db.from("materials").select("inhalt").eq("id", x.id).single();
-      const text = (data?.inhalt ?? "").slice(0, Math.min(platz, 60_000));
+      const text = textBisGrenze(x.dateiname, data?.inhalt ?? "").slice(0, Math.min(platz, 60_000));
       platz -= text.length;
       ergebnis.push({ art: altklausur(x) ? "altklausur" : handout(x) ? "folien" : "literatur", dateiname: x.dateiname, text });
     } else if (pdfs < MAX_PDF && /\.pdf$/i.test(x.dateiname) && (x.groesse ?? 0) < 25_000_000) {
@@ -934,6 +939,23 @@ async function handoutAuffrischen(db: ReturnType<typeof createAdminClient>) {
       return (mats ?? []).some((m) => m.hat_text && handoutPasst(name, m) && new Date(m.updated_at).getTime() > new Date(t.fertig_at!).getTime());
     });
     if (alt.length) await db.from("lernthemen").update({ status: "wartet", versuche: 0, fehler: null }).in("id", alt.map((t) => t.id));
+  }
+}
+
+/**
+ * Stoffgrenzen (lib/stoffgrenze.ts): Themen, die vor dem Eintragen der Grenze fertig wurden, einmal neu erstellen lassen,
+ * vorgezogen (sofort), damit das Material nur kurz fehlt. Karteikarten und Grafiken entstehen danach aus der neuen Zusammenfassung neu.
+ */
+async function stoffgrenzenAnwenden(db: ReturnType<typeof createAdminClient>) {
+  for (const g of STOFFGRENZEN) {
+    const { data: mats } = await db.from("materials").select("id").ilike("dateiname", g.dateiLike).limit(50);
+    if (!mats?.length) continue;
+    await db
+      .from("lernthemen")
+      .update({ status: "wartet", sofort: true, versuche: 0, fehler: null, titel: g.titel, karten_at: null, grafik_at: null })
+      .in("material_id", mats.map((m) => m.id))
+      .eq("status", "fertig")
+      .lt("fertig_at", g.seit);
   }
 }
 

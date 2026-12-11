@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-11a",
+    datum: "2026-12-11",
+    titel: "VWL: Phillips-Kurve nur bis Folie 22",
+    punkte: [
+      "In der Vorlesung zu Kapitel 36 (Phillips-Kurve) sind wir nur bis Folie 22 gekommen. Der Rest (Disinflation mit adaptiven und rationalen Erwartungen, Kosten der Disinflation) ist nicht klausurrelevant.",
+      "Zusammenfassung, Fragen und Karteikarten zu Kapitel 36 werden gerade nur aus den Folien 1–22 neu erstellt. Bis das fertig ist, fehlt das Kapitel kurz.",
+      "In Probeklausur 5 ist die Frage zur Disinflation durch eine Frage zum Okunschen Gesetz ersetzt.",
+    ],
+    link: { href: "/lernen/fakten", label: "Zu den Kurs-Fakten" },
+  },
+  {
     id: "2026-12-10a",
     datum: "2026-12-10",
     titel: "Probeklausuren: Bestehensgrenzen geprüft",

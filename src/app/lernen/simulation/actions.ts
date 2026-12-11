@@ -6,8 +6,9 @@ import { probeAuswahl } from "@/lib/probeklausur";
 import type { KatalogFrage } from "@/lib/lernen";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { FEST_THEMA, festeKlausur, festesFach } from "@/lib/festeKlausuren";
+import { antwortSauber } from "@/lib/simVerlauf";
 
-export type SimDetail = { t: string; n: number; art: "katalog" | "aufgabe"; afb: number; b: SimBewertung; max: number; p?: number };
+export type SimDetail = { t: string; n: number; art: "katalog" | "aufgabe"; afb: number; b: SimBewertung; max: number; p?: number; a?: number[] | string; kf?: string };
 
 /** Ergebnis speichern: Simulation + Antworten (zählen für Fortschritt und Rangliste) + XP */
 export async function simulationSpeichern(p: { kursId: string; rundeId?: string | null; minuten: number; dauerSek: number; details: SimDetail[]; fach: string }) {
@@ -17,6 +18,7 @@ export async function simulationSpeichern(p: { kursId: string; rundeId?: string 
     // feste Klausuren: Aufgaben mit bis zu 9 Punkten, bei Kreuz-Aufgaben die genau erreichten Punkte
     const fest = FEST_THEMA.test(String(d.t));
     const max = Math.min(fest ? 9 : 3, Math.max(1, Math.round(d.max) || 1));
+    const a = antwortSauber(d.a);
     return {
     t: String(d.t),
     n: Math.round(d.n),
@@ -25,6 +27,9 @@ export async function simulationSpeichern(p: { kursId: string; rundeId?: string 
     b: (["richtig", "teilweise", "falsch"].includes(d.b) ? d.b : "falsch") as SimBewertung,
     max,
     ...(fest && typeof d.p === "number" && Number.isFinite(d.p) ? { p: Math.min(max, Math.max(0, Math.round(d.p))) } : {}),
+    // eigene Antwort und KI-Rückmeldung für den Verlauf (jeden Versuch später ansehen)
+    ...(a !== undefined ? { a } : {}),
+    ...(typeof d.kf === "string" && d.kf.trim() ? { kf: d.kf.trim().slice(0, 600) } : {}),
     };
   });
   const e = simErgebnis(details);

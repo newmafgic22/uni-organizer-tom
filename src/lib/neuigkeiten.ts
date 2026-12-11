@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-12a",
+    datum: "2026-12-12",
+    titel: "Prüfungs-Simulationen: Verlauf, Notenschnitt und Vergleich",
+    punkte: [
+      "Unter Lernen gibt es jetzt „Simulationen“: alle bisherigen Prüfungs-Simulationen mit Datum, Fach, Klausur, Punkten und Prognose-Note.",
+      "Jeden Versuch kannst du wieder öffnen: jede Frage mit deiner Antwort, der richtigen Lösung und was falsch war. Bei älteren Versuchen fehlen nur die angekreuzten Antworten, ab jetzt wird alles gespeichert.",
+      "Dazu der Notenschnitt der Prognose-Noten je Fach und gesamt, ein Diagramm mit dem Fortschritt je Fach und die Themen, bei denen die meisten Punkte verloren gehen.",
+      "Vergleich und Simulations-Duell: Schnitt und Fortschritt von euch beiden nebeneinander, gemeinsame Runden, und ihr könnt euch gegenseitig jeden Versuch ansehen.",
+    ],
+    link: { href: "/lernen/simulation/verlauf", label: "Zu den Simulationen" },
+  },
+  {
     id: "2026-12-11c",
     datum: "2026-12-11",
     titel: "VWL: 5 weitere Probeklausuren",

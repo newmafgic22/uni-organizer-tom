@@ -149,7 +149,7 @@ export function Simulation(p: {
     await Promise.all([arbeiter(), arbeiter()]);
   }
 
-  const details = karten.map((k, i) => ({ t: k.themaId ?? "", n: k.nr ?? i, art: k.art ?? ("katalog" as const), afb: k.afb, b: bewertung[i], max: maxPunkte(k), p: k.kreuze && k.optionen ? kreuzPunkte(k.optionen, gewaehlt[i] ?? []) : undefined }));
+  const details = karten.map((k, i) => ({ t: k.themaId ?? "", n: k.nr ?? i, art: k.art ?? ("katalog" as const), afb: k.afb, b: bewertung[i], max: maxPunkte(k), p: k.kreuze && k.optionen ? kreuzPunkte(k.optionen, gewaehlt[i] ?? []) : undefined, a: k.optionen ? (gewaehlt[i] ?? []) : texte[i], kf: kiText(ki[i]) }));
   const fehlend = details.filter((d) => !d.b).length;
 
   async function auswerten() {
@@ -508,12 +508,26 @@ export function Simulation(p: {
         <Link href={`/lernen/wiederholen?kurs=${p.kursId}`} className="knopf-2">
           Fehler wiederholen
         </Link>
+        <Link href="/lernen/simulation/verlauf" className="knopf-2">
+          Verlauf und Schnitt
+        </Link>
+        {runde && (
+          <Link href="/lernen/simulation/vergleich" className="knopf-2">
+            Vergleich
+          </Link>
+        )}
         <Link href="/lernen/noten" className="knopf-2">
           Notenrechner
         </Link>
       </div>
     </div>
   );
+}
+
+/** Rückmeldung der KI für den Verlauf (kurz) */
+function kiText(e: KiErgebnis | "laeuft" | "fehler" | undefined) {
+  if (!e || e === "laeuft" || e === "fehler") return undefined;
+  return [e.feedback, e.fehlt ? `Fehlt: ${e.fehlt}` : ""].filter(Boolean).join(" ").slice(0, 600) || undefined;
 }
 
 function Kopieren() {

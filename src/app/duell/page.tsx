@@ -102,6 +102,9 @@ export default async function DuellSeite() {
           <Link href="/profil" className="knopf-2 !py-1.5">
             <Avatar name={ich.name} farbe={farbe.get(ich.id)!} groesse={22} profil={profil(ich.id)} /> Mein Profil
           </Link>
+          <Link href="/lernen/simulation/vergleich" className="knopf-2 !py-1.5">
+            Simulations-Duell
+          </Link>
         </header>
 
         {/* Laufende Events */}

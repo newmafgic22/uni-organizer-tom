@@ -78,3 +78,13 @@ export function festeKarten(fach: FestesFach, nr: number, kursId: string) {
     return { ...basis, punkte: a.p };
   });
 }
+
+/** Feste Klausur zu einer Themen-Kennung ("gvwl:3") für Verlauf und Einzelansicht */
+export function festNachThema(t: string) {
+  const m = String(t).match(FEST_THEMA);
+  if (!m) return null;
+  const fach = FAECHER.find((f) => f.kuerzel === m[1]);
+  if (!fach) return null;
+  const klausur = fach.klausuren.find((k) => k.nr === Number(m[2]));
+  return klausur ? { fach, klausur } : null;
+}

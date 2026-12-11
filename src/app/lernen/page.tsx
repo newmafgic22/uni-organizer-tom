@@ -126,6 +126,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
             <Link href="/lernen/statistik" className="knopf-2">
               Lernzeit
             </Link>
+            <Link href="/lernen/simulation/verlauf" className="knopf-2">
+              Simulationen
+            </Link>
             {schwach > 0 && (
               <Link href="/lernen/wiederholen?schwach=1" className="knopf-2 !border-red-300 !text-red-600 dark:!border-red-500/40 dark:!text-red-400">
                 Schwächen üben ({schwach})

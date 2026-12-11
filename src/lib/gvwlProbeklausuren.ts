@@ -1529,16 +1529,12 @@ export const GVWL_PROBEKLAUSUREN: ProbeKlausurFest[] = [
         e: "Bei höheren Preisen braucht man mehr Geld für Transaktionen: die Geldnachfrage steigt, bei festem Geldangebot steigt der Zins, die Investitionen sinken. Das ist der Zinseffekt hinter der fallenden AD-Kurve.",
       },
       {
-        t: "Makro · Disinflation",
-        f: "Die Zentralbank senkt das Geldmengenwachstum, um die Inflation zu senken. Was gilt nach der Phillips-Kurven-Analyse?",
-        o: [
-          "Die Arbeitslosigkeit sinkt sofort.",
-          "Die Arbeitslosigkeit steigt kurzfristig; je glaubwürdiger die Zentralbank, desto geringer die Kosten.",
-          "Die Arbeitslosigkeit steigt dauerhaft.",
-          "Die Inflation steigt kurzfristig.",
-        ],
-        r: 1,
-        e: "Bei gegebenen Erwartungen bewegt sich die Wirtschaft entlang der kurzfristigen Phillips-Kurve: weniger Inflation, mehr Arbeitslosigkeit (Opferverhältnis). Passen sich die Erwartungen schnell an (glaubwürdige Politik, rationale Erwartungen), sinken die Kosten.",
+        // ersetzt „Disinflation“: Kapitel 36 ist nur bis Folie 22 klausurrelevant (Vorlesung 11.12.2026), Okun steht auf Folie 12
+        t: "Makro · Okunsches Gesetz",
+        f: "Die natürliche Arbeitslosenquote beträgt 5 %. Die Produktion liegt 4 % unter ihrem natürlichen Niveau. Welche Arbeitslosenquote ist nach dem Okunschen Gesetz (Faustregel aus der Vorlesung) zu erwarten?",
+        o: ["3 %", "5 %", "7 %", "9 %"],
+        r: 2,
+        e: "Faustregel aus der Vorlesung: Eine Outputlücke von etwa 2 % entspricht 1 Prozentpunkt Abweichung der Arbeitslosenquote von der natürlichen Quote. 4 % weniger Output bedeuten also 2 Prozentpunkte mehr Arbeitslosigkeit: 5 % + 2 % = 7 %.",
       },
       {
         t: "Makro · Wertschöpfung",

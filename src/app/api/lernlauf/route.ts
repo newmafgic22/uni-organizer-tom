@@ -9,7 +9,7 @@ import { kurz } from "@/lib/farben";
 import { themenAnlegen } from "@/lib/einreihen";
 import { einordnen, pruefeRoh, type Eintrag } from "@/lib/glossar";
 import { pruefeKiKarten } from "@/lib/karteikarten";
-import { hatFormeln, pruefeFormeln } from "@/lib/formeln";
+import { aufgabeId, formelId, hatFormeln, ohneZaehlung, pruefeFormeln, zaehlungUebernehmen, type Formelsammlung } from "@/lib/formeln";
 import { hatSpickzettel, MAX_ZEICHEN, pruefeSpickzettel, spickRegel, zeichen } from "@/lib/spickzettel";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { klausurInfoMitGrenze, STOFFGRENZEN, stoffgrenzeFuer, textBisGrenze } from "@/lib/stoffgrenze";
@@ -61,8 +61,9 @@ export async function POST(req: NextRequest) {
     const grafiken = await offeneGrafikThemen(db).then((x) => x.length).catch(() => 0);
     const karten = await offeneKartenThemen(db).then((x) => x.length).catch(() => 0);
     const formeln = await offeneFormeln(db).then((x) => x.length).catch(() => 0);
+    const haeufigkeit = await offeneZaehlungen(db).then((x) => x.length).catch(() => 0);
     const spickzettel = await offeneSpickzettel(db).then((x) => x.length).catch(() => 0);
-    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten + formeln + spickzettel, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten, formeln, spickzettel });
+    return NextResponse.json({ anzahl: (count ?? 0) + (meldungen ?? 0) + gliederungen + glossar + grafiken + karten + formeln + haeufigkeit + spickzettel, themen: count ?? 0, meldungen: meldungen ?? 0, gliederungen, glossar, grafiken, karten, formeln, haeufigkeit, spickzettel });
   }
 
   // Überblick für die Diagnose (im Protokoll des Lernlaufs): je Kurs alle Dateien und was daraus geworden ist
@@ -323,11 +324,48 @@ export async function POST(req: NextRequest) {
       const { data: k } = await db.from("courses").select("id, user_id").eq("id", id).single();
       if (!k) throw new Error("Fach nicht gefunden");
       const { data: ts } = await db.from("lernthemen").select("id").eq("user_id", k.user_id);
-      const f = pruefeFormeln(body.formeln, new Set((ts ?? []).map((t) => t.id as string)));
-      if (!f) throw new Error("Formelsammlung ungültig");
+      const neu = pruefeFormeln(body.formeln, new Set((ts ?? []).map((t) => t.id as string)));
+      if (!neu) throw new Error("Formelsammlung ungültig");
+      // Altklausur-Häufigkeit wird danach für die neue Sammlung frisch zugeordnet
+      const f = ohneZaehlung(neu);
       const { error } = await db.from("courses").update({ formeln: f, formeln_at: new Date().toISOString() }).eq("id", id);
       if (error) throw new Error(error.message);
       return NextResponse.json({ ok: true, formeln: f.gruppen.reduce((a, g) => a + g.formeln.length, 0) });
+    } catch (e) {
+      return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
+
+  if (body?.aktion === "haeufigkeit_holen") {
+    // eine aktuelle Formelsammlung, deren Formeln noch nicht den echten Altklausuren zugeordnet sind
+    const f = (await offeneZaehlungen(db).catch(() => []))[0];
+    if (!f) return NextResponse.json({ fach: null });
+    await db.from("courses").update({ formeln: { ...f.sammlung, zaehlung_versuch: new Date().toISOString() } }).eq("id", f.id);
+    const formeln = f.sammlung.gruppen.flatMap((g, gi) => g.formeln.map((x, fi) => ({ id: formelId(gi, fi), gruppe: g.titel, name: x.name, formel: x.formel, wann: x.wann ?? "" })));
+    const klausuren = f.klausuren.map((k, ki) => ({
+      id: aufgabeId(ki + 1, 1).split("-")[0],
+      titel: k.titel,
+      aufgaben: k.katalog.map((a, ai) => ({
+        id: aufgabeId(ki + 1, ai + 1),
+        text: `${a.quelle ? `(${a.quelle}) ` : ""}${a.frage}\n\n**Lösung:** ${a.antwort}${a.schritte?.length ? `\n${a.schritte.map((x, i) => `${i + 1}. ${x}`).join("\n")}` : ""}`,
+      })),
+    }));
+    return NextResponse.json({ fach: { id: f.id, name: f.name, formeln, klausuren, basis: { ids: f.klausuren.map((k) => k.id), aufgaben: f.klausuren.map((k) => k.katalog.length) } } });
+  }
+
+  if (body?.aktion === "haeufigkeit_ergebnis") {
+    try {
+      const id = String(body.id ?? "");
+      const offen = (await offeneZaehlungen(db, true)).find((x) => x.id === id);
+      if (!offen) throw new Error("Fach nicht (mehr) offen");
+      const ids = offen.klausuren.map((k) => k.id);
+      const basis = (body.basis ?? {}) as { ids?: unknown };
+      if (JSON.stringify(basis.ids) !== JSON.stringify(ids)) throw new Error("Altklausuren haben sich inzwischen geändert");
+      const neu = zaehlungUebernehmen(offen.sammlung, body.zuordnung, ids, offen.klausuren.map((k) => k.katalog.length));
+      const { error } = await db.from("courses").update({ formeln: neu }).eq("id", id);
+      if (error) throw new Error(error.message);
+      const gezaehlt = neu.gruppen.flatMap((g) => g.formeln).filter((x) => (x.alt?.a ?? 0) > 0).length;
+      return NextResponse.json({ ok: true, formeln: gezaehlt, klausuren: ids.length });
     } catch (e) {
       return NextResponse.json({ fehler: e instanceof Error ? e.message : String(e) }, { status: 400 });
     }
@@ -692,6 +730,41 @@ async function offeneFormeln(db: ReturnType<typeof createAdminClient>) {
     }
   }
   return out.sort((a, b) => a.klausur.localeCompare(b.klausur));
+}
+
+/**
+ * Formelsammlungen, deren Formeln noch nicht (oder für einen älteren Stand der Altklausuren) den echten Altklausuren zugeordnet sind.
+ * Nur wenn die Formelsammlung aktuell ist und keine Altklausur des Fachs mehr in Arbeit ist. Nach einem Versuch frühestens 6 Stunden später wieder.
+ * mitVersuch: auch Fächer mit laufendem Versuch (zum Annehmen des Ergebnisses).
+ */
+async function offeneZaehlungen(db: ReturnType<typeof createAdminClient>, mitVersuch = false) {
+  const { data: kurse, error } = await db.from("courses").select("id, user_id, name, formeln").not("formeln", "is", null);
+  if (error) throw new Error(error.message);
+  const offeneSammlungen = new Set((await offeneFormeln(db).catch(() => [])).map((f) => f.id));
+  const { data: alleKurse } = await db.from("courses").select("id, user_id, name");
+  const { data: themen } = await db.from("lernthemen").select("id, titel, course_id, status, art, klausur_am, fertig_at");
+  const grenze = Date.now() - 6 * 3600_000;
+  const out: { id: string; name: string; sammlung: Formelsammlung; klausuren: { id: string; titel: string; katalog: KatalogFrage[] }[] }[] = [];
+  for (const k of kurse ?? []) {
+    const sammlung = pruefeFormeln(k.formeln);
+    if (!sammlung || offeneSammlungen.has(k.id) || !hatFormeln(k.name)) continue;
+    if (!mitVersuch && sammlung.zaehlung_versuch && new Date(sammlung.zaehlung_versuch).getTime() > grenze) continue;
+    const ks = (alleKurse ?? []).filter((x) => x.user_id === k.user_id);
+    const ts = (themen ?? []).filter((t) => ks.some((x) => x.id === t.course_id));
+    const fach = faecherBauen(ks, ts.filter((t) => t.status === "fertig" && t.art !== "altklausur")).find((f) => f.kursIds.includes(k.id));
+    if (!fach) continue;
+    // nur echte Altklausuren zählen, Übungsblätter nicht
+    const alt = ts.filter((t) => fach.kursIds.includes(t.course_id) && t.art === "altklausur" && !istUebungsTitel(t.titel));
+    if (!alt.length || alt.some((t) => t.status === "wartet" || t.status === "laeuft")) continue;
+    const fertig = alt.filter((t) => t.status === "fertig").sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }) || a.id.localeCompare(b.id));
+    if (!fertig.length) continue;
+    const ids = fertig.map((t) => t.id);
+    if (sammlung.zaehlung && JSON.stringify(sammlung.zaehlung.ids) === JSON.stringify(ids)) continue;
+    const { data: kat } = await db.from("lernthemen").select("id, katalog").in("id", ids);
+    const katalog = new Map((kat ?? []).map((x) => [x.id as string, ((x.katalog ?? []) as KatalogFrage[]).slice(0, 80)]));
+    out.push({ id: k.id, name: fach.name, sammlung, klausuren: fertig.map((t) => ({ id: t.id, titel: t.titel, katalog: katalog.get(t.id) ?? [] })) });
+  }
+  return out;
 }
 
 /**

@@ -69,7 +69,7 @@ export const FAQ: { frage: string; antwort: string }[] = [
   { frage: "Wie logge ich mich ein?", antwort: "Auf der Login-Seite „Mit Passwort einloggen“ wählen, dann E-Mail und Passwort eingeben. Auf iPhone/iPad über Teilen → „Zum Home-Bildschirm“ wie eine App ablegen." },
   { frage: "Wo finde ich das Lernmaterial zu einer Vorlesung?", antwort: "Unter „Lernen“ beim Kurs, oder unter „Material“ beim Kurs auf „🧠 Lernen“ neben der Datei. Steht dort „⏳ in Arbeit“, wird es gerade erstellt." },
   { frage: "Was zeigen die Ringe?", antwort: "Der Ring pro Kurs zeigt in Prozent, wie viele Fragen des Kurses gerade sitzen, also zuletzt gewusst wurden." },
-  { frage: "Wie funktioniert die Serie?", antwort: "Erreichst du dein Tagesziel (Fragen pro Tag) mehrere Tage hintereinander, wächst die 🔥 Serie. Das Tagesziel stellst du in den Einstellungen ein." },
+  { frage: "Wie funktioniert die Serie?", antwort: "Erreichst du dein Tagesziel (Fragen pro Tag) mehrere Tage hintereinander, wächst die 🔥 Serie. Es zählt jede beantwortete Frage: Abfrage, Karteikarten, Altklausuren und Probeklausuren. Das Tagesziel stellst du in den Einstellungen ein." },
   { frage: "Eine Frage ist falsch oder unklar.", antwort: "Unter der Frage auf „Frage melden“ tippen und kurz schreiben, was nicht stimmt. Claude prüft die Frage beim nächsten Lernlauf und korrigiert sie." },
   { frage: "Kann ich offline lernen?", antwort: "Ja: Seiten, die du schon geöffnet hattest, gehen auch ohne Internet. Deine Antworten werden nachgereicht, sobald du wieder online bist." },
   { frage: "Wie bekomme ich den Lernplan in meinen Kalender?", antwort: "Einstellungen → „Abo-Kalender für iCloud“: Link kopieren und auf dem iPhone als Kalenderabo hinzufügen (Anleitung steht dort)." },

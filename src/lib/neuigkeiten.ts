@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-11c",
+    datum: "2026-12-11",
+    titel: "VWL: 5 weitere Probeklausuren",
+    punkte: [
+      "Für Grundlagen der VWL gibt es jetzt 10 statt 5 feste Probeklausuren. Probeklausur 6 bis 10 haben dasselbe Format wie die echte Klausur: 15 Mikro, dann 15 Makro, 120 Minuten.",
+      "Alle Fragen sind neu, mit anderen Unterthemen und anderen Zahlen als in Probeklausur 1 bis 5, zum Beispiel Barwert, Verdrängungseffekt, Zwillingsdefizit, Klubgüter und versunkene Kosten.",
+      "Die neuen Klausuren gibt es auch in der Prüfungs-Simulation, allein oder zu zweit.",
+      "Zur Phillips-Kurve kommt nur der klausurrelevante Teil bis Folie 22 vor, nichts zu den Kosten der Disinflation.",
+    ],
+    link: { href: "/lernen", label: "Zu Lernen" },
+  },
+  {
     id: "2026-12-11b",
     datum: "2026-12-11",
     titel: "Probeklausuren zählen mit, Formeln nach Klausur-Häufigkeit, Suche im Fach",

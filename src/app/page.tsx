@@ -14,6 +14,9 @@ import { Neuigkeiten } from "@/components/Neuigkeiten";
 import { ungesehen } from "@/lib/neuigkeiten";
 import { WiederholenKarte } from "@/components/WiederholenKarte";
 import { KlausurHero, KlausurListe, type KlausurStand } from "@/components/KlausurUebersicht";
+import { besitzerVon } from "@/lib/allowed";
+import { kalibrierteBereitschaft } from "@/lib/kalibrierung";
+import { ladeKalibrierungsStand, regelnFuerKurs } from "@/lib/kalibrierungDaten";
 import { anzeigeName, klausurFuer } from "@/lib/lernen";
 import { ladeWiederholen } from "@/lib/wiederholen";
 import { ladeLernplan } from "@/lib/lernplan";
@@ -78,6 +81,8 @@ export default async function Start() {
   const kursNamen = Object.fromEntries((kn ?? []).map((k) => [k.id, anzeigeName(k.name)]));
   const neuTools = lerntools.filter((l) => !l.gesehen).length;
 
+  // Erfahrung aus echten Klausuren (zwischengespeichert, kostet kaum Zeit)
+  const kalStand = user ? await ladeKalibrierungsStand(besitzerVon(user) ?? user.id).catch(() => null) : null;
   const plan = await ladeLernplan(supabase, termine, undefined, new Date(), wiederholen).catch(() => []);
   // gleiche Darstellung wie im Kalender (Vorlesung, Lernblock, Klausur, Frist)
   const eintraege = zuEintraege([...termine.filter((t) => t.start < bisWoche), ...plan.filter((t) => t.start < bisWoche)]);
@@ -85,7 +90,8 @@ export default async function Start() {
   const restTage: string[] = [];
   for (let d = plusTage(heute, 1); tagStart(d) < bisWoche; d = plusTage(d, 1)) restTage.push(d);
   const erinnerungen = anstehend(termine);
-  const klausuren = termine.filter(istKlausur);
+  // nur Klausuren, die noch nicht vorbei sind (geschriebene Fächer gelten als erledigt)
+  const klausuren = termine.filter((t) => istKlausur(t) && t.ende.getTime() > Date.now());
   // Lernstand je Klausur: passende Kurse (Vorlesung + Übungsgruppe) über den Namen finden
   const themaKurs = new Map(fertigeThemen.map((t) => [t.id, t.course_id]));
   const klausurStand: KlausurStand[] = klausuren.slice(0, 7).map((k) => {
@@ -110,6 +116,11 @@ export default async function Start() {
       lernzeit: (lz ?? []).filter((x) => ids.has(x.course_id)).reduce((s, x) => s + x.sekunden, 0),
     };
   });
+  for (const st of klausurStand) {
+    const regeln = kalStand ? regelnFuerKurs(kalStand, st.klausur.titel) : null;
+    if (regeln && regeln.basis > 0 && st.prognose)
+      st.kalibriert = { prozent: kalibrierteBereitschaft(st.prognose.erwartet, regeln), abdeckung: regeln.abdeckung, basis: regeln.basis };
+  }
   const schnitt = (noten ?? []).find((n) => /-K$/.test(n.nummer));
   const einzelnoten = (noten ?? []).filter((n) => /-P$/.test(n.nummer));
 

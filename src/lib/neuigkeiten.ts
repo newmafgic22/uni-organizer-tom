@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-14b",
+    datum: "2026-12-14",
+    titel: "Vorbereitung vs. Klausur, erledigte Fächer",
+    punkte: [
+      "Bei VWL gibt es jetzt „Vorbereitung vs. Klausur“: Wie nah waren Altklausuren, Probeklausuren und Fragen an der echten Klausur, welche Themen kamen öfter dran als erwartet, was hat gefehlt und was kam gar nicht.",
+      "Die App lernt daraus für alle Fächer, ohne Themen von einem Fach aufs andere zu übertragen: Themen, die in den Altklausuren eines Fachs oft drankamen, kommen beim Üben, in Probeklausuren und Simulationen öfter dran.",
+      "Die Prognose auf der Startseite zeigt zusätzlich, was das ungefähr für die echte Klausur heißt.",
+      "Fächer, deren Klausur vorbei ist, werden automatisch als erledigt markiert: Sie stehen unter Lernen ausgegraut unten und zählen nicht mehr beim Wiederholen, im Lernplan und in der Prognose. Material und Auswertung bleiben da. Mit „Wieder aktivieren“ holst du ein Fach zurück, zum Beispiel für eine Nachklausur.",
+    ],
+    link: { href: "/lernen/kalibrierung", label: "Zum Bericht" },
+  },
+  {
     id: "2026-12-14a",
     datum: "2026-12-14",
     titel: "VWL: Meine Klausur auswerten",

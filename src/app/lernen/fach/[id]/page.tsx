@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { echteKlausurenFuer } from "@/lib/echteKlausuren";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { Ring } from "@/components/Ring";
@@ -131,7 +132,12 @@ export default async function FachSeite({ params, searchParams }: { params: Prom
           <Link href={`/lernen/wiederholen?neu=1&kurs=${fach.id}`} className="knopf">Fach üben</Link>
           <Link href={`/lernen/karteikarten?fach=${fach.id}`} className="knopf-2">🗂️ Karteikarten</Link>
           <Link href={`/lernen/probeklausur?kurs=${fach.id}`} className="knopf-2">Probeklausur</Link>
-          {/volkswirtschaft/i.test(fach.name) && <Link href="/lernen/klausur-auswerten" className="knopf-2">Meine Klausur auswerten</Link>}
+          {echteKlausurenFuer(fach.name).map((e) => (
+            <span key={e.id} className="contents">
+              {e.eintragen && <Link href={e.eintragen} className="knopf-2">Meine Klausur auswerten</Link>}
+              <Link href={`/lernen/kalibrierung?klausur=${e.id}`} className="knopf-2">Vorbereitung vs. Klausur</Link>
+            </span>
+          ))}
           <Link href={`/lernen/kurs/${fach.id}/druck`} className="knopf-2">Lernzettel (PDF)</Link>
         </div>
         <WeiterZurueck fach={fach} ist={(s) => s.art === "start"} />

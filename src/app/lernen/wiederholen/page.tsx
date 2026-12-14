@@ -5,19 +5,33 @@ import { requireUser } from "@/lib/supabase/server";
 import { kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import { ladeWiederholen, sitzung } from "@/lib/wiederholen";
 import { kartenHtml } from "@/lib/karten";
+import { besitzerVon } from "@/lib/allowed";
+import { START_FAUSTREGELN } from "@/lib/kalibrierung";
+import { ladeKalibrierungsStand, themenGewichte } from "@/lib/kalibrierungDaten";
 
 export const dynamic = "force-dynamic";
 
 export default async function Wiederholen({ searchParams }: { searchParams: Promise<{ neu?: string; kurs?: string; schwach?: string }> }) {
   const { neu, kurs, schwach } = await searchParams;
-  const { supabase } = await requireUser();
-  const { themen, status } = await ladeWiederholen(supabase, kurs, undefined, true);
+  const { supabase, user } = await requireUser();
+  const datenId = besitzerVon(user) ?? user?.id ?? "";
+  const [{ themen, status }, { data: kursListe }, stand] = await Promise.all([
+    ladeWiederholen(supabase, kurs, undefined, true),
+    supabase.from("courses").select("id, name"),
+    neu === "1" && datenId ? ladeKalibrierungsStand(datenId).catch(() => null) : Promise.resolve(null),
+  ]);
+  // neue Fragen: klausurnahe Themen zuerst (Kalibrierung aus echten Klausuren, sonst Faustregeln)
+  const gewicht = themenGewichte(
+    themen,
+    new Map(((kursListe ?? []) as { id: string; name: string }[]).map((k) => [k.id, k.name])),
+    stand ?? { regeln: START_FAUSTREGELN, jeKlausur: [] },
+  );
   const nachId = new Map(themen.map((t) => [t.id, t]));
   // „Schwächen üben“: alle Fragen, die zuletzt nicht (ganz) gewusst wurden, egal ob schon fällig
   const auswahl =
     schwach === "1"
       ? status.filter((s) => !s.neu && s.serie === 0).sort((a, b) => a.klausur - b.klausur).slice(0, 40)
-      : sitzung(status, neu === "1", 40);
+      : sitzung(status, neu === "1", 40, gewicht);
   const karten: Karte[] = auswahl.map((s) => {
     const t = nachId.get(s.thema_id)!;
     const f = (t.katalog as KatalogFrage[])[s.nr];

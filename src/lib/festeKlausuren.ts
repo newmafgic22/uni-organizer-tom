@@ -1,5 +1,6 @@
 // Feste Probeklausuren im Format der echten Klausur (GVWL zehn, die anderen Fächer je fünf).
 // Probeklausur (/lernen/probeklausur) und Prüfungs-Simulation (/lernen/simulation) nutzen dieselben Klausuren.
+// Neue Probeklausuren schreiben: vorher lernlauf/kalibrierung.md lesen (Erfahrungen aus echten Klausuren, fachübergreifende Meta-Regeln).
 import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest } from "./gvwlProbeklausuren.ts";
 import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
 import { ANA_PROBEKLAUSUREN } from "./anaProbeklausuren.ts";

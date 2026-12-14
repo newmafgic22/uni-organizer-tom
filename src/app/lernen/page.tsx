@@ -10,7 +10,9 @@ import { natSort } from "@/lib/material";
 import { ladeWiederholen } from "@/lib/wiederholen";
 import { fmtDatum } from "@/lib/zeit";
 import { kurz, kursFarbe } from "@/lib/farben";
-import { sofortBearbeiten, nochmal, altklausurenEinreihen } from "./actions";
+import { sofortBearbeiten, nochmal, altklausurenEinreihen, fachSchalten } from "./actions";
+import { ladeErledigt, type ErledigtInfo } from "@/lib/erledigt";
+import { echteKlausurenFuer } from "@/lib/echteKlausuren";
 import { altklausurTermine, istUebungsTitel } from "@/lib/altklausur";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
@@ -37,16 +39,19 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
   const { supabase, user } = await requireUser();
   const mitglied = istMitglied(user);
   // alles gleichzeitig laden. Lernstand je Thema: wie viele Fragen sitzen (zuletzt gewusst), wie viele geübt
-  const [{ data }, { status }, { data: kmats }, faecher, mitglieder] = await Promise.all([
+  const [{ data }, { status }, { data: kmats }, faecher, mitglieder, erledigt] = await Promise.all([
     supabase
       .from("lernthemen")
       .select("id, titel, status, sofort, klausur_am, fehler, course_id, art, material_id, courses(name)")
       .order("created_at"),
-    ladeWiederholen(supabase),
+    // alle Fächer (auch erledigte), damit ihr Lernstand sichtbar bleibt
+    ladeWiederholen(supabase, undefined, undefined, false, undefined, false),
     // Altklausur-Dateien je Kurs (für "Altklausuren aufbereiten")
     supabase.from("materials").select("id, course_id, ordner, dateiname").or("ordner.ilike.*klausur*,dateiname.ilike.*klausur*").limit(1000),
     ladeFaecher(supabase).catch(() => []),
     user ? ladeMitglieder(supabase, user.id).catch(() => []) : Promise.resolve([]),
+    // Fächer, deren Klausur vorbei ist (pro Person, von Hand umschaltbar)
+    ladeErledigt(supabase).catch(() => new Map<string, ErledigtInfo>()),
   ]);
   const themen = (data ?? []) as unknown as Zeile[];
   // alte Dateinamen-Titel einmalig aufräumen
@@ -67,7 +72,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
     if (!x.neu) q.geuebt++;
     if (x.serie >= 1) q.sitzt++;
   }
-  const schwach = status.filter((x) => !x.neu && x.serie === 0).length;
+  const kursVonThema = new Map(((data ?? []) as unknown as Zeile[]).map((t) => [t.id, t.course_id]));
+  const istErledigt = (kid: string | undefined) => !!(kid && erledigt.get(kid)?.erledigt);
+  const schwach = status.filter((x) => !x.neu && x.serie === 0 && !istErledigt(kursVonThema.get(x.thema_id))).length;
 
   const kurse = new Map<string, Zeile[]>();
   themen.forEach((t) => {
@@ -76,6 +83,10 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
     kurse.get(k)!.push(t);
   });
   const reihen = [...kurse.entries()].sort(([a, x], [b, y]) => {
+    // erledigte Fächer (Klausur vorbei) nach unten
+    const ea = Number(istErledigt(x[0]?.course_id));
+    const eb = Number(istErledigt(y[0]?.course_id));
+    if (ea !== eb) return ea - eb;
     const ka = x.find((t) => t.klausur_am)?.klausur_am ?? "9999";
     const kb = y.find((t) => t.klausur_am)?.klausur_am ?? "9999";
     return ka.localeCompare(kb) || natSort(a, b);
@@ -165,6 +176,9 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
           const p = summe.n ? Math.round((summe.s / summe.n) * 100) : 0;
           const kid = liste[0].course_id;
           const fach = fachVon(faecher, kid);
+          const erl = erledigt.get(kid);
+          const istErl = !!erl?.erledigt;
+          const echte = echteKlausurenFuer(kurs);
           // Themen nach Kapiteln der Fach-Zusammenfassung, sonst Vorlesungen/Altklausuren
           const vorlesungen = liste.filter((t) => t.art !== "altklausur");
           const klausuren = liste.filter((t) => t.art === "altklausur" && !istUebungsTitel(t.titel)).sort((a, b) => natSort(a.titel, b.titel));
@@ -184,20 +198,23 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                 ["Altklausuren", klausuren, null],
               ];
           return (
-            <details key={kurs} open={i === 0} className="karte group !p-0 overflow-hidden">
-              <summary className="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+            <details key={kurs} open={i === 0 && !istErl} className={`karte group !p-0 overflow-hidden ${istErl ? "bg-zinc-50/80 dark:bg-zinc-900/60" : ""}`}>
+              <summary className={`flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden ${istErl ? "opacity-60 grayscale" : ""}`}>
                 <Ring wert={p} farbe={farbe} groesse={46} dicke={5}>
                   <span className="text-[11px]">{p}%</span>
                 </Ring>
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-semibold leading-snug" title={kurs}>{kurz(kurs)}</h2>
+                  <h2 className="flex flex-wrap items-center gap-x-2 font-semibold leading-snug" title={kurs}>
+                    {kurz(kurs)}
+                    {istErl && <span className="chip !py-0 text-[11px]">Erledigt</span>}
+                  </h2>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     {summe.n ? `${summe.s} von ${summe.n} Fragen sitzen` : `${fertig.length} Themen bereit`}
                     {blaetter.length ? ` · ${blaetter.length} Übungsblätter` : ""}
                     {klausuren.length ? ` · ${klausuren.length} Altklausuren` : ""}
                   </p>
                 </div>
-                {liste[0]?.klausur_am && (
+                {!istErl && liste[0]?.klausur_am && (
                   <span className="hidden text-sm text-zinc-500 sm:block" title={`Klausur ${fmtDatum(new Date(liste[0].klausur_am))}`}>
                     Klausur in <b className="text-zinc-800 dark:text-zinc-200">{Math.max(0, Math.ceil((new Date(liste[0].klausur_am).getTime() - Date.now()) / 86_400_000))}</b> Tagen
                   </span>
@@ -222,11 +239,18 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                         🗂️ Karteikarten
                       </Link>
                     )}
-                    {/volkswirtschaft/i.test(kurs) && (
-                      <Link href="/lernen/klausur-auswerten" className="knopf !py-1.5">
-                        Meine Klausur auswerten
-                      </Link>
-                    )}
+                    {echte.map((e) => (
+                      <span key={e.id} className="contents">
+                        {e.eintragen && (
+                          <Link href={e.eintragen} className="knopf !py-1.5">
+                            Meine Klausur auswerten
+                          </Link>
+                        )}
+                        <Link href={`/lernen/kalibrierung?klausur=${e.id}`} className="knopf-2 !py-1.5">
+                          Vorbereitung vs. Klausur
+                        </Link>
+                      </span>
+                    ))}
                     <Link href={`/lernen/probeklausur?kurs=${kid}`} className="knopf-2 !py-1.5">
                       Probeklausur
                     </Link>
@@ -263,6 +287,26 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                     </Link>
                   </div>
                 )}
+                <form action={fachSchalten} className="mb-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                  <input type="hidden" name="kurs_id" value={kid} />
+                  <span className="flex-1">
+                    {istErl
+                      ? erl?.grund === "manuell"
+                        ? "Von dir als erledigt markiert."
+                        : `Erledigt${erl?.datum ? `: Klausur am ${fmtDatum(new Date(erl.datum))} geschrieben` : ""}. Taucht nicht mehr in Wiederholen, Lernplan und Prognose auf.`
+                      : erl?.grund === "manuell"
+                        ? "Von dir wieder aktiviert (z. B. für eine Nachklausur)."
+                        : "Wird nach der Klausur automatisch als erledigt markiert."}
+                  </span>
+                  {erl?.grund === "manuell" && (
+                    <button name="wert" value="auto" className="underline-offset-2 hover:underline">
+                      Automatisch
+                    </button>
+                  )}
+                  <button name="wert" value={istErl ? "aktiv" : "erledigt"} className="knopf-2 !px-2.5 !py-1 !text-xs">
+                    {istErl ? "Wieder aktivieren" : "Als erledigt markieren"}
+                  </button>
+                </form>
                 {altOffen.get(kid) && !mitglied ? (
                   <form action={altklausurenEinreihen} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
                     <input type="hidden" name="kurs_id" value={kid} />

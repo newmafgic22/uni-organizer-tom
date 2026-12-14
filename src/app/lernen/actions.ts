@@ -13,6 +13,7 @@ import { markdown } from "@/lib/markdown";
 import { schoenerTitel } from "@/lib/lernen";
 import { tagKey, tagStart } from "@/lib/zeit";
 import { FEST_THEMA } from "@/lib/festeKlausuren";
+import { SCHALTER_KEY, type FachSchalter } from "@/lib/erledigt";
 import { FUND_CHANCE, SELTENHEIT, comboBonus, comboMulti, comboSerie, fundZiehen, sammelFachVon, type SammelItem } from "@/lib/sammeln";
 
 type Db = Awaited<ReturnType<typeof requireUser>>["supabase"];
@@ -240,4 +241,25 @@ export async function altklausurenEinreihen(form: FormData) {
     { onConflict: "user_id,material_id", ignoreDuplicates: true },
   );
   revalidatePath("/", "layout");
+}
+
+/**
+ * Fach von Hand als erledigt markieren oder wieder aktivieren (z. B. für eine Nachklausur). Pro Person,
+ * gespeichert in user_settings.notenrechner unter "_faecher" (src/lib/erledigt.ts). "auto" nimmt die Wahl zurück.
+ */
+export async function fachSchalten(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const kursId = String(formData.get("kurs_id") ?? "");
+  const wert = String(formData.get("wert") ?? "");
+  if (!user || !/^[0-9a-f-]{36}$/i.test(kursId) || !["aktiv", "erledigt", "auto"].includes(wert)) return;
+  const { data } = await supabase.from("user_settings").select("notenrechner").eq("user_id", user.id).maybeSingle();
+  const alt = ((data?.notenrechner ?? {}) as Record<string, unknown>) || {};
+  const schalter = { ...((alt[SCHALTER_KEY] ?? {}) as FachSchalter) };
+  if (wert === "auto") delete schalter[kursId];
+  else schalter[kursId] = wert as "aktiv" | "erledigt";
+  alt[SCHALTER_KEY] = schalter;
+  const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, notenrechner: alt }, { onConflict: "user_id" });
+  if (error) console.error("Fach-Schalter nicht gespeichert:", error.message);
+  revalidatePath("/lernen");
+  revalidatePath("/");
 }

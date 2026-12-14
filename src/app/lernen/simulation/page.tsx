@@ -7,6 +7,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { anzeigeName, klausurFuer, kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import type { Termin } from "@/lib/ical";
 import { probeAuswahl } from "@/lib/probeklausur";
+import { fachGewichte } from "@/lib/kalibrierungDaten";
+import { besitzerVon } from "@/lib/allowed";
 import { kartenHtml } from "@/lib/karten";
 import { simUmfang } from "@/lib/simulation";
 import { steckbriefFuer } from "@/lib/steckbrief";
@@ -38,8 +40,8 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
   const fach = anzeigeName(k.name);
   // alle Kurse des Fachs (Vorlesung + Übung)
   const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kursId)?.kursIds ?? [kursId];
-  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").in("course_id", fachKurse).eq("status", "fertig");
-  const themen = (data ?? []).map((t) => ({ id: t.id as string, titel: kurzTitel(t.titel), katalog: (t.katalog ?? []) as KatalogFrage[]}));
+  const { data } = await supabase.from("lernthemen").select("id, titel, art, katalog").in("course_id", fachKurse).eq("status", "fertig");
+  const themen = (data ?? []).map((t) => ({ id: t.id as string, titel: kurzTitel(t.titel), art: t.art as string | null, katalog: (t.katalog ?? []) as KatalogFrage[]}));
 
   // echte Klausurdauer: Portal2-Anmeldung, sonst Steckbrief
   const { data: pr } = await supabase.from("pruefungstermine").select("titel, beginn, ende").eq("angemeldet", true).not("ende", "is", null);
@@ -59,7 +61,7 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
     minuten = runde.minuten;
   } else {
     const n = simUmfang(fach, echt);
-    auswahl = probeAuswahl(themen, `${echt} Minuten. ${k.klausur_info ?? ""}`, kurz ? Math.ceil(n / 2) : n).karten;
+    auswahl = probeAuswahl(themen, `${echt} Minuten. ${k.klausur_info ?? ""}`, kurz ? Math.ceil(n / 2) : n, Math.random, await fachGewichte(besitzerVon(user) ?? user?.id, k.name, themen)).karten;
     minuten = kurz ? Math.ceil(echt / 2) : echt;
   }
   // Fächer mit festen Probeklausuren im echten Format (z. B. GVWL, Bildungspsychologie): dieselben Klausuren wie in der Probeklausur

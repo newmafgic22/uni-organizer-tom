@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { anzeigeName, klausurFuer, kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import type { Termin } from "@/lib/ical";
 import { probeAuswahl } from "@/lib/probeklausur";
+import { fachGewichte } from "@/lib/kalibrierungDaten";
+import { besitzerVon } from "@/lib/allowed";
 import { kartenHtml } from "@/lib/karten";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { festeKarten, festeKlausur, festesFach, type FestesFach } from "@/lib/festeKlausuren";
@@ -15,20 +17,20 @@ export const dynamic = "force-dynamic";
 export default async function Probeklausur({ searchParams }: { searchParams: Promise<{ kurs?: string; n?: string; nr?: string }> }) {
   const { kurs, n, nr } = await searchParams;
   if (!kurs) notFound();
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kurs).maybeSingle();
   if (!k) notFound();
   const fest = festesFach(k.name);
   if (fest) return <FesteProbeklausur fach={fest} kursId={k.id} name={k.name} nr={Number(nr) || 1} />;
   const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kurs)?.kursIds ?? [kurs];
-  const { data } = await supabase.from("lernthemen").select("id, titel, katalog").in("course_id", fachKurse).eq("status", "fertig");
-  const themen = (data ?? []).map((t) => ({ id: t.id, titel: kurzTitel(t.titel), katalog: (t.katalog ?? []) as KatalogFrage[] }));
+  const { data } = await supabase.from("lernthemen").select("id, titel, art, katalog").in("course_id", fachKurse).eq("status", "fertig");
+  const themen = (data ?? []).map((t) => ({ id: t.id, titel: kurzTitel(t.titel), art: t.art as string | null, katalog: (t.katalog ?? []) as KatalogFrage[] }));
   // echte Klausurdauer aus der Portal2-Anmeldung (z. B. Quantitative Methoden: 45 Minuten) hat Vorrang
   const { data: pr } = await supabase.from("pruefungstermine").select("titel, beginn, ende").eq("angemeldet", true).not("ende", "is", null);
   const anm = (pr ?? []).find((p) => klausurFuer(k.name, [{ titel: p.titel } as Termin]));
   const dauer = anm ? Math.round((Date.parse(anm.ende) - Date.parse(anm.beginn)) / 60000) : 0;
   const info = (dauer > 0 ? `${dauer} Minuten. ` : "") + (k.klausur_info ?? "");
-  const { karten, minuten, mcBevorzugt } = probeAuswahl(themen, info, Number(n) || 30);
+  const { karten, minuten, mcBevorzugt } = probeAuswahl(themen, info, Number(n) || 30, Math.random, await fachGewichte(besitzerVon(user) ?? user?.id, k.name, themen));
   const liste: Karte[] = kartenHtml(karten.map((x) => ({ ...x.frage, themaId: x.themaId, nr: x.nr, thema: x.thema, kursId: k.id, stelleThemaId: x.frage.stelle_thema })));
 
   return (

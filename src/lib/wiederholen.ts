@@ -2,6 +2,8 @@
 // Nicht gewusst → heute nochmal, teilweise → morgen, gewusst → 1, 3, 7, 14 Tage (je öfter in Folge gewusst).
 // Vor der Klausur wird der Abstand gedeckelt, damit jede Frage bis zur Klausur mindestens noch einmal drankommt.
 
+import { erledigteIds, ladeErledigt } from "./erledigt.ts";
+
 export type Antwort = { thema_id: string; nr: number; bewertung: string; created_at: string };
 export type ThemaInfo = { id: string; fertig_at: string | null; klausur_am: string | null; anzahl: number };
 
@@ -52,31 +54,39 @@ function startTag(ms: number) {
   return d.getTime();
 }
 
-/** Reihenfolge für eine Sitzung: zuerst nächste Klausur, dann am längsten überfällig. */
-export function sitzung(status: Status[], mitNeuen: boolean, max = 40) {
+/** Reihenfolge für eine Sitzung: zuerst nächste Klausur, dann am längsten überfällig.
+ *  gewicht (je Thema, aus der Kalibrierung): neue Fragen aus klausurnahen Themen kommen bei gleicher Klausur zuerst. */
+export function sitzung(status: Status[], mitNeuen: boolean, max = 40, gewicht?: Map<string, number>) {
+  const g = (s: Status) => gewicht?.get(s.thema_id) ?? 1;
   const faellig = status.filter((s) => s.faellig).sort((a, b) => a.klausur - b.klausur || a.faellig_am - b.faellig_am);
-  const neu = mitNeuen ? status.filter((s) => s.neu).sort((a, b) => a.klausur - b.klausur) : [];
+  const neu = mitNeuen ? status.filter((s) => s.neu).sort((a, b) => a.klausur - b.klausur || g(b) - g(a)) : [];
   return [...faellig, ...neu].slice(0, max);
 }
 
 type Db = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Lädt fertige Themen + Antworten und berechnet den Wiederhol-Status aller Katalogfragen. */
-/** userId (nur Admin-Kontext): wessen Antworten; datenId: wessen Lernthemen (bei Mitgliedern der Besitzer). */
-export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: string, mitKatalog = false, datenId = userId) {
+/** userId (nur Admin-Kontext): wessen Antworten; datenId: wessen Lernthemen (bei Mitgliedern der Besitzer).
+ *  ohneErledigte: Fächer, deren Klausur vorbei ist (src/lib/erledigt.ts), fallen raus (nicht bei einem bestimmten Kurs). */
+export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: string, mitKatalog = false, datenId = userId, ohneErledigte = !kursId) {
   // Ohne Katalog reicht die Anzahl der Fragen (spart viele Daten auf Start- und Lernseite)
   let q = supabase
     .from("lernthemen")
-    .select(`id, titel, fertig_at, klausur_am, katalog_anzahl, course_id${mitKatalog ? ", katalog" : ""}`)
+    .select(`id, titel, art, fertig_at, klausur_am, katalog_anzahl, course_id${mitKatalog ? ", katalog" : ""}`)
     .eq("status", "fertig")
     .order("titel");
   if (kursId) q = q.eq("course_id", kursId);
   if (datenId) q = q.eq("user_id", datenId);
   // Themen und Antworten parallel laden
-  const [{ data: themen }, antworten] = await Promise.all([q, ladeAntworten(supabase, userId)]);
-  const liste = (themen ?? []) as {
+  const [{ data: themen }, antworten, erledigt] = await Promise.all([
+    q,
+    ladeAntworten(supabase, userId),
+    ohneErledigte ? ladeErledigt(supabase, userId, datenId).then(erledigteIds).catch(() => new Set<string>()) : new Set<string>(),
+  ]);
+  const liste = ((themen ?? []) as { course_id: string }[]).filter((t) => !erledigt.has(t.course_id)) as {
     id: string;
     titel: string;
+    art?: string | null;
     fertig_at: string | null;
     klausur_am: string | null;
     katalog?: unknown[] | null;

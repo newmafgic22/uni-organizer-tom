@@ -57,7 +57,7 @@ export default async function Kalibrierung({ searchParams }: { searchParams: Pro
 
   // eigenes Ergebnis (falls eingetragen) gegen eigene Probeklausuren/Simulationen vor der Klausur
   const eintrag = eintragSaeubern(((einst?.notenrechner ?? {}) as Record<string, unknown>)[`_klausur:${klausur.id}`]);
-  const erg = klausur.id === KLAUSUR_2026_ID && Object.keys(eintrag.a).length >= 10 ? auswerten(eintrag.a, undefined, eintrag.s) : null;
+  const erg = klausur.id === KLAUSUR_2026_ID && new Set([...Object.keys(eintrag.a), ...Object.keys(eintrag.s ?? {})]).size >= 10 ? auswerten(eintrag.a, undefined, eintrag.s) : null;
   const status = new Map(erg?.aufgaben.map((x) => [x.id, x.status]) ?? []);
   const kursIds = kurse.map((x) => x.id);
   const bis = `${klausur.datum}T23:59:59Z`;

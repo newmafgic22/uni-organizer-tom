@@ -13,6 +13,15 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-14e",
+    datum: "2026-12-14",
+    titel: "Datum der VWL-Klausur korrigiert",
+    punkte: [
+      "Die echte VWL-Klausur heißt jetzt richtig „GVWL-Klausur 12.12.2026“, in der Auswertung, bei den Altklausuren und im Bericht.",
+      "Deine eingetragenen Antworten bleiben erhalten.",
+    ],
+  },
+  {
     id: "2026-12-14d",
     datum: "2026-12-14",
     titel: "Jede Klausuraufgabe selbst bewerten",
@@ -49,7 +58,7 @@ export const NEUIGKEITEN: Neuigkeit[] = [
     datum: "2026-12-14",
     titel: "VWL: Meine Klausur auswerten",
     punkte: [
-      "Bei Grundlagen der VWL gibt es jetzt „Meine Klausur auswerten“: alle 30 Aufgaben der Klausur vom 14.12. mit vollem Text.",
+      "Bei Grundlagen der VWL gibt es jetzt „Meine Klausur auswerten“: alle 30 Aufgaben der Klausur vom 12.12. mit vollem Text.",
       "Du tippst einfach auf den Text deiner Antwort, egal welche Version (A, B, C, D) du hattest. Mit der Suche findest du jede Frage über ein Stichwort. Bei den Rechenaufgaben trägst du die Zahl ein.",
       "Erst wenn du auf „Auswerten“ tippst, siehst du die Lösungen: Punkte, Prozent, jeder Teil einzeln und zu jeder Frage die richtige Antwort mit kurzer Begründung.",
       "Deine Einträge werden nur für dich gespeichert und lassen sich jederzeit ändern.",

@@ -13,13 +13,22 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-14g",
+    id: "2026-12-14i",
     datum: "2026-12-14",
     titel: "Bildungspsychologie: fünf CoTutor-Klausuren",
     punkte: [
       "Bei Bildungspsychologie gibt es jetzt zusätzlich fünf CoTutor-Klausuren (Nr. 6 bis 10) im echten Klausurformat: nach Themen sortiert, 1 bis 3 richtige Antworten, jedes richtige Kreuz ein Punkt.",
       "Sie bestehen nur aus Fragen des CoTutors, zusammen kommt jede CoTutor-Frage einmal dran. Die Erklärungen sagen zu jeder falschen Antwort, warum sie falsch ist.",
       "Du findest sie bei der Probeklausur und in der Prüfungs-Simulation, auch zum gemeinsamen Schreiben.",
+    ],
+  },
+  {
+    id: "2026-12-14h",
+    datum: "2026-12-14",
+    titel: "Bildungspsychologie: Themengewichtung nach dem CoTutor-Wiederholmodus",
+    punkte: [
+      "Welche Vorlesung in Psychologie wie wichtig ist, richtet sich jetzt nur nach den 158 Fragen aus dem Wiederholmodus des CoTutors, jede Frage zählt einmal.",
+      "Die Fragen aus den Lerndialogen bleiben zum Üben drin, bestimmen aber nicht mehr, welche Themen öfter drankommen. Sie hatten einzelne Vorlesungen sehr stark nach vorne geschoben.",
     ],
   },
   {

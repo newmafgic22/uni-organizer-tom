@@ -194,7 +194,7 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
               Sicher bestanden ab {KLAUSUR_2026_BESTEHEN} %, also {max * (KLAUSUR_2026_BESTEHEN / 100)} Punkten (laut Altklausur 2024). Jede Aufgabe zählt 1 Punkt,
               falsche Kreuze geben keine Minuspunkte. Einen Notenschlüssel für GVWL kennen wir nicht, deshalb steht hier keine Note.
               {fehlend > 0 ? ` ${fehlend} Aufgaben ohne Eintrag zählen als 0 Punkte.` : ""}
-              {" "}Bei den Rechenaufgaben kannst du unten nach dem Blick aufs Ergebnis selbst „Gewusst“ oder „Nicht gewusst“ wählen
+              {" "}Bei jeder Aufgabe kannst du unten nach dem Blick auf die Lösung selbst „Gewusst“ oder „Nicht gewusst“ wählen
               {anzahlSelbst > 0 ? ` (${anzahlSelbst} selbst bewertet)` : ""}.
             </p>
           </div>
@@ -258,21 +258,20 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                     <dt className="text-xs font-medium text-zinc-500">Deine Antwort</dt>
                     <dd className={x.status === "falsch" ? "text-rose-700 dark:text-rose-300" : ""}>{antwortText(a, antworten[a.id])}</dd>
                   </div>
-                  {(x.status !== "richtig" || a.z !== undefined) && (
-                    <div className="rounded-lg bg-emerald-50 px-3 py-2 dark:bg-emerald-500/10">
-                      <dt className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        {a.z !== undefined ? "Richtiges Ergebnis" : "Richtig wäre"}
-                      </dt>
-                      <dd className="text-emerald-900 dark:text-emerald-200">{loesungText(a)}</dd>
-                    </div>
-                  )}
+                  <div className="rounded-lg bg-emerald-50 px-3 py-2 dark:bg-emerald-500/10">
+                    <dt className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      {a.z !== undefined ? "Richtiges Ergebnis" : "Richtige Antwort"}
+                    </dt>
+                    <dd className="text-emerald-900 dark:text-emerald-200">{loesungText(a)}</dd>
+                  </div>
                 </dl>
-                {a.z !== undefined && (
-                  <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
                     <p className="text-xs text-zinc-500">
                       {x.selbst
                         ? "Selbst bewertet, zählt so in die Punkte."
-                        : "Weißt du noch, was du gerechnet hast? Dann bewerte selbst."}
+                        : a.z !== undefined
+                          ? "Weißt du noch, was du gerechnet hast? Dann bewerte selbst."
+                          : "Weißt du noch, was du angekreuzt hast? Dann bewerte selbst."}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       <button
@@ -293,12 +292,11 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                       </button>
                       {x.selbst && (
                         <button type="button" className="px-2 text-xs text-zinc-500 underline" onClick={() => selbstSetzen(a.id, undefined)}>
-                          {istEingetragen(antworten[a.id]) && antworten[a.id] !== "leer" ? "Nach meiner Zahl bewerten" : "Zurücksetzen"}
+                          {istEingetragen(antworten[a.id]) && antworten[a.id] !== "leer" ? (a.z !== undefined ? "Nach meiner Zahl bewerten" : "Nach meinem Kreuz bewerten") : "Zurücksetzen"}
                         </button>
                       )}
                     </div>
                   </div>
-                )}
                 <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
                   <span className="font-medium text-zinc-800 dark:text-zinc-100">Warum: </span>
                   {a.e}

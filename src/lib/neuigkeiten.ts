@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-14d",
+    datum: "2026-12-14",
+    titel: "Jede Klausuraufgabe selbst bewerten",
+    punkte: [
+      "„Gewusst“ und „Nicht gewusst“ gibt es in der Klausur-Auswertung jetzt bei allen Aufgaben, auch beim Ankreuzen.",
+      "Praktisch, wenn du nicht mehr sicher weißt, was du angekreuzt hast: Lösung ansehen, selbst bewerten, zählt sofort in die Punkte.",
+    ],
+    link: { href: "/lernen/klausur-auswerten", label: "Zur Auswertung" },
+  },
+  {
     id: "2026-12-14c",
     datum: "2026-12-14",
     titel: "Rechenaufgaben selbst bewerten",

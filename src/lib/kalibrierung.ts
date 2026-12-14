@@ -7,6 +7,8 @@
 // Wichtig (Tom): Jedes Fach ist anders. Übertragen werden nur Meta-Werte (wie aussagekräftig Altklausuren und
 // Themen-Häufigkeiten waren), nie Stil oder Themen eines Fachs auf ein anderes.
 
+import { haeufigkeitsAnteil } from "./altklausur.ts";
+
 export type Quelle = "altklausur" | "probeklausur" | "frage" | "uebung" | "karte";
 export const QUELLE_NAME: Record<Quelle, string> = {
   altklausur: "Altklausuren",
@@ -379,7 +381,8 @@ export function altHaeufigkeit(themen: { art?: string | null; katalog?: unknown[
   const h = new Map<string, number>();
   for (const t of themen)
     if (t.art === "altklausur")
-      for (const f of (t.katalog ?? []) as { stelle_thema?: string }[]) if (f?.stelle_thema) h.set(f.stelle_thema, (h.get(f.stelle_thema) ?? 0) + 1);
+      for (const f of (t.katalog ?? []) as { stelle_thema?: string; quelle?: string }[])
+        if (f?.stelle_thema && haeufigkeitsAnteil(f) > 0) h.set(f.stelle_thema, (h.get(f.stelle_thema) ?? 0) + haeufigkeitsAnteil(f));
   return h;
 }
 

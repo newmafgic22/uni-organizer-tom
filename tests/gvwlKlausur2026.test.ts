@@ -93,9 +93,9 @@ test("gespeicherte Einträge werden gesäubert", () => {
   assert.deepEqual(eintragSaeubern(null), { a: {}, s: {}, ausgewertet: false, zeit: undefined });
 });
 
-test("Rechenaufgaben selbst bewerten: zählt vor dem Zahlenfeld, nur bei Rechenaufgaben, wird gesäubert", () => {
+test("selbst bewerten: zählt vor dem Eintrag, bei Rechen- und Ankreuz-Aufgaben, wird gesäubert", () => {
   const zahl = GVWL_KLAUSUR_2026.filter((a) => a.z !== undefined);
-  const mc = GVWL_KLAUSUR_2026.find((a) => a.o)!;
+  const mc = GVWL_KLAUSUR_2026.find((a) => a.o && typeof a.r === "number")!;
   assert.ok(zahl.length >= 2);
   const [z1, z2] = zahl;
   // ohne Eintrag, aber selbst "gewusst" = 1 Punkt
@@ -109,10 +109,11 @@ test("Rechenaufgaben selbst bewerten: zählt vor dem Zahlenfeld, nur bei Rechena
   assert.equal(e2.aufgaben.find((x) => x.id === z2.id)!.status, "falsch");
   // ohne Selbstbewertung zählt die Zahl
   assert.equal(auswerten({ [z2.id]: String(z2.z) }).punkte, 1);
-  // bei MC-Aufgaben wird die Selbstbewertung ignoriert
-  assert.equal(auswerten({}, undefined, { [mc.id]: "richtig" }).punkte, 0);
+  // auch bei Ankreuz-Aufgaben zählt die Selbstbewertung
+  assert.equal(auswerten({}, undefined, { [mc.id]: "richtig" }).punkte, 1);
+  assert.equal(auswerten({ [mc.id]: mc.r as number }, undefined, { [mc.id]: "falsch" }).punkte, 0);
   const s = eintragSaeubern({ a: {}, s: { [z1.id]: "richtig", [z2.id]: "vielleicht", [mc.id]: "richtig", "9.9": "falsch" } });
-  assert.deepEqual(s.s, { [z1.id]: "richtig" });
+  assert.deepEqual(s.s, { [z1.id]: "richtig", [mc.id]: "richtig" });
 });
 
 test("Suche findet Fragen über Stichworte in Frage und Antworten (ohne Umlaut-Unterschiede)", () => {

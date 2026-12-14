@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-14c",
+    datum: "2026-12-14",
+    titel: "Bildungspsychologie: der CoTutor ist jetzt in der App",
+    punkte: [
+      "Alle Fragen aus dem CoTutor (dem digitalen Tutor des Lehrstuhls) sind jetzt in der App: 158 Fragen aus dem Wiederholmodus mit allen Antworten und Erklärungen, dazu die Lerndialoge zu Informationsverarbeitung, Expertise, Intelligenz, Unterrichtsqualität und Kompetenzen von Lehrenden.",
+      "Für Psychologie gibt es keine Altklausuren, deshalb zählen die CoTutor-Fragen wie Altklausuren: beim Wiederholen, im Glücksrad, bei der Themengewichtung und in der Prognose.",
+      "Du findest sie unter Bildungspsychologie bei den Altklausuren, sortiert nach Vorlesung, und als Text unter Material im Ordner CoTutor.",
+    ],
+  },
+  {
     id: "2026-12-14b",
     datum: "2026-12-14",
     titel: "Vorbereitung vs. Klausur, erledigte Fächer",

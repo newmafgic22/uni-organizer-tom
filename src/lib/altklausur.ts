@@ -10,6 +10,12 @@ export type Datei = { id: string; ordner: string | null; dateiname: string; hat_
 export const istNebenmaterial = (pfad: string) =>
   /nicht[ _-]*klausurrelevant|literatur/i.test(pfad) || (/zusatzmaterial/i.test(pfad) && !/altklausur/i.test(pfad));
 
+/**
+ * CoTutor (digitaler Tutor Bildungspsychologie): Fragen liegen als Material ohne Datei vor (ilias_id "cotutor:…", Ordner „CoTutor“)
+ * und zählen als Altklausur. Sie dürfen beim Aufräumen nicht als „keine Klausur“ entfernt werden.
+ */
+export const istCotutor = (m: { ordner?: string | null; ilias_id?: string | null }) => /^cotutor:/i.test(m.ilias_id ?? "") || m.ordner === "CoTutor";
+
 /** Ist das eine Altklausur (oder ihre Lösung)? Probeklausuren zählen mit, Infoblätter zur Klausur nicht. */
 export const istAltklausur = (m: { ordner: string | null; dateiname: string }) =>
   /klausur|exam|altklaus/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&

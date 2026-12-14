@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
-import { altklausurTermine, ausschnittMarke, istAltklausur, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
+import { altklausurTermine, ausschnittMarke, istAltklausur, istCotutor, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { themenAnlegen } from "@/lib/einreihen";
@@ -967,13 +967,14 @@ async function zusatzMaterial(
  * 2. In Kursen, deren Altklausuren schon aufbereitet werden, kommen auch die Übungsblätter dazu (je Blatt ein Thema, Lösung als Partner).
  */
 async function uebungsblaetterPflegen(db: ReturnType<typeof createAdminClient>) {
-  const { data: themen } = await db.from("lernthemen").select("id, user_id, course_id, material_id, klausur_am, titel, materials(ordner, dateiname)").eq("art", "altklausur").limit(2000);
+  const { data: themen } = await db.from("lernthemen").select("id, user_id, course_id, material_id, klausur_am, titel, materials(ordner, dateiname, ilias_id)").eq("art", "altklausur").limit(2000);
   const falsch = (themen ?? []).filter((t) => {
-    const m = t.materials as unknown as { ordner: string | null; dateiname: string } | null;
-    return m && !istAltklausur(m) && !istUebungsblatt(m);
+    const m = t.materials as unknown as { ordner: string | null; dateiname: string; ilias_id: string | null } | null;
+    return m && !istCotutor(m) && !istAltklausur(m) && !istUebungsblatt(m);
   });
   if (falsch.length) await db.from("lernthemen").delete().in("id", falsch.map((t) => t.id));
-  const echte = (themen ?? []).filter((t) => !falsch.includes(t) && !istUebungsTitel(t.titel));
+  // CoTutor-Themen sind keine Klausurdateien: sie lösen kein Nachziehen von Übungsblättern oder Folien aus
+  const echte = (themen ?? []).filter((t) => !falsch.includes(t) && !istUebungsTitel(t.titel) && !istCotutor((t.materials ?? {}) as { ordner?: string | null; ilias_id?: string | null }));
   for (const kursId of new Set(echte.map((t) => t.course_id))) {
     const vorlage = echte.find((t) => t.course_id === kursId)!;
     const { data: mats } = await db.from("materials").select("id, course_id, ordner, dateiname, hat_text").eq("course_id", kursId).limit(1000);

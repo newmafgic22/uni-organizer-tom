@@ -1,4 +1,4 @@
-// Die echte GVWL-Klausur vom 14.12.2026 (Mikro + Makro), Fragen und Lösungen von Ace aufgeschrieben und nachgerechnet
+// Die echte GVWL-Klausur vom 12.12.2026 (Mikro + Makro), Fragen und Lösungen von Ace aufgeschrieben und nachgerechnet
 // (tests/gvwlKlausur2026.test.ts rechnet die Rechenaufgaben noch einmal nach).
 // Es gab mehrere Versionen (Tom D, Fynn A) mit gleichen Fragen in anderer Reihenfolge. Deshalb wählt man in
 // „Meine Klausur auswerten“ (/lernen/klausur-auswerten) die Antwort über ihren Text, nicht über a/b/c/d.
@@ -17,8 +17,9 @@ export const TEILE = Object.keys(TEIL_NAME) as Teil[];
 
 export type EchteAufgabe = ProbeAufgabe & { id: string };
 
+/** Speicher-Schlüssel der Antworten (bleibt trotz Datumskorrektur auf 12.12. gleich, sonst wären gespeicherte Antworten weg) */
 export const KLAUSUR_2026_ID = "gvwl-2026-12-14";
-export const KLAUSUR_2026_TITEL = "GVWL-Klausur 14.12.2026";
+export const KLAUSUR_2026_TITEL = "GVWL-Klausur 12.12.2026";
 /** Platz in der Liste der festen GVWL-Klausuren (nach den Probeklausuren 1–10) */
 export const KLAUSUR_2026_NR = 11;
 /** Punkte: 30 Aufgaben je 1 Punkt, bestanden sicher ab 50 % (Steckbrief, Altklausur 2024 Musterlösung) */
@@ -359,7 +360,7 @@ export const teilVon = (id: string): Teil => TEILE[Number(id.split(".")[0]) - 1]
 /** Als feste Klausur (für Probeklausur, Prüfungs-Simulation, Altklausuren üben und die Fach-Suche) */
 export const GVWL_KLAUSUR_2026_FEST: ProbeKlausurFest = {
   nr: KLAUSUR_2026_NR,
-  titel: "Echte Klausur 14.12.2026",
+  titel: "Echte Klausur 12.12.2026",
   aufgaben: GVWL_KLAUSUR_2026.map((x) => {
     const a: ProbeAufgabe & { id?: string } = { ...x };
     delete a.id;

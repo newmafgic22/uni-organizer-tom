@@ -62,7 +62,7 @@ export const ECHTE_KLAUSUREN: EchteKlausur[] = [
     fach: "GVWL",
     kursPasst: /volkswirtschaft/i,
     titel: KLAUSUR_2026_TITEL,
-    datum: "2026-12-14",
+    datum: "2026-12-12",
     festNr: KLAUSUR_2026_NR,
     eintragen: "/lernen/klausur-auswerten",
     aufgaben: GVWL_KLAUSUR_2026.map((a) => ({

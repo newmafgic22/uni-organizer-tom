@@ -11,7 +11,7 @@ import {
 } from "../src/lib/gvwlKlausur2026.ts";
 import { festeKarten, festesFach, festNachThema } from "../src/lib/festeKlausuren.ts";
 
-test("echte GVWL-Klausur 14.12.2026: 30 Aufgaben im Klausurformat, eindeutige Nummern", () => {
+test("echte GVWL-Klausur 12.12.2026: 30 Aufgaben im Klausurformat, eindeutige Nummern", () => {
   const a = GVWL_KLAUSUR_2026;
   assert.equal(a.length, 30);
   assert.equal(new Set(a.map((x) => x.id)).size, 30);
@@ -129,7 +129,7 @@ test("Suche findet Fragen über Stichworte in Frage und Antworten (ohne Umlaut-U
 test("als Altklausur/Probeklausur Nr. 11 bei GVWL, Antworten zählen wie normale Fragen", () => {
   const fach = festesFach("Grundlagen der Volkswirtschaftslehre [V] (HWS 2026)")!;
   assert.equal(fach.kuerzel, "gvwl");
-  assert.ok(fach.klausuren.some((k) => k.nr === KLAUSUR_2026_NR && k.titel.includes("14.12.2026")));
+  assert.ok(fach.klausuren.some((k) => k.nr === KLAUSUR_2026_NR && k.titel.includes("12.12.2026")));
   assert.equal(new Set(fach.klausuren.map((k) => k.nr)).size, fach.klausuren.length);
   const karten = festeKarten(fach, KLAUSUR_2026_NR, "kurs-1");
   assert.equal(karten.length, 30);

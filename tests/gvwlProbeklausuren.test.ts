@@ -71,11 +71,11 @@ test("Zahl-Eingabe lesen und mit Rundungstoleranz bewerten", () => {
   assert.ok(zahlRichtig("35,5", 35, 0.5));
 });
 
-test("Probeklausur- und Simulationsseite kommen mit 10 GVWL-Klausuren zurecht", async () => {
+test("Probeklausur- und Simulationsseite kommen mit 10 GVWL-Probeklausuren plus echter Klausur (Nr. 11) zurecht", async () => {
   const { festesFach, festeKlausur, festeKarten, FEST_THEMA } = await import("../src/lib/festeKlausuren.ts");
   const fach = festesFach("Grundlagen der Volkswirtschaftslehre [V] (HWS 2026)")!;
-  assert.equal(fach.klausuren.length, 10);
-  for (let nr = 1; nr <= 10; nr++) {
+  assert.equal(fach.klausuren.length, 11);
+  for (let nr = 1; nr <= 11; nr++) {
     assert.equal(festeKlausur(fach, nr).nr, nr);
     const karten = festeKarten(fach, nr, "kurs");
     assert.equal(karten.length, 30);
@@ -83,7 +83,7 @@ test("Probeklausur- und Simulationsseite kommen mit 10 GVWL-Klausuren zurecht", 
     // Kennung in gemeinsamen Runden ("gvwl:10") wird erkannt und liefert die richtige Nummer
     assert.equal(Number(`gvwl:${nr}`.match(FEST_THEMA)?.[2]), nr);
   }
-  // „Weiter mit Probeklausur …“ springt nach 10 wieder auf 1
-  assert.equal((10 % fach.klausuren.length) + 1, 1);
+  // „Weiter mit …“ springt nach der echten Klausur (11) wieder auf 1
+  assert.equal((11 % fach.klausuren.length) + 1, 1);
   assert.equal((5 % fach.klausuren.length) + 1, 6);
 });

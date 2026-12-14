@@ -13,7 +13,7 @@ import { steckbriefFuer } from "@/lib/steckbrief";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { SimEinladen } from "@/components/SimEinladen";
 import { fachVon, ladeFaecher } from "@/lib/gliederung";
-import { FEST_THEMA, festeKarten, festesFach } from "@/lib/festeKlausuren";
+import { FEST_THEMA, festeKarten, festeKlausur, festesFach } from "@/lib/festeKlausuren";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +79,7 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
         <div>
           <h1 className="seitentitel">Prüfungs-Simulation</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {fach} · {runde ? "gemeinsam" : fest ? `Probeklausur ${festNr} im echten Format, ${fest.minuten} Minuten` : kurz ? "halbe Klausur" : "so lang wie die echte Klausur"}
+            {fach} · {runde ? "gemeinsam" : fest ? `${festeKlausur(fest, festNr).titel} im echten Format, ${fest.minuten} Minuten` : kurz ? "halbe Klausur" : "so lang wie die echte Klausur"}
           </p>
         </div>
         {!runde && (

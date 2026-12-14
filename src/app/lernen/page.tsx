@@ -222,6 +222,11 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
                         🗂️ Karteikarten
                       </Link>
                     )}
+                    {/volkswirtschaft/i.test(kurs) && (
+                      <Link href="/lernen/klausur-auswerten" className="knopf !py-1.5">
+                        Meine Klausur auswerten
+                      </Link>
+                    )}
                     <Link href={`/lernen/probeklausur?kurs=${kid}`} className="knopf-2 !py-1.5">
                       Probeklausur
                     </Link>

@@ -98,7 +98,7 @@ function FesteProbeklausur({ fach, kursId, name, nr }: { fach: FestesFach; kursI
           ende={
             <div className="flex flex-wrap gap-2">
               <a href={`/lernen/probeklausur?kurs=${kursId}&nr=${naechste}`} className="knopf !py-1.5">
-                Weiter mit Probeklausur {naechste}
+                Weiter mit {festeKlausur(fach, naechste).titel}
               </a>
               <a href={`/lernen/probeklausur?kurs=${kursId}&nr=${klausur.nr}`} className="knopf-2 !py-1.5">
                 Diese nochmal

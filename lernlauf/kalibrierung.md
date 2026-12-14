@@ -11,3 +11,9 @@ Fachübergreifend gelten nur diese Meta-Regeln:
 3. **Häufigkeit in Altklausuren ist ein guter, aber kein sicherer Wegweiser** (Themenverteilung zu gut drei Vierteln getroffen). Decke häufige Themen stärker ab, aber jedes Thema innerhalb der Stoffgrenze mit mindestens einer Frage; auch seltene Einführungsthemen (z. B. Ideengeschichte) kamen dran.
 4. **Format genau übernehmen.** Anteil Multiple Choice und Rechnen, Zahl der Antwortmöglichkeiten und Punkte aus Folien und Altklausuren des Fachs übernehmen. Das hat in GVWL exakt gepasst.
 5. **Negativ-Fragen und Aussagen-Vergleiche üben.** Fragen der Art „Welche Aussage ist FALSCH?“ und mehrere Aussagen zu einem Konzept kamen in der echten Klausur vor. Formuliere einen Teil der MC-Fragen so (nur wenn das Fach MC-Fragen hat).
+
+### Bildungspsychologie: CoTutor statt Altklausuren
+
+Für Bildungspsychologie gibt es keine Altklausuren. Die Fragen des CoTutors (digitaler Tutor des Lehrstuhls Münzer, Lernthemen „CoTutor · …“ und „CoTutor-Lerndialog · …“) sind die beste Vorlage und zählen wie Altklausuren:
+Verständnisfragen mit mehreren richtigen und plausibel-falschen Antworten (Argumente, Belege, Anwendungen, Zusammenhänge), zu jeder falschen Antwort eine Begründung. Neue Fragen und Probeklausuren für dieses Fach in genau dieser Art schreiben.
+Schwerpunkte im CoTutor (Wiederholmodus, 158 Fragen): Informationsverarbeitung mit Gedächtnis und Fertigkeitserwerb (66), Unterrichtsqualität (25), Schulsystem (19), Expertise (17), Intelligenz (14), Kompetenzen von Lehrenden (11), Unterrichtsmethoden (6). Selbstreguliertes Lernen gibt es dort nur als Video, Behaviorismus/Konstruktivismus und Statistik gar nicht; diese Themen trotzdem abdecken (laut README kommen alle Teilbereiche dran).

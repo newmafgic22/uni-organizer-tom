@@ -132,3 +132,12 @@ test("Foliensätze mit Nummer mitten im Namen erkennen", async () => {
   assert.equal(f("GVWL Uebungsblatt 03.pdf"), false);
   assert.equal(f("GvwlHWS2026Kapitel36FiskalKomplett.pdf", false), false);
 });
+
+test("CoTutor-Material zählt als Altklausur-Quelle und wird beim Aufräumen nicht entfernt", async () => {
+  const { istCotutor, istAltklausur } = await import("../src/lib/altklausur.ts");
+  assert.ok(istCotutor({ ilias_id: "cotutor:wdh:11", ordner: "CoTutor" }));
+  assert.ok(istCotutor({ ilias_id: "cotutor:dialog:16" }));
+  assert.ok(!istCotutor({ ilias_id: "12345", ordner: "Vorlesung" }));
+  // als Datei ist es keine Klausur – genau deshalb braucht das Aufräumen die Ausnahme
+  assert.ok(!istAltklausur({ ordner: "CoTutor", dateiname: "CoTutor – Expertise.txt" }));
+});

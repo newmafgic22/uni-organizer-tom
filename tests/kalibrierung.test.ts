@@ -127,6 +127,22 @@ test("Gewichte: häufige Altklausur-Themen öfter, Altklausuren mehr, Grenzen 0,
   assert.equal(themenGewicht({ id: "a" }, new Map([["a", 100], ["b", 0], ["c", 0], ["d", 0]]), { themenPassung: 1, altAufgaben: 0 }), 2.5);
 });
 
+test("CoTutor: nur Wiederholmodus zählt für die Häufigkeit, Varianten zusammen einmal", () => {
+  const h = altHaeufigkeit([
+    {
+      art: "altklausur",
+      katalog: [
+        { stelle_thema: "a", quelle: "CoTutor · Gedächtnis (Variante 1/2)" },
+        { stelle_thema: "a", quelle: "CoTutor · Gedächtnis (Variante 2/2)" },
+        { stelle_thema: "b", quelle: "CoTutor · Intelligenz" },
+        { stelle_thema: "c", quelle: "CoTutor-Lerndialog · Unterricht · Seite 3" },
+        { stelle_thema: "c", quelle: "Klausur 2023, Aufgabe 2 (Variante 1/3)" },
+      ],
+    },
+  ]);
+  assert.deepEqual([...h], [["a", 1], ["b", 1], ["c", 1]]);
+});
+
 test("Prognose nach Erfahrung: nicht abgedeckter Teil zählt halb", () => {
   assert.equal(kalibrierteBereitschaft(80, { abdeckung: 1 }), 80);
   assert.equal(kalibrierteBereitschaft(80, { abdeckung: 0.9 }), 76);

@@ -16,6 +16,18 @@ export const istNebenmaterial = (pfad: string) =>
  */
 export const istCotutor = (m: { ordner?: string | null; ilias_id?: string | null }) => /^cotutor:/i.test(m.ilias_id ?? "") || m.ordner === "CoTutor";
 
+/**
+ * Wie stark zählt eine Altklausur-Aufgabe für „Was kommt wie oft dran?“ (Themengewichtung)?
+ * CoTutor (Tom 14.12.): nur der Wiederholmodus zählt, jede Frage einmal (aufgeteilte Varianten je 1/n);
+ * die Lerndialoge bleiben zum Üben drin, bestimmen aber nicht die Gewichtung.
+ */
+export function haeufigkeitsAnteil(f: { quelle?: string | null }) {
+  const q = f.quelle ?? "";
+  if (/^CoTutor-Lerndialog/i.test(q)) return 0;
+  const v = /^CoTutor ·.*\(Variante \d+\/(\d+)\)\s*$/.exec(q);
+  return v ? 1 / Number(v[1]) : 1;
+}
+
 /** Ist das eine Altklausur (oder ihre Lösung)? Probeklausuren zählen mit, Infoblätter zur Klausur nicht. */
 export const istAltklausur = (m: { ordner: string | null; dateiname: string }) =>
   /klausur|exam|altklaus/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&

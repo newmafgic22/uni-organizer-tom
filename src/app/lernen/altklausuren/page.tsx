@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { anzeigeName, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
 import { kurz, kursFarbe } from "@/lib/farben";
-import { istUebungsTitel } from "@/lib/altklausur";
+import { haeufigkeitsAnteil, istUebungsTitel } from "@/lib/altklausur";
 import { festeKarten, festesFach } from "@/lib/festeKlausuren";
 import { KLAUSUR_2026_NR, KLAUSUR_2026_TITEL } from "@/lib/gvwlKlausur2026";
 
@@ -59,8 +59,10 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
     : [];
   // Wie oft kam welche Vorlesung dran?
   const haeufig = new Map<string, number>();
-  for (const x of alle) if (x.stelleThemaId) haeufig.set(x.stelleThemaId, (haeufig.get(x.stelleThemaId) ?? 0) + 1);
-  const rangliste = [...haeufig].sort((a, b) => b[1] - a[1]);
+  for (const t of fertig)
+    for (const f of (t.katalog ?? []) as KatalogFrage[])
+      if (f.stelle_thema && haeufigkeitsAnteil(f) > 0) haeufig.set(f.stelle_thema, (haeufig.get(f.stelle_thema) ?? 0) + haeufigkeitsAnteil(f));
+  const rangliste = [...haeufig].map(([id, n]) => [id, Math.round(n)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const max = rangliste[0]?.[1] ?? 1;
   const karten =
     termin === ECHT ? (v ? [] : echt) : [...(termin ? [] : v ? [] : echt), ...alle.filter((x) => (!v || x.stelleThemaId === v) && (!termin || x.themaId === termin))];

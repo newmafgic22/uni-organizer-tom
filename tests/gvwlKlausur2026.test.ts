@@ -11,7 +11,7 @@ import {
 } from "../src/lib/gvwlKlausur2026.ts";
 import { festeKarten, festesFach, festNachThema } from "../src/lib/festeKlausuren.ts";
 
-test("echte GVWL-Klausur 14.12.2026: 30 Aufgaben im Klausurformat, eindeutige Nummern", () => {
+test("echte GVWL-Klausur 12.12.2026: 30 Aufgaben im Klausurformat, eindeutige Nummern", () => {
   const a = GVWL_KLAUSUR_2026;
   assert.equal(a.length, 30);
   assert.equal(new Set(a.map((x) => x.id)).size, 30);
@@ -90,7 +90,30 @@ test("gespeicherte Einträge werden gesäubert", () => {
   const e = eintragSaeubern({ a: { "1.1": 2, "1.2": 7, "2.1": " 800 ", "2.2": 5, "3.1": "leer", "9.9": 1, "1.4": "x" }, ausgewertet: true });
   assert.deepEqual(e.a, { "1.1": 2, "2.1": " 800 ", "3.1": "leer" });
   assert.equal(e.ausgewertet, true);
-  assert.deepEqual(eintragSaeubern(null), { a: {}, ausgewertet: false, zeit: undefined });
+  assert.deepEqual(eintragSaeubern(null), { a: {}, s: {}, ausgewertet: false, zeit: undefined });
+});
+
+test("selbst bewerten: zählt vor dem Eintrag, bei Rechen- und Ankreuz-Aufgaben, wird gesäubert", () => {
+  const zahl = GVWL_KLAUSUR_2026.filter((a) => a.z !== undefined);
+  const mc = GVWL_KLAUSUR_2026.find((a) => a.o && typeof a.r === "number")!;
+  assert.ok(zahl.length >= 2);
+  const [z1, z2] = zahl;
+  // ohne Eintrag, aber selbst "gewusst" = 1 Punkt
+  const e1 = auswerten({}, undefined, { [z1.id]: "richtig" });
+  assert.equal(e1.punkte, 1);
+  assert.equal(e1.eingetragen, 1);
+  assert.equal(e1.aufgaben.find((x) => x.id === z1.id)!.selbst, true);
+  // richtige Zahl, aber selbst "nicht gewusst" = 0 Punkte
+  const e2 = auswerten({ [z2.id]: String(z2.z) }, undefined, { [z2.id]: "falsch" });
+  assert.equal(e2.punkte, 0);
+  assert.equal(e2.aufgaben.find((x) => x.id === z2.id)!.status, "falsch");
+  // ohne Selbstbewertung zählt die Zahl
+  assert.equal(auswerten({ [z2.id]: String(z2.z) }).punkte, 1);
+  // auch bei Ankreuz-Aufgaben zählt die Selbstbewertung
+  assert.equal(auswerten({}, undefined, { [mc.id]: "richtig" }).punkte, 1);
+  assert.equal(auswerten({ [mc.id]: mc.r as number }, undefined, { [mc.id]: "falsch" }).punkte, 0);
+  const s = eintragSaeubern({ a: {}, s: { [z1.id]: "richtig", [z2.id]: "vielleicht", [mc.id]: "richtig", "9.9": "falsch" } });
+  assert.deepEqual(s.s, { [z1.id]: "richtig", [mc.id]: "richtig" });
 });
 
 test("Suche findet Fragen über Stichworte in Frage und Antworten (ohne Umlaut-Unterschiede)", () => {
@@ -106,7 +129,7 @@ test("Suche findet Fragen über Stichworte in Frage und Antworten (ohne Umlaut-U
 test("als Altklausur/Probeklausur Nr. 11 bei GVWL, Antworten zählen wie normale Fragen", () => {
   const fach = festesFach("Grundlagen der Volkswirtschaftslehre [V] (HWS 2026)")!;
   assert.equal(fach.kuerzel, "gvwl");
-  assert.ok(fach.klausuren.some((k) => k.nr === KLAUSUR_2026_NR && k.titel.includes("14.12.2026")));
+  assert.ok(fach.klausuren.some((k) => k.nr === KLAUSUR_2026_NR && k.titel.includes("12.12.2026")));
   assert.equal(new Set(fach.klausuren.map((k) => k.nr)).size, fach.klausuren.length);
   const karten = festeKarten(fach, KLAUSUR_2026_NR, "kurs-1");
   assert.equal(karten.length, 30);

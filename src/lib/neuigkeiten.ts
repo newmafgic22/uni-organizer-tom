@@ -13,7 +13,7 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
-    id: "2026-12-14c",
+    id: "2026-12-14f",
     datum: "2026-12-14",
     titel: "Bildungspsychologie: der CoTutor ist jetzt in der App",
     punkte: [
@@ -21,6 +21,35 @@ export const NEUIGKEITEN: Neuigkeit[] = [
       "Für Psychologie gibt es keine Altklausuren, deshalb zählen die CoTutor-Fragen wie Altklausuren: beim Wiederholen, im Glücksrad, bei der Themengewichtung und in der Prognose.",
       "Du findest sie unter Bildungspsychologie bei den Altklausuren, sortiert nach Vorlesung, und als Text unter Material im Ordner CoTutor.",
     ],
+  },
+  {
+    id: "2026-12-14e",
+    datum: "2026-12-14",
+    titel: "Datum der VWL-Klausur korrigiert",
+    punkte: [
+      "Die echte VWL-Klausur heißt jetzt richtig „GVWL-Klausur 12.12.2026“, in der Auswertung, bei den Altklausuren und im Bericht.",
+      "Deine eingetragenen Antworten bleiben erhalten.",
+    ],
+  },
+  {
+    id: "2026-12-14d",
+    datum: "2026-12-14",
+    titel: "Jede Klausuraufgabe selbst bewerten",
+    punkte: [
+      "„Gewusst“ und „Nicht gewusst“ gibt es in der Klausur-Auswertung jetzt bei allen Aufgaben, auch beim Ankreuzen.",
+      "Praktisch, wenn du nicht mehr sicher weißt, was du angekreuzt hast: Lösung ansehen, selbst bewerten, zählt sofort in die Punkte.",
+    ],
+    link: { href: "/lernen/klausur-auswerten", label: "Zur Auswertung" },
+  },
+  {
+    id: "2026-12-14c",
+    datum: "2026-12-14",
+    titel: "Rechenaufgaben selbst bewerten",
+    punkte: [
+      "In „Meine Klausur auswerten“ siehst du nach dem Auswerten bei jeder Rechenaufgabe das richtige Ergebnis.",
+      "Weißt du noch, was du gerechnet hast, tippst du einfach „Gewusst“ oder „Nicht gewusst“. Das zählt dann so in deine Punkte, auch wenn du vorher keine Zahl eingetragen hast.",
+    ],
+    link: { href: "/lernen/klausur-auswerten", label: "Zur Auswertung" },
   },
   {
     id: "2026-12-14b",
@@ -39,7 +68,7 @@ export const NEUIGKEITEN: Neuigkeit[] = [
     datum: "2026-12-14",
     titel: "VWL: Meine Klausur auswerten",
     punkte: [
-      "Bei Grundlagen der VWL gibt es jetzt „Meine Klausur auswerten“: alle 30 Aufgaben der Klausur vom 14.12. mit vollem Text.",
+      "Bei Grundlagen der VWL gibt es jetzt „Meine Klausur auswerten“: alle 30 Aufgaben der Klausur vom 12.12. mit vollem Text.",
       "Du tippst einfach auf den Text deiner Antwort, egal welche Version (A, B, C, D) du hattest. Mit der Suche findest du jede Frage über ein Stichwort. Bei den Rechenaufgaben trägst du die Zahl ein.",
       "Erst wenn du auf „Auswerten“ tippst, siehst du die Lösungen: Punkte, Prozent, jeder Teil einzeln und zu jeder Frage die richtige Antwort mit kurzer Begründung.",
       "Deine Einträge werden nur für dich gespeichert und lassen sich jederzeit ändern.",

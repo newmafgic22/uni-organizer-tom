@@ -10,7 +10,7 @@ import { istUebungsTitel } from "@/lib/altklausur";
 import { festeKarten, festesFach } from "@/lib/festeKlausuren";
 import { KLAUSUR_2026_NR, KLAUSUR_2026_TITEL } from "@/lib/gvwlKlausur2026";
 
-/** Auswahl-Wert der echten GVWL-Klausur vom 14.12.2026 (steht im Code, nicht in der Datenbank) */
+/** Auswahl-Wert der echten GVWL-Klausur vom 12.12.2026 (steht im Code, nicht in der Datenbank) */
 const ECHT = "echt-2026";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +52,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
       kursId: kurs,
     })),
   );
-  // GVWL: die echte Klausur vom 14.12.2026 steht im Code (wie die Probeklausuren) und zählt wie normale Fragen
+  // GVWL: die echte Klausur vom 12.12.2026 steht im Code (wie die Probeklausuren) und zählt wie normale Fragen
   const gvwl = !uebung && festesFach(k.name)?.kuerzel === "gvwl" ? festesFach(k.name)! : null;
   const echt: Karte[] = gvwl
     ? festeKarten(gvwl, KLAUSUR_2026_NR, kurs).map((x) => ({ ...x, quelle: `${KLAUSUR_2026_TITEL}, ${x.quelle}` }))

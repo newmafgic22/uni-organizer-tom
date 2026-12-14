@@ -1,4 +1,4 @@
-// Die echte GVWL-Klausur vom 14.12.2026 (Mikro + Makro), Fragen und Lösungen von Ace aufgeschrieben und nachgerechnet
+// Die echte GVWL-Klausur vom 12.12.2026 (Mikro + Makro), Fragen und Lösungen von Ace aufgeschrieben und nachgerechnet
 // (tests/gvwlKlausur2026.test.ts rechnet die Rechenaufgaben noch einmal nach).
 // Es gab mehrere Versionen (Tom D, Fynn A) mit gleichen Fragen in anderer Reihenfolge. Deshalb wählt man in
 // „Meine Klausur auswerten“ (/lernen/klausur-auswerten) die Antwort über ihren Text, nicht über a/b/c/d.
@@ -17,8 +17,9 @@ export const TEILE = Object.keys(TEIL_NAME) as Teil[];
 
 export type EchteAufgabe = ProbeAufgabe & { id: string };
 
+/** Speicher-Schlüssel der Antworten (bleibt trotz Datumskorrektur auf 12.12. gleich, sonst wären gespeicherte Antworten weg) */
 export const KLAUSUR_2026_ID = "gvwl-2026-12-14";
-export const KLAUSUR_2026_TITEL = "GVWL-Klausur 14.12.2026";
+export const KLAUSUR_2026_TITEL = "GVWL-Klausur 12.12.2026";
 /** Platz in der Liste der festen GVWL-Klausuren (nach den Probeklausuren 1–10) */
 export const KLAUSUR_2026_NR = 11;
 /** Punkte: 30 Aufgaben je 1 Punkt, bestanden sicher ab 50 % (Steckbrief, Altklausur 2024 Musterlösung) */
@@ -359,7 +360,7 @@ export const teilVon = (id: string): Teil => TEILE[Number(id.split(".")[0]) - 1]
 /** Als feste Klausur (für Probeklausur, Prüfungs-Simulation, Altklausuren üben und die Fach-Suche) */
 export const GVWL_KLAUSUR_2026_FEST: ProbeKlausurFest = {
   nr: KLAUSUR_2026_NR,
-  titel: "Echte Klausur 14.12.2026",
+  titel: "Echte Klausur 12.12.2026",
   aufgaben: GVWL_KLAUSUR_2026.map((x) => {
     const a: ProbeAufgabe & { id?: string } = { ...x };
     delete a.id;
@@ -369,9 +370,11 @@ export const GVWL_KLAUSUR_2026_FEST: ProbeKlausurFest = {
 
 /** Eine eingetragene Antwort: Index der gewählten Option (in unserer Reihenfolge), Text im Zahlenfeld oder "leer" */
 export type EigeneAntwort = number | string;
-export type Eintrag = { a: Record<string, EigeneAntwort>; ausgewertet?: boolean; zeit?: string };
+/** Selbst bewertet (nach dem Auswerten, jede Aufgabe): wer nicht mehr weiß, was er hatte, sieht die Lösung und klickt „gewusst“ */
+export type Selbst = "richtig" | "falsch";
+export type Eintrag = { a: Record<string, EigeneAntwort>; s?: Record<string, Selbst>; ausgewertet?: boolean; zeit?: string };
 
-export type AufgabenErgebnis = { id: string; teil: Teil; status: "richtig" | "falsch" | "leer"; punkte: number; max: number };
+export type AufgabenErgebnis = { id: string; teil: Teil; status: "richtig" | "falsch" | "leer"; punkte: number; max: number; selbst?: boolean };
 export type Auswertung = {
   punkte: number;
   max: number;
@@ -389,10 +392,11 @@ export function istEingetragen(x: EigeneAntwort | undefined) {
   return x.trim() !== "";
 }
 
-/** Punkte für eine Aufgabe: 1 Punkt, wenn richtig, keine Minuspunkte */
-export function bewerteAufgabe(a: EchteAufgabe, x: EigeneAntwort | undefined): AufgabenErgebnis {
+/** Punkte für eine Aufgabe: 1 Punkt, wenn richtig, keine Minuspunkte. Eine eigene Bewertung („gewusst“) zählt vor dem Eintrag. */
+export function bewerteAufgabe(a: EchteAufgabe, x: EigeneAntwort | undefined, selbst?: Selbst): AufgabenErgebnis {
   const max = a.p ?? 1;
   const basis = { id: a.id, teil: teilVon(a.id), max };
+  if (selbst) return { ...basis, status: selbst, punkte: selbst === "richtig" ? max : 0, selbst: true };
   if (!istEingetragen(x) || x === "leer") return { ...basis, status: "leer", punkte: 0 };
   let richtig = false;
   if (a.z !== undefined) richtig = typeof x === "string" && zahlRichtig(x, a.z, a.tol);
@@ -400,8 +404,8 @@ export function bewerteAufgabe(a: EchteAufgabe, x: EigeneAntwort | undefined): A
   return { ...basis, status: richtig ? "richtig" : "falsch", punkte: richtig ? max : 0 };
 }
 
-export function auswerten(antworten: Record<string, EigeneAntwort>, aufgaben: EchteAufgabe[] = GVWL_KLAUSUR_2026): Auswertung {
-  const ergebnisse = aufgaben.map((a) => bewerteAufgabe(a, antworten[a.id]));
+export function auswerten(antworten: Record<string, EigeneAntwort>, aufgaben: EchteAufgabe[] = GVWL_KLAUSUR_2026, selbst: Record<string, Selbst> = {}): Auswertung {
+  const ergebnisse = aufgaben.map((a) => bewerteAufgabe(a, antworten[a.id], selbst[a.id]));
   const punkte = ergebnisse.reduce((s, x) => s + x.punkte, 0);
   const max = ergebnisse.reduce((s, x) => s + x.max, 0);
   const prozent = max ? Math.round((punkte / max) * 1000) / 10 : 0;
@@ -410,7 +414,7 @@ export function auswerten(antworten: Record<string, EigeneAntwort>, aufgaben: Ec
     max,
     prozent,
     bestanden: prozent >= KLAUSUR_2026_BESTEHEN,
-    eingetragen: aufgaben.filter((a) => istEingetragen(antworten[a.id])).length,
+    eingetragen: aufgaben.filter((a) => istEingetragen(antworten[a.id]) || !!selbst[a.id]).length,
     teile: TEILE.map((teil) => {
       const l = ergebnisse.filter((x) => x.teil === teil);
       return { teil, punkte: l.reduce((s, x) => s + x.punkte, 0), max: l.reduce((s, x) => s + x.max, 0) };
@@ -430,7 +434,10 @@ export function eintragSaeubern(x: unknown): Eintrag {
     else if (auf.o && typeof v === "number" && Number.isInteger(v) && v >= 0 && v < auf.o.length) a[auf.id] = v;
     else if (auf.z !== undefined && typeof v === "string" && v.trim()) a[auf.id] = v.slice(0, 40);
   }
-  return { a, ausgewertet: roh.ausgewertet === true, zeit: typeof roh.zeit === "string" ? roh.zeit.slice(0, 40) : undefined };
+  const s: Record<string, Selbst> = {};
+  const sq = roh.s && typeof roh.s === "object" ? (roh.s as Record<string, unknown>) : {};
+  for (const auf of GVWL_KLAUSUR_2026) if ((sq[auf.id] === "richtig" || sq[auf.id] === "falsch")) s[auf.id] = sq[auf.id] as Selbst;
+  return { a, s, ausgewertet: roh.ausgewertet === true, zeit: typeof roh.zeit === "string" ? roh.zeit.slice(0, 40) : undefined };
 }
 
 /** Suche: Kleinschreibung, ohne Umlaut-Unterschiede, alle Wörter müssen in Frage oder Antworten vorkommen */

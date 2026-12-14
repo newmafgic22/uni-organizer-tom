@@ -13,6 +13,7 @@ import {
   type EchteAufgabe,
   type EigeneAntwort,
   type Eintrag,
+  type Selbst,
 } from "@/lib/gvwlKlausur2026";
 import { zahlText } from "@/lib/gvwlProbeklausuren";
 
@@ -62,6 +63,8 @@ const loesungText = (a: EchteAufgabe) => (a.o && typeof a.r === "number" ? a.o[a
 export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: string | null }) {
   const [antworten, setAntworten] = useState<Record<string, EigeneAntwort>>(start.a);
   const [ausgewertet, setAusgewertet] = useState(!!start.ausgewertet);
+  // Rechenaufgaben: nach dem Auswerten selbst „gewusst / nicht gewusst“ (z. B. wenn man die eigene Zahl nicht mehr weiß)
+  const [selbst, setSelbst] = useState<Record<string, Selbst>>(start.s ?? {});
   const [suche, setSuche] = useState("");
   const [filter, setFilter] = useState<Filter>("alle");
   const [ergFilter, setErgFilter] = useState<ErgebnisFilter>("alle");
@@ -76,12 +79,12 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
     }
     setStatus("speichert");
     const id = setTimeout(() => {
-      klausurEintragSpeichern({ a: antworten, ausgewertet })
+      klausurEintragSpeichern({ a: antworten, s: selbst, ausgewertet })
         .then((r) => setStatus(r.ok ? "gespeichert" : "fehler"))
         .catch(() => setStatus("fehler"));
     }, 600);
     return () => clearTimeout(id);
-  }, [antworten, ausgewertet]);
+  }, [antworten, selbst, ausgewertet]);
 
   const setze = (id: string, x: EigeneAntwort | undefined) =>
     setAntworten((alt) => {
@@ -91,10 +94,18 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
       return neu;
     });
 
-  const erg = useMemo(() => auswerten(antworten), [antworten]);
+  const erg = useMemo(() => auswerten(antworten, undefined, selbst), [antworten, selbst]);
+  const selbstSetzen = (id: string, x: Selbst | undefined) =>
+    setSelbst((alt) => {
+      const neu = { ...alt };
+      if (x) neu[id] = x;
+      else delete neu[id];
+      return neu;
+    });
   const nachId = useMemo(() => new Map(erg.aufgaben.map((x) => [x.id, x])), [erg]);
   const max = erg.max;
   const fehlend = GVWL_KLAUSUR_2026.length - erg.eingetragen;
+  const anzahlSelbst = erg.aufgaben.filter((x) => x.selbst).length;
 
   const sichtbar = GVWL_KLAUSUR_2026.filter((a) => {
     if (!passtSuche(a, suche)) return false;
@@ -183,6 +194,8 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
               Sicher bestanden ab {KLAUSUR_2026_BESTEHEN} %, also {max * (KLAUSUR_2026_BESTEHEN / 100)} Punkten (laut Altklausur 2024). Jede Aufgabe zählt 1 Punkt,
               falsche Kreuze geben keine Minuspunkte. Einen Notenschlüssel für GVWL kennen wir nicht, deshalb steht hier keine Note.
               {fehlend > 0 ? ` ${fehlend} Aufgaben ohne Eintrag zählen als 0 Punkte.` : ""}
+              {" "}Bei jeder Aufgabe kannst du unten nach dem Blick auf die Lösung selbst „Gewusst“ oder „Nicht gewusst“ wählen
+              {anzahlSelbst > 0 ? ` (${anzahlSelbst} selbst bewertet)` : ""}.
             </p>
           </div>
           {teilKarten}
@@ -245,13 +258,45 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                     <dt className="text-xs font-medium text-zinc-500">Deine Antwort</dt>
                     <dd className={x.status === "falsch" ? "text-rose-700 dark:text-rose-300" : ""}>{antwortText(a, antworten[a.id])}</dd>
                   </div>
-                  {x.status !== "richtig" && (
-                    <div className="rounded-lg bg-emerald-50 px-3 py-2 dark:bg-emerald-500/10">
-                      <dt className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Richtig wäre</dt>
-                      <dd className="text-emerald-900 dark:text-emerald-200">{loesungText(a)}</dd>
-                    </div>
-                  )}
+                  <div className="rounded-lg bg-emerald-50 px-3 py-2 dark:bg-emerald-500/10">
+                    <dt className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      {a.z !== undefined ? "Richtiges Ergebnis" : "Richtige Antwort"}
+                    </dt>
+                    <dd className="text-emerald-900 dark:text-emerald-200">{loesungText(a)}</dd>
+                  </div>
                 </dl>
+                <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                    <p className="text-xs text-zinc-500">
+                      {x.selbst
+                        ? "Selbst bewertet, zählt so in die Punkte."
+                        : a.z !== undefined
+                          ? "Weißt du noch, was du gerechnet hast? Dann bewerte selbst."
+                          : "Weißt du noch, was du angekreuzt hast? Dann bewerte selbst."}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        aria-pressed={selbst[a.id] === "richtig"}
+                        className={chip(selbst[a.id] === "richtig")}
+                        onClick={() => selbstSetzen(a.id, selbst[a.id] === "richtig" ? undefined : "richtig")}
+                      >
+                        Gewusst
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={selbst[a.id] === "falsch"}
+                        className={chip(selbst[a.id] === "falsch")}
+                        onClick={() => selbstSetzen(a.id, selbst[a.id] === "falsch" ? undefined : "falsch")}
+                      >
+                        Nicht gewusst
+                      </button>
+                      {x.selbst && (
+                        <button type="button" className="px-2 text-xs text-zinc-500 underline" onClick={() => selbstSetzen(a.id, undefined)}>
+                          {istEingetragen(antworten[a.id]) && antworten[a.id] !== "leer" ? (a.z !== undefined ? "Nach meiner Zahl bewerten" : "Nach meinem Kreuz bewerten") : "Zurücksetzen"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
                   <span className="font-medium text-zinc-800 dark:text-zinc-100">Warum: </span>
                   {a.e}

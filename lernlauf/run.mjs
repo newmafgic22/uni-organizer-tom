@@ -26,7 +26,9 @@ async function holeMitRetry(url, opt = {}, versuche = 5) {
   }
 }
 const MODUS = process.env.MODUS ?? "alle";
-const PROMPT = readFileSync(new URL("./prompt.md", import.meta.url), "utf8");
+// Erfahrungen aus echten Klausuren (Meta-Regeln, fachübergreifend): an die Prompts für neue Fragen und Karten anhängen
+const KALIBRIERUNG = readFileSync(new URL("./kalibrierung.md", import.meta.url), "utf8");
+const PROMPT = readFileSync(new URL("./prompt.md", import.meta.url), "utf8") + "\n\n" + KALIBRIERUNG;
 const PROMPT_ALTKLAUSUR = readFileSync(new URL("./prompt-altklausur.md", import.meta.url), "utf8");
 const PROMPT_UEBUNG = readFileSync(new URL("./prompt-uebung.md", import.meta.url), "utf8");
 const PROMPT_KORREKTUR = readFileSync(new URL("./prompt-korrektur.md", import.meta.url), "utf8");
@@ -35,7 +37,7 @@ const PROMPT_GLOSSAR = readFileSync(new URL("./prompt-glossar.md", import.meta.u
 const PROMPT_FORMELN = readFileSync(new URL("./prompt-formeln.md", import.meta.url), "utf8");
 const PROMPT_SPICKZETTEL = readFileSync(new URL("./prompt-spickzettel.md", import.meta.url), "utf8");
 const PROMPT_HAEUFIGKEIT = readFileSync(new URL("./prompt-haeufigkeit.md", import.meta.url), "utf8");
-const PROMPT_KARTEN = readFileSync(new URL("./prompt-karten.md", import.meta.url), "utf8");
+const PROMPT_KARTEN = readFileSync(new URL("./prompt-karten.md", import.meta.url), "utf8") + "\n\n" + KALIBRIERUNG;
 const PROMPT_GRAFIKEN = readFileSync(new URL("./prompt-grafiken.md", import.meta.url), "utf8");
 const PROMPT_GRAFIKEN_PRUEFEN = readFileSync(new URL("./prompt-grafiken-pruefen.md", import.meta.url), "utf8");
 const GRAFIK_FORMAT = readFileSync(new URL("./grafik-format.md", import.meta.url), "utf8");

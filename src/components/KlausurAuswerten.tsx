@@ -4,6 +4,7 @@ import { klausurEintragSpeichern } from "@/app/lernen/klausur-auswerten/actions"
 import {
   GVWL_KLAUSUR_2026,
   KLAUSUR_2026_BESTEHEN,
+  KLAUSUR_2026_ID,
   TEIL_NAME,
   auswerten,
   istEingetragen,
@@ -189,6 +190,9 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
             <button type="button" className="knopf-2" onClick={() => (setAusgewertet(false), nachOben())}>
               Antworten ändern
             </button>
+            <a href={`/lernen/kalibrierung?klausur=${KLAUSUR_2026_ID}`} className="knopf-2">
+              Vorbereitung vs. Klausur
+            </a>
             {kursId && (
               <a href={`/lernen/altklausuren?kurs=${kursId}&termin=echt-2026`} className="knopf-2">
                 Klausur nochmal üben

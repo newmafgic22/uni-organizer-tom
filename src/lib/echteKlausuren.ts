@@ -1,0 +1,79 @@
+// Echte Klausuren, die nach dem Schreiben eingetragen wurden (Fragen + Lösungen).
+// Jede Klausur hier wird automatisch gegen unser Lernmaterial abgeglichen (Bericht „Vorbereitung vs. Klausur“,
+// /lernen/kalibrierung) und verfeinert die fachübergreifenden Faustregeln (src/lib/kalibrierung.ts).
+// Neue Klausur eintragen: Aufgaben wie in gvwlKlausur2026.ts anlegen und hier ergänzen; Vorlesung je Aufgabe
+// möglichst angeben (genau wie der Titel des Lernthemas), sonst wird sie über die ähnlichsten Fragen geschätzt.
+import { GVWL_KLAUSUR_2026, KLAUSUR_2026_ID, KLAUSUR_2026_NR, KLAUSUR_2026_TITEL, teilVon } from "./gvwlKlausur2026.ts";
+import type { EchteKlausurAufgabe } from "./kalibrierung.ts";
+
+export type EchteKlausur = {
+  id: string;
+  /** Kurzname des Fachs, z. B. "GVWL" */
+  fach: string;
+  /** erkennt die Kurse des Fachs am Namen */
+  kursPasst: RegExp;
+  titel: string;
+  /** Tag der Klausur (YYYY-MM-DD) */
+  datum: string;
+  aufgaben: EchteKlausurAufgabe[];
+  /** Nummer dieser Klausur unter den festen Klausuren (wird beim Abgleich nicht als Probeklausur gezählt) */
+  festNr?: number;
+  /** Seite zum Eintragen der eigenen Antworten */
+  eintragen?: string;
+};
+
+// Vorlesung je Aufgabe der GVWL-Klausur (Titel der Lernthemen)
+const GVWL_VL: Record<string, string> = {
+  "1.1": "VL 03 (Teil 1) – Der Wettbewerbsmarkt – Angebot, Nachfrage und Preiselastizitäten",
+  "1.2": "VL 02 – Opportunitätskosten und bilateraler Handel",
+  "1.3": "VL 04 – Der Wettbewerbsmarkt – Anwendungen und Eigenschaften",
+  "1.4": "VL 08 – Informationsökonomik: asymmetrische Information",
+  "1.5": "VL 05 (Teil 1) – Unternehmen in Wettbewerbsmärkten – Produktions- und Kostenfunktionen",
+  "1.6": "VL 06 (Teil 2) – Monopolistische Konkurrenz",
+  "1.7": "VL 07 – Oligopol und strategische Interaktion",
+  "1.8": "VL 09 – Güterkategorien",
+  "1.9": "VL 10 – Grundbegriffe: Welche Steuerarten gibt es?",
+  "1.10": "VL 05 (Teil 1) – Unternehmen in Wettbewerbsmärkten – Produktions- und Kostenfunktionen",
+  "1.11": "VL 01 – Einführung",
+  "2.1": "VL 05 (Teil 1) – Unternehmen in Wettbewerbsmärkten – Produktions- und Kostenfunktionen",
+  "2.2": "VL 11 – Internationaler Handel und Handelspolitik",
+  "2.3": "VL 06 (Teil 1) – Monopol: Definition und Ursachen",
+  "2.4": "VL 04 – Der Wettbewerbsmarkt – Anwendungen und Eigenschaften",
+  "3.1": "Kapitel 23 – Volkswirtschaftliche Gesamtrechnung",
+  "3.2": "Kapitel 34 – Gesamtwirtschaftliche Nachfrage und gesamtwirtschaftliches Angebot",
+  "3.3": "Kapitel 24 – Verbraucherpreisindex",
+  "3.4": "Kapitel 26 – Sparen und Investition",
+  "3.5": "Kapitel 26 – Sparen und Investition",
+  "3.6": "Kapitel 28 – Arbeitslosigkeit",
+  "3.7": "Kapitel 30 – Geldmengenwachstum und Inflation",
+  "3.8": "Kapitel 30 – Geldmengenwachstum und Inflation",
+  "3.9": "Kapitel 25 – Produktion und Wachstum",
+  "3.10": "Kapitel 34 – Gesamtwirtschaftliche Nachfrage und gesamtwirtschaftliches Angebot",
+  "3.11": "Kapitel 29 – Das monetäre System",
+  "4.1": "Kapitel 23 – Volkswirtschaftliche Gesamtrechnung",
+  "4.2": "Kapitel 25 – Produktion und Wachstum",
+  "4.3": "Kapitel 23 – Volkswirtschaftliche Gesamtrechnung",
+  "4.4": "Kapitel 28 – Arbeitslosigkeit",
+};
+
+export const ECHTE_KLAUSUREN: EchteKlausur[] = [
+  {
+    id: KLAUSUR_2026_ID,
+    fach: "GVWL",
+    kursPasst: /volkswirtschaft/i,
+    titel: KLAUSUR_2026_TITEL,
+    datum: "2026-12-14",
+    festNr: KLAUSUR_2026_NR,
+    eintragen: "/lernen/klausur-auswerten",
+    aufgaben: GVWL_KLAUSUR_2026.map((a) => ({
+      id: a.id,
+      text: [a.f, ...(a.o ?? [])].join(" "),
+      typ: teilVon(a.id).endsWith("rechnen") ? "rechnen" : "mc",
+      thema: a.t,
+      vorlesung: GVWL_VL[a.id],
+    })),
+  },
+];
+
+export const echteKlausur = (id: string | undefined) => ECHTE_KLAUSUREN.find((k) => k.id === id) ?? ECHTE_KLAUSUREN[0];
+export const echteKlausurenFuer = (kursName: string) => ECHTE_KLAUSUREN.filter((k) => k.kursPasst.test(kursName));

@@ -14,6 +14,8 @@ export type KlausurStand = {
   prognose?: Prognose | null;
   /** Lernzeit für diese Klausur in Sekunden (gesamt) */
   lernzeit?: number;
+  /** Prognose nach Erfahrung aus echten Klausuren (Kalibrierung): Anteil der echten Klausur, der etwa sitzt */
+  kalibriert?: { prozent: number; abdeckung: number; basis: number } | null;
 };
 
 function tageBis(d: Date) {
@@ -160,6 +162,13 @@ function PrognoseZeile({ s, farbe }: { s: KlausurStand; farbe: string }) {
         {p.tempo > 0 ? `Dein Tempo: ${String(p.tempo).replace(".", ",")} neue sitzende Fragen pro Tag (letzte 7 Tage). ` : "Noch kein Tempo messbar. "}
         {gut ? "Damit bist du auf Kurs für 80 %." : p.proTagFuer80 > 0 ? `Für 80 % brauchst du ab jetzt etwa ${p.proTagFuer80} Fragen pro Tag, die sitzen.` : ""}
       </p>
+      {s.kalibriert && (
+        <p className="mt-1 text-xs text-zinc-500">
+          Nach Erfahrung aus {s.kalibriert.basis === 1 ? "der bisherigen echten Klausur" : `${s.kalibriert.basis} echten Klausuren`} deckt unser Material etwa{" "}
+          {Math.round(s.kalibriert.abdeckung * 100)} % der Aufgaben ab. Auf die echte Klausur gerechnet heißt das eher{" "}
+          <b className="tabular-nums text-zinc-700 dark:text-zinc-200">~{s.kalibriert.prozent} %</b>.
+        </p>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest
 import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
 import { ANA_PROBEKLAUSUREN } from "./anaProbeklausuren.ts";
 import { QM_PROBEKLAUSUREN } from "./qmProbeklausuren.ts";
+import { GVWL_KLAUSUR_2026_FEST } from "./gvwlKlausur2026.ts";
 
 export type FestesFach = {
   /** Kürzel für gemeinsame Runden: Karten werden als "<kuerzel>:<nr>" gespeichert */
@@ -23,7 +24,8 @@ const FAECHER: FestesFach[] = [
     passt: /volkswirtschaft/i,
     minuten: GVWL_MINUTEN,
     bestehen: GVWL_BESTEHEN,
-    klausuren: GVWL_PROBEKLAUSUREN,
+    // Nr. 11 ist die echte Klausur vom 14.12.2026 (zum Nachüben, zählt wie normale Fragen)
+    klausuren: [...GVWL_PROBEKLAUSUREN, GVWL_KLAUSUR_2026_FEST],
     format:
       "30 Aufgaben, zuerst 15 Mikro, dann 15 Makro, je 11 Multiple Choice (genau eine Antwort richtig) und 4 Rechenaufgaben, bei denen nur das Ergebnis ins Lösungsfeld kommt. Jede Aufgabe 1 Punkt",
   },

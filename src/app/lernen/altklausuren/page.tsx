@@ -7,6 +7,11 @@ import { anzeigeName, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { istUebungsTitel } from "@/lib/altklausur";
+import { festeKarten, festesFach } from "@/lib/festeKlausuren";
+import { KLAUSUR_2026_NR, KLAUSUR_2026_TITEL } from "@/lib/gvwlKlausur2026";
+
+/** Auswahl-Wert der echten GVWL-Klausur vom 14.12.2026 (steht im Code, nicht in der Datenbank) */
+const ECHT = "echt-2026";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +52,18 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
       kursId: kurs,
     })),
   );
+  // GVWL: die echte Klausur vom 14.12.2026 steht im Code (wie die Probeklausuren) und zählt wie normale Fragen
+  const gvwl = !uebung && festesFach(k.name)?.kuerzel === "gvwl" ? festesFach(k.name)! : null;
+  const echt: Karte[] = gvwl
+    ? festeKarten(gvwl, KLAUSUR_2026_NR, kurs).map((x) => ({ ...x, quelle: `${KLAUSUR_2026_TITEL}, ${x.quelle}` }))
+    : [];
   // Wie oft kam welche Vorlesung dran?
   const haeufig = new Map<string, number>();
   for (const x of alle) if (x.stelleThemaId) haeufig.set(x.stelleThemaId, (haeufig.get(x.stelleThemaId) ?? 0) + 1);
   const rangliste = [...haeufig].sort((a, b) => b[1] - a[1]);
   const max = rangliste[0]?.[1] ?? 1;
-  const karten = alle.filter((x) => (!v || x.stelleThemaId === v) && (!termin || x.themaId === termin));
+  const karten =
+    termin === ECHT ? (v ? [] : echt) : [...(termin ? [] : v ? [] : echt), ...alle.filter((x) => (!v || x.stelleThemaId === v) && (!termin || x.themaId === termin))];
   const farbe = kursFarbe(anzeigeName(k.name));
   const link = (p: Record<string, string | undefined>) => {
     const q = new URLSearchParams({ kurs, ...(uebung ? { art: "uebung" } : {}), ...Object.fromEntries(Object.entries(p).filter(([, x]) => x)) } as Record<string, string>);
@@ -71,7 +82,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
           </p>
           <h1 className="seitentitel">{wort} üben</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {alle.length} {uebung ? "Aufgaben" : "echte Aufgaben"} aus {fertig.length} {uebung ? "Übungsblättern" : "Altklausuren"}
+            {alle.length + echt.length} {uebung ? "Aufgaben" : "echte Aufgaben"} aus {fertig.length + (echt.length ? 1 : 0)} {uebung ? "Übungsblättern" : "Altklausuren"}
             {offen ? ` · ${offen} weitere werden gerade aufbereitet` : ""}. Unter jeder Aufgabe zeigt „Wo steht das?“ die passende Stelle aus der Vorlesung.
             {uebung ? " Zu diesen Blättern gibt es keine offizielle Musterlösung: Die Lösungswege hat Claude erstellt." : ""}
           </p>
@@ -103,7 +114,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
 
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Link href={link({})} className={`chip !py-1 ${!v && !termin ? "!bg-accent-600 !text-white" : ""}`}>
-            Alle ({alle.length})
+            Alle ({alle.length + echt.length})
           </Link>
           {v && <span className="chip !bg-accent-600 !py-1 !text-white">{vlTitel.get(v)} ({karten.length})</span>}
           <form action="/lernen/altklausuren" className="ml-auto">
@@ -111,6 +122,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
             {uebung && <input type="hidden" name="art" value="uebung" />}
             <select name="termin" defaultValue={termin ?? ""} className="eingabe !w-auto !py-1 text-sm" aria-label={uebung ? "Übungsblatt auswählen" : "Klausur auswählen"}>
               <option value="">{uebung ? "Alle Blätter gemischt" : "Alle Klausuren gemischt"}</option>
+              {echt.length > 0 && <option value={ECHT}>{KLAUSUR_2026_TITEL} (deine Klausur)</option>}
               {fertig.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.titel}
@@ -122,7 +134,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
         </div>
 
         {karten.length ? (
-          <Abfrage key={`${v}-${termin}`} kursId={kurs} karten={kartenHtml(karten)} />
+          <Abfrage key={`${v}-${termin}`} kursId={kurs} karten={kartenHtml(karten)} fest={termin === ECHT} />
         ) : (
           <div className="karte text-sm text-zinc-500">
             {offen ? `Die ${wort} werden gerade vom Lernlauf aufbereitet. Schau in ein paar Minuten wieder rein.` : `Noch keine ${wort} eingereiht.`}

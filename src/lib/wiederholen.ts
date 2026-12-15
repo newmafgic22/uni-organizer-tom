@@ -10,7 +10,17 @@ export type ThemaInfo = { id: string; fertig_at: string | null; klausur_am: stri
 const TAG = 86_400_000;
 export const ABSTAENDE = [1, 3, 7, 14, 30];
 
-export type Status = { thema_id: string; nr: number; faellig: boolean; neu: boolean; faellig_am: number; serie: number; klausur: number };
+export type Status = {
+  thema_id: string;
+  nr: number;
+  faellig: boolean;
+  neu: boolean;
+  faellig_am: number;
+  serie: number;
+  klausur: number;
+  /** Bewertung der letzten Antwort (null = noch nie geübt) */
+  letzte: "richtig" | "teilweise" | "falsch" | null;
+};
 
 export function fragenStatus(themen: ThemaInfo[], antworten: Antwort[], jetzt = Date.now()): Status[] {
   const nachFrage = new Map<string, Antwort[]>();
@@ -31,7 +41,7 @@ export function fragenStatus(themen: ThemaInfo[], antworten: Antwort[], jetzt = 
         .filter((a) => Date.parse(a.created_at) >= ab)
         .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       if (!liste.length) {
-        out.push({ thema_id: t.id, nr, faellig: false, neu: true, faellig_am: Infinity, serie: 0, klausur });
+        out.push({ thema_id: t.id, nr, faellig: false, neu: true, faellig_am: Infinity, serie: 0, klausur, letzte: null });
         continue;
       }
       const letzte = liste[liste.length - 1];
@@ -42,7 +52,8 @@ export function fragenStatus(themen: ThemaInfo[], antworten: Antwort[], jetzt = 
       // vor der Klausur: höchstens die Hälfte der Restzeit warten
       if (Number.isFinite(klausur) && klausur > zeit) tage = Math.min(tage, Math.max(1, Math.floor((klausur - zeit) / TAG / 2)));
       const faellig_am = tage === 0 ? zeit : startTag(zeit) + tage * TAG;
-      out.push({ thema_id: t.id, nr, faellig: faellig_am <= heuteEnde.getTime(), neu: false, faellig_am, serie, klausur });
+      const b = letzte.bewertung === "richtig" || letzte.bewertung === "teilweise" ? letzte.bewertung : "falsch";
+      out.push({ thema_id: t.id, nr, faellig: faellig_am <= heuteEnde.getTime(), neu: false, faellig_am, serie, klausur, letzte: b });
     }
   }
   return out;
@@ -68,14 +79,15 @@ type Db = { from: (t: string) => any }; // eslint-disable-line @typescript-eslin
 /** Lädt fertige Themen + Antworten und berechnet den Wiederhol-Status aller Katalogfragen. */
 /** userId (nur Admin-Kontext): wessen Antworten; datenId: wessen Lernthemen (bei Mitgliedern der Besitzer).
  *  ohneErledigte: Fächer, deren Klausur vorbei ist (src/lib/erledigt.ts), fallen raus (nicht bei einem bestimmten Kurs). */
-export async function ladeWiederholen(supabase: Db, kursId?: string, userId?: string, mitKatalog = false, datenId = userId, ohneErledigte = !kursId) {
+export async function ladeWiederholen(supabase: Db, kursId?: string | string[], userId?: string, mitKatalog = false, datenId = userId, ohneErledigte = !kursId) {
   // Ohne Katalog reicht die Anzahl der Fragen (spart viele Daten auf Start- und Lernseite)
   let q = supabase
     .from("lernthemen")
     .select(`id, titel, art, fertig_at, klausur_am, katalog_anzahl, course_id${mitKatalog ? ", katalog" : ""}`)
     .eq("status", "fertig")
     .order("titel");
-  if (kursId) q = q.eq("course_id", kursId);
+  if (Array.isArray(kursId)) q = q.in("course_id", kursId);
+  else if (kursId) q = q.eq("course_id", kursId);
   if (datenId) q = q.eq("user_id", datenId);
   // Themen und Antworten parallel laden
   const [{ data: themen }, antworten, erledigt] = await Promise.all([

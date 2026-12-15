@@ -149,7 +149,7 @@ test("Prognose nach Erfahrung: nicht abgedeckter Teil zählt halb", () => {
 });
 
 test("Wiederholen: neue Fragen aus klausurnahen Themen zuerst (bei gleicher Klausur)", () => {
-  const s = (thema_id: string, klausur = 1): Status => ({ thema_id, nr: 0, faellig: false, neu: true, faellig_am: 0, serie: 0, klausur });
+  const s = (thema_id: string, klausur = 1): Status => ({ thema_id, nr: 0, faellig: false, neu: true, faellig_am: 0, serie: 0, klausur, letzte: null });
   const r = sitzung([s("a"), s("b"), s("c", 0)], true, 10, new Map([["b", 2]]));
   assert.deepEqual(r.map((x) => x.thema_id), ["c", "b", "a"]);
 });

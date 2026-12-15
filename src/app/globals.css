@@ -76,6 +76,15 @@ html.fokus-modus main { max-width: 48rem; padding-top: 2.5rem; }
 .chip {
   @apply inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300;
 }
+/* Auswahl-Bausteine (src/components/Auswahl.tsx): Tippfläche mind. 44 px, auch wenn das Element kleiner aussieht */
+.tippflaeche { position: relative; }
+.tippflaeche::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+.chip-wahl {
+  @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-medium whitespace-nowrap text-zinc-600 ring-1 ring-zinc-200 transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800;
+}
+.chip-wahl-an {
+  @apply bg-accent-600 text-white ring-accent-600 hover:bg-accent-700 dark:bg-accent-500 dark:text-white dark:ring-accent-500 dark:hover:bg-accent-400;
+}
 .eingabe {
   @apply w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 outline-none transition focus:border-accent-500 focus:ring-4 focus:ring-accent-500/15 dark:border-zinc-700 dark:bg-zinc-900;
 }

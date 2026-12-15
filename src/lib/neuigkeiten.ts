@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-15a",
+    datum: "2026-12-15",
+    titel: "Kurs üben: du wählst genau, welche Fragen drankommen",
+    punkte: [
+      "Beim Kurs üben gibt es oben Menüs für Kapitel, Vorlesungen, Material (Vorlesung, Übungen, Altklausuren, CoTutor), AFB, Fragetyp und Lernstand. Zum Beispiel: Kapitel 1 und 2 plus Vorlesung 12, nur AFB I und II, nur Multiple Choice, nur was du nicht wusstest.",
+      "In jedem Menü gibt es „Alle“, „Keine“ und je Zeile „nur“. Neben jedem Eintrag steht, wie viele Fragen er bringt, und oben siehst du live, wie viele Fragen gerade dabei sind.",
+      "Es gibt keine Grenze von 40 Fragen mehr: Die Runde umfasst alle passenden Fragen des Fachs, fällige zuerst. Mit „Runde beenden“ hörst du jederzeit auf und siehst deine Auswertung.",
+      "„Mischen“ ist jetzt ein Schalter und mischt nur innerhalb von fällig, neu und Rest, damit fällige Fragen vorn bleiben.",
+    ],
+  },
+  {
     id: "2026-12-14i",
     datum: "2026-12-14",
     titel: "Bildungspsychologie: fünf CoTutor-Klausuren",

@@ -49,7 +49,7 @@ export type Karte = {
 };
 
 const AFB = ["", "AFB I", "AFB II", "AFB III"];
-type Bewertung = "richtig" | "teilweise" | "falsch";
+export type Bewertung = "richtig" | "teilweise" | "falsch";
 type Pruefung = { status: "laeuft" } | { status: "fertig"; e: KiErgebnis } | { status: "fehler"; fehler: string };
 const BEWERTUNG_TEXT: Record<Bewertung, string> = { richtig: "✓ Gewusst", teilweise: "~ Teilweise", falsch: "✗ Nicht gewusst" };
 
@@ -61,6 +61,9 @@ export function Abfrage({
   zeitMin,
   bestehen,
   fest,
+  gesamt,
+  nachladen,
+  beiAntwort,
 }: {
   themaId?: string;
   kursId?: string;
@@ -72,13 +75,24 @@ export function Abfrage({
   bestehen?: number;
   /** feste Klausur: Reihenfolge von Aufgaben und Antworten nicht mischen */
   fest?: boolean;
+  /**
+   * Auswahl und Reihenfolge kommen von außen („Kurs üben“): so viele Fragen hat die Runde insgesamt.
+   * `karten` darf dann nach und nach wachsen (nachladen wird kurz vor dem Ende der geladenen Karten gerufen).
+   */
+  gesamt?: number;
+  nachladen?: () => void;
+  /** nach jeder Bewertung (z. B. um den Lernstand für die nächste Runde zu merken) */
+  beiAntwort?: (k: Karte, b: Bewertung) => void;
 }) {
+  const extern = gesamt !== undefined;
   const probe = zeitMin !== undefined;
   const [startZeit] = useState(() => Date.now());
   const [rest, setRest] = useState(zeitMin ? zeitMin * 60 : 0);
   const [filter, setFilter] = useState(0);
   // Standard: gemischt. Gemischt wird erst im Browser (seed), damit Server- und Browser-Ansicht beim Laden gleich sind.
-  const [mischen, setMischen] = useState(!fest);
+  const [mischen, setMischen] = useState(!fest && !extern);
+  // „Runde beenden“ (bei großen Runden ohne Obergrenze)
+  const [beendet, setBeendet] = useState(false);
   const [seed, setSeed] = useState(0);
   useEffect(() => setSeed(Math.floor(Math.random() * 2 ** 31) + 1), []);
   const [nurIdx, setNurIdx] = useState<number[] | null>(null);
@@ -115,7 +129,14 @@ export function Abfrage({
     return mischen && seed ? mische(l, zufall) : l;
   }, [karten, filter, mischen, nurMc, seed, nurIdx, fest]);
   const k = liste[pos];
-  const fertig = pos >= liste.length;
+  // von außen gesteuert: noch nicht geladene Fragen der Runde (nicht bei „Nur die falschen nochmal“)
+  const fehlt = extern && nurIdx === null ? Math.max(0, gesamt - karten.length) : 0;
+  const fertig = beendet || (pos >= liste.length && fehlt === 0);
+  const laedt = !fertig && pos >= liste.length;
+  const rundeGesamt = liste.length + fehlt;
+  useEffect(() => {
+    if (fehlt > 0 && liste.length - pos <= 5) nachladen?.();
+  }, [fehlt, pos, liste.length, nachladen]);
 
   // Schritte: eigene Schritte vom Lernlauf, sonst bei mehrzeiligen Rechenwegen zeilenweise aufdecken
   const schritte = useMemo(() => {
@@ -172,6 +193,7 @@ export function Abfrage({
 
   const neueRunde = useCallback((idx: number[] | null = null) => {
     setNurIdx(idx);
+    setBeendet(false);
     setPos(0);
     setErgebnis({});
     setErreicht({});
@@ -189,6 +211,7 @@ export function Abfrage({
     (b: Bewertung) => {
       if (!k) return;
       setErgebnis((e) => ({ ...e, [k.idx]: b }));
+      beiAntwort?.(k, b);
       const max = k.punkte ?? 1;
       const p = k.kreuze && k.optionen ? kreuzPunkte(k.optionen, gewaehlt) : max * (b === "richtig" ? 1 : b === "teilweise" ? 0.5 : 0);
       setErreicht((e) => ({ ...e, [k.idx]: p }));
@@ -226,7 +249,7 @@ export function Abfrage({
       setZug(0);
       setPos((p) => p + 1);
     },
-    [k, kursId, themaId, gewaehlt],
+    [k, kursId, themaId, gewaehlt, beiAntwort],
   );
 
   /** MC automatisch bewerten: alles richtig angekreuzt → gewusst, ein Fehler → teilweise */
@@ -284,6 +307,8 @@ export function Abfrage({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const ziel = e.target as HTMLElement;
       if (ziel?.closest("input, textarea, select, [contenteditable]")) return;
+      // Auswahl-Menüs und Schalter bedienen sich selbst mit Leertaste/Enter
+      if (ziel?.closest('[role="dialog"], [aria-haspopup], [role="switch"], [role="radiogroup"]')) return;
       if (document.querySelector("[data-blatt-offen]")) return;
       const key = e.key.toLowerCase();
       if (k?.optionen && !offen) {
@@ -343,7 +368,7 @@ export function Abfrage({
   const chip = (aktiv: boolean) =>
     `rounded-full px-3 py-1 text-sm font-medium transition-colors ${aktiv ? "bg-accent-600 text-white dark:bg-accent-500" : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"}`;
   const anzahl = { richtig: werte.filter((w) => w === "richtig").length, teilweise: werte.filter((w) => w === "teilweise").length, falsch: werte.filter((w) => w === "falsch").length };
-  const n = Math.max(liste.length, 1);
+  const n = Math.max(rundeGesamt, 1);
 
   return (
     <div className="flex flex-col gap-3">
@@ -357,7 +382,7 @@ export function Abfrage({
           ⏱ {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, "0")}
         </div>
       )}
-      <div className={`flex flex-wrap gap-2 ${probe ? "hidden" : ""}`}>
+      <div className={`flex flex-wrap gap-2 ${probe || extern ? "hidden" : ""}`}>
         {[0, 1, 2, 3].map((f) => (
           <button key={f} className={chip(filter === f)} onClick={() => (setFilter(f), neueRunde(nurIdx))}>
             {f ? AFB[f] : "Alle"} ({f ? karten.filter((x) => x.afb === f).length : karten.length})
@@ -383,8 +408,13 @@ export function Abfrage({
             <span className="h-full bg-red-500 transition-all duration-300" style={{ width: `${(anzahl.falsch / n) * 100}%` }} />
           </div>
           <span className="shrink-0 text-sm font-medium tabular-nums text-zinc-500">
-            {Math.min(pos + 1, liste.length)} / {liste.length}
+            {Math.min(pos + 1, rundeGesamt).toLocaleString("de-DE")} / {rundeGesamt.toLocaleString("de-DE")}
           </span>
+          {extern && werte.length > 0 && (
+            <button className="shrink-0 rounded-lg px-2 py-1 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200" onClick={() => setBeendet(true)}>
+              Runde beenden
+            </button>
+          )}
         </div>
       )}
 
@@ -404,6 +434,10 @@ export function Abfrage({
           nochmal={() => neueRunde(null)}
           nurFalsche={() => neueRunde(falsche.map((x) => x.idx))}
         />
+      ) : laedt ? (
+        <div className="karte flex items-center gap-2 text-sm text-zinc-500" aria-live="polite">
+          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-accent-400 border-t-transparent" /> Weitere Fragen werden geladen …
+        </div>
       ) : liste.length === 0 ? (
         <p className="karte text-sm text-zinc-500">Keine Fragen für diesen Filter.</p>
       ) : (

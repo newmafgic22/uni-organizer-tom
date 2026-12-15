@@ -1,4 +1,5 @@
 "use client";
+import { EinfachDropdown } from "@/components/Auswahl";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { kaufen } from "@/app/shop/actions";
@@ -25,13 +26,7 @@ export function ShopKnopf({ id, preis, frei, ziele, text }: { id: string; preis:
   return (
     <div className="flex flex-col gap-1.5">
       {ziele && ziele.length > 1 && (
-        <select className="eingabe !py-1.5 text-sm" value={ziel} onChange={(e) => setZiel(e.target.value)}>
-          {ziele.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.name}
-            </option>
-          ))}
-        </select>
+        <EinfachDropdown name="Für" wert={ziel} onChange={setZiel} optionen={ziele.map((z) => ({ wert: z.id, text: z.name }))} breite={300} />
       )}
       <button className="knopf w-full" disabled={laeuft || zuWenig || (!!ziele && !ziel)} onClick={los} title={zuWenig ? `Dir fehlen ${preis - frei} Münzen` : undefined}>
         {laeuft ? "…" : (text ?? "Kaufen")} · {preis} 🪙

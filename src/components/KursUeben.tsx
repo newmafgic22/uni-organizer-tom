@@ -7,6 +7,7 @@ import { FokusKnopf } from "@/components/LernHinweise";
 import { kursKarten } from "@/app/lernen/wiederholen/actions";
 import {
   AFB_TEXT,
+  afbText,
   DIM_TEXT,
   MATERIAL_TEXT,
   OHNE,
@@ -194,6 +195,7 @@ export function KursUeben({ daten, schwach = false, kursId }: { daten: KursUeben
         eintraege={werte.map((w) => ({ id: w, text: texte[d][w], kurz: d === "stand" || d === "typ" ? texte[d][w].toLowerCase().replace("multiple choice", "Multiple Choice") : texte[d][w], anzahl: z.je[d].get(w) ?? 0 }))}
         gewaehlt={gewaehlt(d)}
         onChange={(neu) => setzeDim(d, neu)}
+        zusammenfassung={d === "afb" ? afbText(werte, auswahl.afb) : undefined}
       />,
     );
   }
@@ -203,7 +205,10 @@ export function KursUeben({ daten, schwach = false, kursId }: { daten: KursUeben
   return (
     <div className="flex flex-col gap-3">
       <section aria-label="Fragen auswählen" className="flex flex-col gap-2">
-        {dropdowns.length > 0 && <div className="flex flex-wrap items-center gap-2">{dropdowns}</div>}
+        {dropdowns.length > 0 && (
+          // Handy: eine waagerecht scrollbare Zeile statt bis zu fünf Zeilen; ab sm umbrechen
+          <div className="-mx-4 -my-1 flex items-center gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:my-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0 [&>*]:shrink-0">{dropdowns}</div>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span aria-live="polite" className="text-zinc-500">
             <b className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{z.gesamt.toLocaleString("de-DE")}</b> von {fragen.length.toLocaleString("de-DE")} Fragen
@@ -213,7 +218,7 @@ export function KursUeben({ daten, schwach = false, kursId }: { daten: KursUeben
               Zurücksetzen
             </button>
           )}
-          <span className="ml-auto flex items-center gap-2 sm:border-l sm:border-zinc-200 sm:pl-3 dark:sm:border-zinc-700">
+          <span className="ml-auto flex items-center gap-2">
             <Schalter
               an={mischen}
               onChange={(m) => {

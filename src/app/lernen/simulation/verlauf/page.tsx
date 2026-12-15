@@ -1,3 +1,4 @@
+import { Chips, Segment } from "@/components/Auswahl";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
@@ -52,12 +53,8 @@ export default async function SimVerlauf({ searchParams }: { searchParams: Promi
         </div>
 
         {d.personen.length > 1 && (
-          <div className="flex flex-wrap gap-2 text-sm" role="tablist" aria-label="Person">
-            {d.personen.map((p) => (
-              <Link key={p.id} href={link({ wer: p.id, fach: null })} className={`chip !px-3 !py-1.5 ${p.id === person.id ? "!bg-accent-600 !text-white" : ""}`} aria-selected={p.id === person.id} role="tab">
-                {p.ich ? "Du" : p.name}
-              </Link>
-            ))}
+          <div>
+            <Segment name="Person" wert={person.id} optionen={d.personen.map((p) => ({ wert: p.id, text: p.ich ? "Du" : p.name, href: link({ wer: p.id, fach: null }) }))} />
           </div>
         )}
 
@@ -124,16 +121,11 @@ export default async function SimVerlauf({ searchParams }: { searchParams: Promi
 
             {/* Fach-Auswahl */}
             {faecher.length > 1 && (
-              <div className="flex flex-wrap gap-2 text-sm">
-                <Link href={link({ fach: null })} className={`chip !px-3 !py-1.5 ${!fach ? "!bg-accent-600 !text-white" : ""}`}>
-                  Alle Fächer
-                </Link>
-                {faecher.map((f) => (
-                  <Link key={f.id} href={link({ fach: f.id })} className={`chip !px-3 !py-1.5 ${fach?.id === f.id ? "!bg-accent-600 !text-white" : ""}`}>
-                    {f.kurz}
-                  </Link>
-                ))}
-              </div>
+              <Chips
+                name="Fach"
+                gewaehlt={[fach?.id ?? ""]}
+                optionen={[{ wert: "", text: "Alle Fächer", href: link({ fach: null }) }, ...faecher.map((f) => ({ wert: f.id, text: f.kurz, href: link({ fach: f.id }) }))]}
+              />
             )}
 
             {/* Fortschritt je Fach */}

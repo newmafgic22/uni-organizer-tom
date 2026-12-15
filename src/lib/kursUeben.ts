@@ -188,6 +188,12 @@ export function kurzText(gewaehlt: string[], alle: string[], name: (w: string) =
   return namen.length <= max ? namen.join(", ") : `${namen.slice(0, max - 1).join(", ")} +${namen.length - (max - 1)}`;
 }
 
+/** Text für das AFB-Dropdown ohne doppeltes „AFB“: „I, II“ (der Knopf zeigt davor schon „AFB“) */
+export function afbText(werte: string[], aus: Set<string>) {
+  const an = werte.filter((w) => !aus.has(w));
+  return kurzText(an, werte, (w) => AFB_TEXT[w]?.replace(/^AFB\s*/, "") ?? w);
+}
+
 /** Text für das Kapitel-Dropdown: ganze Kapitel als Nummer, angefangene mit „(teilw.)“ */
 export function kapitelText(gruppen: KapitelGruppe[], aus: Set<string>) {
   const z = gruppen.map((g) => ({ g, z: zustand(g.vorlesungen, aus) }));
@@ -258,12 +264,12 @@ export function materialVon(t: { titel: string; art?: string | null }, kursName 
  */
 export function vorlesungVon(f: Frage, vorlesungen: Map<string, string>, nachNummer: Map<string, string>): string {
   if (f.stelle_thema && vorlesungen.has(f.stelle_thema)) return f.stelle_thema;
-  const n = f.vorlesung ? nummer(f.vorlesung) : null;
+  const n = f.vorlesung ? vorlesungsNummer(f.vorlesung) : null;
   return (n && nachNummer.get(n)) || OHNE;
 }
 
-/** Nummer einer Vorlesung, auch in Kurzform („VL 4“, „Vorlesung 04“ → „VL 04“) */
-const nummer = (titel: string) => {
+/** Nummer einer Vorlesung, auch in Kurzform und bei aufgeräumten Titeln („VL 4“, „VL 01 – Einführung“, „Vorlesung 04“ → „VL 04“) */
+export const vorlesungsNummer = (titel: string) => {
   const vl = titel.match(/^\s*VL\s*0?(\d{1,2})\b/i);
   return vl ? `VL ${vl[1].padStart(2, "0")}` : themaNummer(titel);
 };
@@ -285,7 +291,7 @@ export function kursFragen(
   const nachNummer = new Map<string, string>();
   const doppelt = new Set<string>();
   for (const t of vls) {
-    const n = nummer(t.titel);
+    const n = vorlesungsNummer(t.titel);
     if (!n) continue;
     if (nachNummer.has(n)) doppelt.add(n);
     nachNummer.set(n, t.id);

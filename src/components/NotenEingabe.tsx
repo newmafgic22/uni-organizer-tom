@@ -1,4 +1,5 @@
 "use client";
+import { Schalter } from "@/components/Auswahl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { noteEintragen, noteLoeschen, notenTeilen } from "@/app/duell/spielActions";
@@ -61,18 +62,14 @@ export function NotenTeilen({ an, namen }: { an: boolean; namen: string }) {
   const router = useRouter();
   const [wert, setWert] = useState(an);
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-      <input
-        type="checkbox"
-        className="h-4 w-4 accent-[var(--color-accent-500)]"
-        checked={wert}
-        onChange={async (e) => {
-          setWert(e.target.checked);
-          await notenTeilen(e.target.checked).catch(() => {});
-          router.refresh();
-        }}
-      />
-      {namen} darf meine Noten sehen
-    </label>
+    <Schalter
+      an={wert}
+      onChange={async (an) => {
+        setWert(an);
+        await notenTeilen(an).catch(() => {});
+        router.refresh();
+      }}
+      text={`${namen} darf meine Noten sehen`}
+    />
   );
 }

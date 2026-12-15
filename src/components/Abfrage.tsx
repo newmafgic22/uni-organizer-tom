@@ -7,6 +7,7 @@ import { Ring } from "@/components/Ring";
 import type { KiErgebnis } from "@/lib/bewerten";
 import { PartnerPunkt } from "@/components/PartnerPunkt";
 import { FokusKnopf } from "@/components/LernHinweise";
+import { Schalter, Segment } from "@/components/Auswahl";
 import { zahlRichtig, zahlText } from "@/lib/gvwlProbeklausuren";
 import { kreuzPunkte, stufeFuer } from "@/lib/simulation";
 
@@ -64,6 +65,7 @@ export function Abfrage({
   gesamt,
   nachladen,
   beiAntwort,
+  filter: mitFilter = true,
 }: {
   themaId?: string;
   kursId?: string;
@@ -83,6 +85,8 @@ export function Abfrage({
   nachladen?: () => void;
   /** nach jeder Bewertung (z. B. um den Lernstand für die nächste Runde zu merken) */
   beiAntwort?: (k: Karte, b: Bewertung) => void;
+  /** false: keine Filter (Boss-Kampf, Stärken-Duell); Mischen und Fokus bleiben */
+  filter?: boolean;
 }) {
   const extern = gesamt !== undefined;
   const probe = zeitMin !== undefined;
@@ -120,6 +124,10 @@ export function Abfrage({
       .catch(() => {});
   }, []);
   const mcAnzahl = karten.filter((x) => x.optionen).length;
+  // Filter nur, wo sie etwas unterscheiden: AFB bei mehreren Stufen und genug Fragen, „Nur MC“ bei gemischten Typen
+  const afbStufen = [1, 2, 3].filter((a) => karten.some((x) => x.afb === a));
+  const zeigeAfb = mitFilter && afbStufen.length >= 2 && karten.length >= 6;
+  const zeigeMc = mitFilter && mcAnzahl > 0 && mcAnzahl < karten.length;
 
   const liste = useMemo(() => {
     const zufall = zufallsZahlen(seed);
@@ -365,8 +373,6 @@ export function Abfrage({
     else setZug(0);
   };
 
-  const chip = (aktiv: boolean) =>
-    `rounded-full px-3 py-1 text-sm font-medium transition-colors ${aktiv ? "bg-accent-600 text-white dark:bg-accent-500" : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"}`;
   const anzahl = { richtig: werte.filter((w) => w === "richtig").length, teilweise: werte.filter((w) => w === "teilweise").length, falsch: werte.filter((w) => w === "falsch").length };
   const n = Math.max(rundeGesamt, 1);
 
@@ -382,22 +388,23 @@ export function Abfrage({
           ⏱ {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, "0")}
         </div>
       )}
-      <div className={`flex flex-wrap gap-2 ${probe || extern ? "hidden" : ""}`}>
-        {[0, 1, 2, 3].map((f) => (
-          <button key={f} className={chip(filter === f)} onClick={() => (setFilter(f), neueRunde(nurIdx))}>
-            {f ? AFB[f] : "Alle"} ({f ? karten.filter((x) => x.afb === f).length : karten.length})
-          </button>
-        ))}
-        <button className={chip(mischen)} onClick={() => (setMischen(!mischen), neueRunde(nurIdx))}>
-          Mischen
-        </button>
-        <FokusKnopf />
-        {mcAnzahl > 0 && mcAnzahl < karten.length && (
-          <button className={chip(nurMc)} onClick={() => (setNurMc(!nurMc), neueRunde(nurIdx))}>
-            Nur Multiple Choice ({mcAnzahl})
-          </button>
-        )}
-      </div>
+      {!probe && !extern && (
+        <div className="flex flex-wrap items-center gap-2">
+          {zeigeAfb && (
+            <Segment
+              name="AFB"
+              wert={String(filter)}
+              optionen={[{ wert: "0", text: "Alle", anzahl: karten.length }, ...afbStufen.map((a) => ({ wert: String(a), text: AFB[a], anzahl: karten.filter((x) => x.afb === a).length }))]}
+              onChange={(w) => (setFilter(Number(w)), neueRunde(nurIdx))}
+            />
+          )}
+          {zeigeMc && <Schalter an={nurMc} onChange={(an) => (setNurMc(an), neueRunde(nurIdx))} text={`Nur Multiple Choice (${mcAnzahl})`} />}
+          <span className="ml-auto flex items-center gap-2">
+            <Schalter an={mischen} onChange={(an) => (setMischen(an), neueRunde(nurIdx))} text="Mischen" />
+            <FokusKnopf />
+          </span>
+        </div>
+      )}
 
       {/* Fortschritt: farbige Abschnitte für gewusst / teilweise / nicht gewusst */}
       {!fertig && liste.length > 0 && (

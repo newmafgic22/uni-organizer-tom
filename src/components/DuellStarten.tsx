@@ -1,4 +1,5 @@
 "use client";
+import { Chips, MehrfachDropdown, Schalter, Segment } from "@/components/Auswahl";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { duellAnlegen, type DuellEinstellung } from "@/app/duell/actions";
@@ -6,8 +7,6 @@ import type { DuellFrage } from "@/lib/duell";
 
 export type KursWahl = { id: string; name: string; farbe: string; themen: { id: string; titel: string; fragen: number }[] };
 
-const chip = (aktiv: boolean) =>
-  `rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${aktiv ? "bg-accent-600 text-white dark:bg-accent-500" : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"}`;
 
 export function DuellStarten({ gegner, kurse, offen: start = false, muenzen = 0 }: { gegner: { id: string; name: string }[]; kurse: KursWahl[]; offen?: boolean; muenzen?: number }) {
   const router = useRouter();
@@ -70,23 +69,21 @@ export function DuellStarten({ gegner, kurse, offen: start = false, muenzen = 0 
 
       {gegner.length > 1 && (
         <Zeile titel="Gegen">
-          {gegner.map((g) => (
-            <button key={g.id} className={chip(gegen === g.id)} onClick={() => setGegen(g.id)}>
-              {g.name}
-            </button>
-          ))}
+          <Chips name="Gegen" gewaehlt={[gegen]} onChange={setGegen} optionen={gegner.map((g) => ({ wert: g.id, text: g.name }))} />
         </Zeile>
       )}
 
       <div className="grid gap-2 sm:grid-cols-2">
         {(
           [
-            ["live", "📺 Live wie Quizshow", "Ihr spielt gleichzeitig, gleiche Frage, Timer. Schneller richtig = Bonus."],
-            ["async", "📨 Herausforderung", `Du spielst jetzt, ${gegner.find((g) => g.id === gegen)?.name ?? "dein Gegner"} später dieselben Fragen.`],
+            ["live", "Live wie Quizshow", "Ihr spielt gleichzeitig, gleiche Frage, Timer. Schneller richtig = Bonus."],
+            ["async", "Herausforderung", `Du spielst jetzt, ${gegner.find((g) => g.id === gegen)?.name ?? "dein Gegner"} später dieselben Fragen.`],
           ] as const
         ).map(([m, titel, text]) => (
           <button
             key={m}
+            role="radio"
+            aria-checked={modus === m}
             onClick={() => setModus(m)}
             className={`rounded-xl border-2 p-3 text-left transition-colors ${modus === m ? "border-accent-500 bg-accent-50 dark:bg-accent-500/10" : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/60"}`}
           >
@@ -97,89 +94,88 @@ export function DuellStarten({ gegner, kurse, offen: start = false, muenzen = 0 
       </div>
 
       <Zeile titel="Fragen aus">
-        <button className={chip(art === "alle")} onClick={() => setArt("alle")}>
-          Allen Fächern
-        </button>
-        <button className={chip(art === "kurs")} onClick={() => setArt("kurs")}>
-          Einem Fach
-        </button>
-        <button className={chip(art === "themen")} onClick={() => setArt("themen")}>
-          Bestimmten Themen
-        </button>
+        <Segment
+          name="Fragen aus"
+          wert={art}
+          onChange={(w) => setArt(w as typeof art)}
+          optionen={[
+            { wert: "alle", text: "Allen Fächern" },
+            { wert: "kurs", text: "Einem Fach" },
+            { wert: "themen", text: "Bestimmten Themen" },
+          ]}
+        />
       </Zeile>
 
       {art === "kurs" && (
-        <div className="flex flex-wrap gap-2">
-          {kurse.map((k) => (
-            <button key={k.id} className={chip(kurs === k.id)} onClick={() => setKurs(k.id)}>
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: k.farbe }} />
-              {k.name}
-            </button>
-          ))}
-        </div>
+        <Chips
+          name="Fach"
+          gewaehlt={[kurs]}
+          onChange={setKurs}
+          optionen={kurse.map((k) => ({
+            wert: k.id,
+            text: (
+              <>
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: k.farbe }} aria-hidden />
+                {k.name}
+              </>
+            ),
+          }))}
+        />
       )}
 
       {art === "themen" && (
-        <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-xl border border-zinc-200 p-3 dark:border-zinc-700">
-          {kurse.map((k) => (
-            <div key={k.id}>
-              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                <span className="inline-block h-2 w-2 rounded-full" style={{ background: k.farbe }} />
-                {k.name}
-              </p>
-              <div className="flex flex-col">
-                {k.themen.map((t) => (
-                  <label key={t.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-accent-600"
-                      checked={themen.includes(t.id)}
-                      onChange={() => setThemen((x) => (x.includes(t.id) ? x.filter((y) => y !== t.id) : [...x, t.id]))}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{t.titel}</span>
-                    <span className="text-xs text-zinc-400">{t.fragen}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
+        <div>
+          <MehrfachDropdown
+            name="Themen"
+            gruppen={kurse
+              .filter((k) => k.themen.length)
+              .map((k) => ({
+                id: k.id,
+                titel: (
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: k.farbe }} aria-hidden />
+                    {k.name}
+                  </span>
+                ),
+                kurz: k.name,
+                eintraege: k.themen.map((t) => ({ id: t.id, text: t.titel, anzahl: t.fragen })),
+              }))}
+            gewaehlt={new Set(themen)}
+            onChange={(neu) => setThemen([...neu])}
+            zusammenfassung={themen.length ? `${themen.length} gewählt` : "Keine"}
+            breite={420}
+          />
         </div>
       )}
 
       <Zeile titel="Fragen">
-        {[5, 10, 15, 20].map((n) => (
-          <button key={n} className={chip(anzahl === n)} onClick={() => setAnzahl(n)}>
-            {n}
-          </button>
-        ))}
+        <Segment name="Anzahl Fragen" wert={String(anzahl)} onChange={(w) => setAnzahl(Number(w))} optionen={[5, 10, 15, 20].map((n) => ({ wert: String(n), text: String(n) }))} />
       </Zeile>
       <Zeile titel="Zeit pro Frage">
-        {[20, 30, 45, 60, 90].map((n) => (
-          <button key={n} className={chip(sekunden === n)} onClick={() => setSekunden(n)}>
-            {n} s
-          </button>
-        ))}
+        <Segment name="Zeit pro Frage" wert={String(sekunden)} onChange={(w) => setSekunden(Number(w))} optionen={[20, 30, 45, 60, 90].map((n) => ({ wert: String(n), text: `${n} s` }))} />
       </Zeile>
       <Zeile titel="Welche Fragen">
-        <button className={chip(fragenArt === "zufall")} onClick={() => setFragenArt("zufall")}>
-          🎲 Zufällig
-        </button>
-        <button className={chip(fragenArt === "luecken")} onClick={() => setFragenArt("luecken")} title="Fragen, die keiner von euch zuletzt gewusst hat">
-          🕳️ Gemeinsame Lücken
-        </button>
-        <button className={chip(nurMc)} onClick={() => setNurMc(!nurMc)}>
-          Nur Multiple Choice
-        </button>
+        <Segment
+          name="Welche Fragen"
+          wert={fragenArt}
+          onChange={(w) => setFragenArt(w as typeof fragenArt)}
+          optionen={[
+            { wert: "zufall", text: "Zufällig" },
+            { wert: "luecken", text: "Gemeinsame Lücken", titel: "Fragen, die keiner von euch zuletzt gewusst hat" },
+          ]}
+        />
+        <Schalter an={nurMc} onChange={setNurMc} text="Nur Multiple Choice" />
       </Zeile>
       <p className="text-xs text-zinc-500">
         {verfuegbar} Fragen{nurMc ? " (davon nur die Multiple-Choice-Fragen)" : ""}. Multiple Choice wird automatisch gewertet (plus Tempo-Bonus), offene Fragen schätzt jeder nach dem Aufdecken selbst ein.
       </p>
       <Zeile titel={`Wette (du hast ${muenzen} 🪙 frei)`}>
-        {[0, 10, 25, 50, 100].map((n) => (
-          <button key={n} className={chip(einsatz === n)} disabled={n > muenzen} onClick={() => setEinsatz(n)}>
-            {n ? `${n} 🪙` : "Ohne"}
-          </button>
-        ))}
+        <Segment
+          name="Wette"
+          wert={String(einsatz)}
+          onChange={(w) => setEinsatz(Number(w))}
+          optionen={[0, 10, 25, 50, 100].map((n) => ({ wert: String(n), text: n ? `${n} 🪙` : "Ohne", aus: n > muenzen }))}
+        />
       </Zeile>
       <input
         className="eingabe"
@@ -206,7 +202,7 @@ function Zeile({ titel, children }: { titel: string; children: React.ReactNode }
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{titel}</p>
-      <div className="flex flex-wrap gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }

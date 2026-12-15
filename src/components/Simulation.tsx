@@ -1,4 +1,5 @@
 "use client";
+import { Segment } from "@/components/Auswahl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Karte } from "@/components/Abfrage";
@@ -409,11 +410,12 @@ export function Simulation(p: {
               )}
               {e === "fehler" && <p className="text-sm text-red-600">KI hat gerade nicht geklappt, bitte selbst bewerten.</p>}
               <div className="flex flex-wrap gap-2">
-                {(["falsch", "teilweise", "richtig"] as SimBewertung[]).map((b) => (
-                  <button key={b} className={`chip !px-3 !py-1.5 !text-sm ${bewertung[i] === b ? "!bg-accent-600 !text-white" : ""}`} onClick={() => setBewertung((x) => ({ ...x, [i]: b }))}>
-                    {B_TEXT[b]}
-                  </button>
-                ))}
+                <Segment
+                  name="Selbst bewerten"
+                  wert={bewertung[i] ?? ""}
+                  onChange={(b) => setBewertung((x) => ({ ...x, [i]: b as SimBewertung }))}
+                  optionen={(["falsch", "teilweise", "richtig"] as SimBewertung[]).map((b) => ({ wert: b, text: B_TEXT[b] }))}
+                />
                 {kiDa && !e && (
                   <button className="chip !px-3 !py-1.5 !text-sm" onClick={() => kiPruefen(i)}>
                     ✨ KI fragen

@@ -1,3 +1,4 @@
+import { Chips } from "@/components/Auswahl";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { SpickzettelBlatt } from "@/components/SpickzettelBlatt";
@@ -39,13 +40,21 @@ export default async function SpickzettelSeite({ searchParams }: { searchParams:
         </div>
 
         {faecher.length > 1 && (
-          <div className="flex flex-wrap gap-2 print:hidden">
-            {faecher.map((f) => (
-              <Link key={f.id} href={`/lernen/spickzettel?kurs=${f.id}`} className={`chip !px-3 !py-1.5 !text-sm ${f.id === fach?.id ? "!bg-accent-600 !text-white" : ""}`}>
-                <span className="h-2 w-2 rounded-full" style={{ background: kursFarbe(f.name) }} aria-hidden />
-                {kurz(f.name)}
-              </Link>
-            ))}
+          <div className="print:hidden">
+            <Chips
+              name="Fach"
+              gewaehlt={[fach?.id ?? ""]}
+              optionen={faecher.map((f) => ({
+                wert: f.id,
+                text: (
+                  <>
+                    <span className="h-2 w-2 rounded-full" style={{ background: kursFarbe(f.name) }} aria-hidden />
+                    {kurz(f.name)}
+                  </>
+                ),
+                href: `/lernen/spickzettel?kurs=${f.id}`,
+              }))}
+            />
           </div>
         )}
 

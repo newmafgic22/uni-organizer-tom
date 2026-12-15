@@ -3,14 +3,14 @@ import { Nav } from "@/components/Nav";
 import { Abfrage, type Karte } from "@/components/Abfrage";
 import { KursUeben, type KursUebenDaten } from "@/components/KursUeben";
 import { requireUser } from "@/lib/supabase/server";
-import { anzeigeName, kurzTitel, themaNummer, type KatalogFrage } from "@/lib/lernen";
+import { anzeigeName, kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import { ladeWiederholen, sitzung } from "@/lib/wiederholen";
 import { kartenHtml } from "@/lib/karten";
 import { besitzerVon } from "@/lib/allowed";
 import { START_FAUSTREGELN } from "@/lib/kalibrierung";
 import { ladeKalibrierungsStand, themenGewichte } from "@/lib/kalibrierungDaten";
 import { faecherBauen, fachVon } from "@/lib/gliederung";
-import { OHNE, kursFragen, leereAuswahl, runde, schluessel, schwaechenAuswahl } from "@/lib/kursUeben";
+import { OHNE, kursFragen, leereAuswahl, runde, schluessel, schwaechenAuswahl, vorlesungsNummer } from "@/lib/kursUeben";
 import { natSort } from "@/lib/material";
 import { kurz } from "@/lib/farben";
 
@@ -139,7 +139,7 @@ async function KursSeite({ kurs, schwach }: { kurs: string; schwach: boolean }) 
   const html = kartenHtml(startKarten);
   const daten: KursUebenDaten = {
     themen: themen.map((t) => t.id),
-    vorlesungen: vlThemen.map((t) => ({ titel: t.titel, kurz: themaNummer(t.titel) ?? (t.titel.length > 24 ? t.titel.slice(0, 22) + " …" : t.titel) })),
+    vorlesungen: vlThemen.map((t) => ({ titel: t.titel, kurz: vorlesungsNummer(t.titel) ?? (t.titel.length > 24 ? t.titel.slice(0, 22) + " …" : t.titel) })),
     kapitel: (fach?.hatGliederung ? fach.kapitel : []).map((k) => ({ nr: k.nr, titel: k.titel, themen: k.themen.map((id) => vlIndex.get(id)).filter(Boolean) as string[] })),
     fragen,
     start: {
@@ -169,7 +169,7 @@ async function KursSeite({ kurs, schwach }: { kurs: string; schwach: boolean }) 
             </p>
           </details>
         </div>
-        <KursUeben daten={daten} schwach={schwach} kursId={kurs} />
+        <KursUeben key={`${kurs}:${schwach ? 1 : 0}`} daten={daten} schwach={schwach} kursId={kurs} />
       </main>
     </>
   );

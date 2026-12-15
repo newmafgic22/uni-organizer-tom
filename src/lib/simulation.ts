@@ -50,3 +50,12 @@ export function simErgebnis(details: { b?: SimBewertung; max: number; p?: number
 export function simXp(prozent: number) {
   return 30 + Math.max(0, Math.round(prozent - 50)) + (prozent >= 50 ? 20 : 0);
 }
+
+/**
+ * Schlüssel für die Simulations-Komponente: Jede Klausur-Variante bekommt ihren eigenen Zustand.
+ * Die Auswahl oben (Klausur, ganze/halbe) wechselt per weicher Navigation; ohne neuen Schlüssel
+ * würden Phase, Antworten und Ergebnis der alten Klausur mit den neuen Aufgaben weiterlaufen.
+ */
+export function simSchluessel(o: { kursId: string; runde?: string | null; festNr?: number; kurz?: boolean }) {
+  return `${o.kursId}:${o.runde ? `runde-${o.runde}` : o.festNr ? `nr-${o.festNr}` : o.kurz ? "kurz" : "ganz"}`;
+}

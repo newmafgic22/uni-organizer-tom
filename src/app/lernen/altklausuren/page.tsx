@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { EinfachDropdown } from "@/components/Auswahl";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { Abfrage, type Karte } from "@/components/Abfrage";
 import { requireUser } from "@/lib/supabase/server";
-import { anzeigeName, type KatalogFrage } from "@/lib/lernen";
+import { anzeigeName, kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { haeufigkeitsAnteil, istUebungsTitel } from "@/lib/altklausur";
@@ -67,6 +68,12 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
   const karten =
     termin === ECHT ? (v ? [] : echt) : [...(termin ? [] : v ? [] : echt), ...alle.filter((x) => (!v || x.stelleThemaId === v) && (!termin || x.themaId === termin))];
   const farbe = kursFarbe(anzeigeName(k.name));
+  // Vorlesungen, zu denen es Aufgaben gibt (für das Menü), sortiert wie in der App
+  const jeVl = new Map<string, number>();
+  for (const x of alle) if (x.stelleThemaId && (!termin || x.themaId === termin)) jeVl.set(x.stelleThemaId, (jeVl.get(x.stelleThemaId) ?? 0) + 1);
+  // so viele Aufgaben bringt „Alle Vorlesungen“ bei der gewählten Klausur
+  const ohneVl = termin === ECHT ? echt.length : termin ? alle.filter((x) => x.themaId === termin).length : alle.length + echt.length;
+  const vlListe = [...jeVl].sort((a, b) => (vlTitel.get(a[0]) ?? "").localeCompare(vlTitel.get(b[0]) ?? "", "de", { numeric: true }));
   const link = (p: Record<string, string | undefined>) => {
     const q = new URLSearchParams({ kurs, ...(uebung ? { art: "uebung" } : {}), ...Object.fromEntries(Object.entries(p).filter(([, x]) => x)) } as Record<string, string>);
     return `/lernen/altklausuren?${q}`;
@@ -115,24 +122,36 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
         )}
 
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link href={link({})} className={`chip !py-1 ${!v && !termin ? "!bg-accent-600 !text-white" : ""}`}>
-            Alle ({alle.length + echt.length})
-          </Link>
-          {v && <span className="chip !bg-accent-600 !py-1 !text-white">{vlTitel.get(v)} ({karten.length})</span>}
-          <form action="/lernen/altklausuren" className="ml-auto">
-            <input type="hidden" name="kurs" value={kurs} />
-            {uebung && <input type="hidden" name="art" value="uebung" />}
-            <select name="termin" defaultValue={termin ?? ""} className="eingabe !w-auto !py-1 text-sm" aria-label={uebung ? "Übungsblatt auswählen" : "Klausur auswählen"}>
-              <option value="">{uebung ? "Alle Blätter gemischt" : "Alle Klausuren gemischt"}</option>
-              {echt.length > 0 && <option value={ECHT}>{KLAUSUR_2026_TITEL} (deine Klausur)</option>}
-              {fertig.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.titel}
-                </option>
-              ))}
-            </select>
-            <button className="knopf-2 ml-1 !py-1">Los</button>
-          </form>
+          {vlListe.length > 1 && (
+            <EinfachDropdown
+              name="Vorlesung"
+              wert={v ?? ""}
+              standard=""
+              optionen={[
+                { wert: "", text: "Alle Vorlesungen", anzahl: ohneVl, href: link({ termin }) },
+                ...vlListe.map(([id, n]) => ({ wert: id, text: vlTitel.get(id) ?? "?", kurz: kurzTitel(vlTitel.get(id) ?? "?"), anzahl: n, href: link({ v: id, termin }) })),
+              ]}
+              breite={420}
+            />
+          )}
+          {fertig.length + (echt.length ? 1 : 0) > 1 && (
+            <EinfachDropdown
+              name={uebung ? "Blatt" : "Klausur"}
+              wert={termin ?? ""}
+              standard=""
+              optionen={[
+                { wert: "", text: uebung ? "Alle Blätter gemischt" : "Alle Klausuren gemischt", href: link({ v }) },
+                ...(echt.length ? [{ wert: ECHT, text: `${KLAUSUR_2026_TITEL} (deine Klausur)`, href: link({ termin: ECHT }) }] : []),
+                ...fertig.map((t) => ({ wert: t.id, text: t.titel, href: link({ v, termin: t.id }) })),
+              ]}
+              breite={420}
+            />
+          )}
+          {(v || termin) && (
+            <Link href={link({})} className="tippflaeche rounded-lg px-1.5 py-1 font-medium text-accent-700 hover:bg-accent-50 dark:text-accent-300 dark:hover:bg-accent-500/15">
+              Zurücksetzen
+            </Link>
+          )}
         </div>
 
         {karten.length ? (

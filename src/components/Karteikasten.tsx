@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Schalter } from "@/components/Auswahl";
 import { FokusKnopf } from "@/components/LernHinweise";
 import { kartenSenden, merkeKarte } from "@/lib/offline";
 import Link from "next/link";
@@ -114,6 +115,7 @@ export function Karteikasten({ karten, ende }: { karten: KastenKarte[]; ende?: R
       if (fertig || !k || e.metaKey || e.ctrlKey || e.altKey) return;
       const ziel = e.target as HTMLElement | null;
       if (ziel && (ziel.tagName === "INPUT" || ziel.tagName === "TEXTAREA" || ziel.isContentEditable)) return;
+      if (ziel?.closest('[role="dialog"], [aria-haspopup], [role="switch"], [role="radiogroup"]')) return;
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         setOffen((o) => !o);
@@ -194,9 +196,7 @@ export function Karteikasten({ karten, ende }: { karten: KastenKarte[]; ende?: R
           {erledigt}/{gesamt}
           {reihe.length - pos > gesamt - erledigt ? ` · ${reihe.length - pos - (gesamt - erledigt)} nochmal` : ""}
         </span>
-        <button className="chip hover:bg-zinc-200 dark:hover:bg-zinc-700" onClick={umdrehen} title="Rückseite zuerst zeigen (z. B. Definition → Begriff)">
-          ⇄ {umgekehrt ? "Rückseite zuerst" : "Vorderseite zuerst"}
-        </button>
+        <Schalter an={umgekehrt} onChange={umdrehen} text="Rückseite zuerst" titel="Rückseite zuerst zeigen (z. B. Definition → Begriff)" />
         <span className="hidden sm:contents">
           <FokusKnopf />
         </span>

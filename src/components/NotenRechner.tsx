@@ -1,4 +1,5 @@
 "use client";
+import { EinfachDropdown } from "@/components/Auswahl";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NOTEN, abProzent, brauchePunkte, noteAusPunkten, noteText, notenFarbe } from "@/lib/noten";
@@ -72,16 +73,10 @@ function FachKarte({ f }: { f: FachZeile }) {
           <span className="text-xs text-zinc-500">Bonuspunkte</span>
           <input type="number" inputMode="decimal" min={0} max={100} step={0.5} value={bonus} onChange={(ev) => setBonus(zahl(ev.target.value, 0, 100))} className="eingabe !px-2 tabular-nums" />
         </label>
-        <label className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <span className="text-xs text-zinc-500">Wunschnote</span>
-          <select value={ziel} onChange={(ev) => setZiel(Number(ev.target.value))} className="eingabe !px-2 tabular-nums">
-            {NOTEN.map((n) => (
-              <option key={n} value={n}>
-                {noteText(n)}
-              </option>
-            ))}
-          </select>
-        </label>
+          <EinfachDropdown name="Wunschnote" wert={String(ziel)} onChange={(w) => setZiel(Number(w))} optionen={NOTEN.map((n) => ({ wert: String(n), text: noteText(n) }))} breite={220} />
+        </div>
       </div>
       {(unbekannt || f.bonusInfo) && (
         <p className="-mt-1 text-xs text-zinc-400 dark:text-zinc-500">

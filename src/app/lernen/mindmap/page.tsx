@@ -1,3 +1,4 @@
+import { Chips } from "@/components/Auswahl";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { requireUser } from "@/lib/supabase/server";
@@ -23,13 +24,21 @@ export default async function MindmapSeite({ searchParams }: { searchParams: Pro
         <Link href="/lernen" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Lernen</Link>
         <h1 className="seitentitel">Mindmap{fach ? ` ${kurz(fach.name)}` : ""}</h1>
         {faecher.length > 1 && (
-          <div className="flex flex-wrap gap-2">
-            {faecher.map((f) => (
-              <Link key={f.id} href={`/lernen/mindmap?kurs=${f.id}`} className={`chip !px-3 !py-1.5 !text-sm ${f.id === fach?.id ? "!bg-accent-600 !text-white" : ""}`}>
-                <span className="h-2 w-2 rounded-full" style={{ background: kursFarbe(f.name) }} aria-hidden />
-                {kurz(f.name)}
-              </Link>
-            ))}
+          <div className="">
+            <Chips
+              name="Fach"
+              gewaehlt={[fach?.id ?? ""]}
+              optionen={faecher.map((f) => ({
+                wert: f.id,
+                text: (
+                  <>
+                    <span className="h-2 w-2 rounded-full" style={{ background: kursFarbe(f.name) }} aria-hidden />
+                    {kurz(f.name)}
+                  </>
+                ),
+                href: `/lernen/mindmap?kurs=${f.id}`,
+              }))}
+            />
           </div>
         )}
         {wurzel ? <Mindmap key={wurzel.id} wurzel={wurzel} /> : <p className="karte text-sm text-zinc-500">Noch keine fertigen Zusammenfassungen.</p>}

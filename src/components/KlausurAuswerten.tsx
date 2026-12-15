@@ -1,4 +1,5 @@
 "use client";
+import { Chips, Schalter, Segment } from "@/components/Auswahl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { klausurEintragSpeichern } from "@/app/lernen/klausur-auswerten/actions";
 import {
@@ -123,7 +124,6 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
     setSuche("");
     nachOben();
   };
-  const chip = (aktiv: boolean) => `chip !px-3 !py-1.5 !text-sm ${aktiv ? "!bg-accent-600 !text-white" : ""}`;
 
   const suchFeld = (
     <div className="relative">
@@ -216,19 +216,18 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
 
         <div className="flex flex-col gap-2">
           {suchFeld}
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ["alle", `Alle (${erg.aufgaben.length})`],
-                ["falsch", `Falsch (${erg.aufgaben.filter((x) => x.status === "falsch").length})`],
-                ["richtig", `Richtig (${erg.aufgaben.filter((x) => x.status === "richtig").length})`],
-                ["leer", `Leer (${erg.aufgaben.filter((x) => x.status === "leer").length})`],
-              ] as [ErgebnisFilter, string][]
-            ).map(([f, text]) => (
-              <button key={f} type="button" className={chip(ergFilter === f)} onClick={() => setErgFilter(f)}>
-                {text}
-              </button>
-            ))}
+          <div>
+            <Segment
+              name="Aufgaben"
+              wert={ergFilter}
+              onChange={(w) => setErgFilter(w as ErgebnisFilter)}
+              optionen={[
+                { wert: "alle", text: "Alle", anzahl: erg.aufgaben.length },
+                { wert: "falsch", text: "Falsch", anzahl: erg.aufgaben.filter((x) => x.status === "falsch").length },
+                { wert: "richtig", text: "Richtig", anzahl: erg.aufgaben.filter((x) => x.status === "richtig").length },
+                { wert: "leer", text: "Leer", anzahl: erg.aufgaben.filter((x) => x.status === "leer").length },
+              ]}
+            />
           </div>
         </div>
 
@@ -273,23 +272,16 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                           ? "Weißt du noch, was du gerechnet hast? Dann bewerte selbst."
                           : "Weißt du noch, was du angekreuzt hast? Dann bewerte selbst."}
                     </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        aria-pressed={selbst[a.id] === "richtig"}
-                        className={chip(selbst[a.id] === "richtig")}
-                        onClick={() => selbstSetzen(a.id, selbst[a.id] === "richtig" ? undefined : "richtig")}
-                      >
-                        Gewusst
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={selbst[a.id] === "falsch"}
-                        className={chip(selbst[a.id] === "falsch")}
-                        onClick={() => selbstSetzen(a.id, selbst[a.id] === "falsch" ? undefined : "falsch")}
-                      >
-                        Nicht gewusst
-                      </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Chips
+                        name="Selbst bewerten"
+                        gewaehlt={selbst[a.id] ? [selbst[a.id]!] : []}
+                        onChange={(w) => selbstSetzen(a.id, selbst[a.id] === w ? undefined : (w as "richtig" | "falsch"))}
+                        optionen={[
+                          { wert: "richtig", text: "Gewusst" },
+                          { wert: "falsch", text: "Nicht gewusst" },
+                        ]}
+                      />
                       {x.selbst && (
                         <button type="button" className="px-2 text-xs text-zinc-500 underline" onClick={() => selbstSetzen(a.id, undefined)}>
                           {istEingetragen(antworten[a.id]) && antworten[a.id] !== "leer" ? (a.z !== undefined ? "Nach meiner Zahl bewerten" : "Nach meinem Kreuz bewerten") : "Zurücksetzen"}
@@ -320,18 +312,17 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              ["alle", "Alle"],
-              ["mikro", "Mikro"],
-              ["makro", "Makro"],
-              ["offen", `Noch offen (${fehlend})`],
-            ] as [Filter, string][]
-          ).map(([f, text]) => (
-            <button key={f} type="button" className={chip(filter === f)} onClick={() => setFilter(f)}>
-              {text}
-            </button>
-          ))}
+          <Segment
+            name="Aufgaben"
+            wert={filter}
+            onChange={(w) => setFilter(w as Filter)}
+            optionen={[
+              { wert: "alle", text: "Alle" },
+              { wert: "mikro", text: "Mikro" },
+              { wert: "makro", text: "Makro" },
+              { wert: "offen", text: "Noch offen", anzahl: fehlend },
+            ]}
+          />
           <span className="ml-auto text-xs tabular-nums text-zinc-500" aria-live="polite">
             {erg.eingetragen} / {GVWL_KLAUSUR_2026.length} eingetragen
             {status === "speichert" ? " · speichert …" : status === "gespeichert" ? " · gespeichert" : status === "fehler" ? " · nicht gespeichert" : ""}
@@ -394,16 +385,9 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                   />
                 </label>
               )}
-              <button
-                type="button"
-                onClick={() => setze(a.id, leer ? undefined : "leer")}
-                aria-pressed={leer}
-                className={`self-start rounded-lg px-2.5 py-1.5 text-sm transition ${
-                  leer ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900" : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                }`}
-              >
-                Weiß ich nicht mehr / leer gelassen
-              </button>
+              <span className="self-start">
+                <Schalter an={leer} onChange={(an) => setze(a.id, an ? "leer" : undefined)} text="Weiß ich nicht mehr / leer gelassen" />
+              </span>
             </li>
           );
         })}

@@ -1,4 +1,5 @@
 "use client";
+import { Chips } from "@/components/Auswahl";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kursFarbe } from "@/lib/farben";
@@ -76,24 +77,23 @@ export function GlossarSuche({ eintraege, faecher, startFach, startFrage }: { ei
           />
         </label>
         {faecher.length > 1 && (
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-            {[null, ...faecher].map((f) => (
-              <button
-                key={f ?? "alle"}
-                type="button"
-                onClick={() => setFach(f)}
-                aria-pressed={fach === f}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                  fach === f
-                    ? "border-accent-500 bg-accent-600 text-white dark:bg-accent-500"
-                    : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                }`}
-              >
-                {f && <span className="h-2 w-2 rounded-full" style={{ background: kursFarbe(f) }} aria-hidden />}
-                {f ?? "Alle Fächer"}
-              </button>
-            ))}
-          </div>
+          <Chips
+            name="Fach"
+            gewaehlt={[fach ?? ""]}
+            onChange={(w) => setFach(w || null)}
+            optionen={[
+              { wert: "", text: "Alle Fächer" },
+              ...faecher.map((f) => ({
+                wert: f,
+                text: (
+                  <>
+                    <span className="h-2 w-2 rounded-full" style={{ background: kursFarbe(f) }} aria-hidden />
+                    {f}
+                  </>
+                ),
+              })),
+            ]}
+          />
         )}
       </div>
 

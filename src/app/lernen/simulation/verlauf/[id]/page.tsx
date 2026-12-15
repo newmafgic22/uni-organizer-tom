@@ -1,3 +1,4 @@
+import { Segment } from "@/components/Auswahl";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
@@ -117,14 +118,18 @@ export default async function SimVersuch({ params, searchParams }: { params: Pro
           </section>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link href={`/lernen/simulation/verlauf/${s.id}`} className={`chip !px-3 !py-1.5 ${!nurFehler ? "!bg-accent-600 !text-white" : ""}`}>
-            Alle Fragen ({s.details.length})
-          </Link>
-          <Link href={`/lernen/simulation/verlauf/${s.id}?nur=fehler`} className={`chip !px-3 !py-1.5 ${nurFehler ? "!bg-accent-600 !text-white" : ""}`}>
-            Nur Fehler ({zaehlen.teilweise + zaehlen.falsch})
-          </Link>
-        </div>
+        {zaehlen.teilweise + zaehlen.falsch > 0 && zaehlen.teilweise + zaehlen.falsch < s.details.length && (
+          <div>
+            <Segment
+              name="Fragen"
+              wert={nurFehler ? "fehler" : "alle"}
+              optionen={[
+                { wert: "alle", text: "Alle Fragen", anzahl: s.details.length, href: `/lernen/simulation/verlauf/${s.id}` },
+                { wert: "fehler", text: "Nur Fehler", anzahl: zaehlen.teilweise + zaehlen.falsch, href: `/lernen/simulation/verlauf/${s.id}?nur=fehler` },
+              ]}
+            />
+          </div>
+        )}
         {alteVersion && (
           <p className="rounded-xl bg-zinc-50 p-3 text-sm text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
             Bei diesem älteren Versuch wurde nur die Bewertung je Frage gespeichert, noch nicht die angekreuzten Antworten. Lösung und Bewertung siehst du trotzdem. Ab jetzt wird jede Antwort mitgespeichert.

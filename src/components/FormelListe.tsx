@@ -1,4 +1,5 @@
 "use client";
+import { Segment } from "@/components/Auswahl";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sucheFormeln } from "@/lib/formeln";
@@ -76,11 +77,6 @@ export function FormelListe({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formeln, frage, sortierung, klausuren]);
   const gruppiert = !frage.trim() && sortierung === "vorlesung";
-
-  const knopf = (aktiv: boolean) =>
-    `shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-      aktiv ? "border-accent-500 bg-accent-600 text-white dark:bg-accent-500" : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-    }`;
 
   const karte = (f: FormelAnzeige, mitGruppe: boolean) => (
     <article key={`${f.gi}-${f.fi}`} className="karte flex break-inside-avoid flex-col gap-2">
@@ -160,20 +156,16 @@ export function FormelListe({
           />
         </label>
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <span className="shrink-0 pl-1 text-xs text-zinc-500">Sortieren:</span>
-          <button type="button" className={knopf(sortierung === "vorlesung")} aria-pressed={sortierung === "vorlesung"} onClick={() => setSortierung("vorlesung")}>
-            Wie in der Vorlesung
-          </button>
-          <button
-            type="button"
-            className={`${knopf(sortierung === "klausur")} disabled:cursor-not-allowed disabled:opacity-50`}
-            aria-pressed={sortierung === "klausur"}
-            disabled={!klausuren}
-            title={klausuren ? undefined : "Die Häufigkeit in Altklausuren wird gerade ermittelt"}
-            onClick={() => setSortierung("klausur")}
-          >
-            📊 Am häufigsten in Altklausuren
-          </button>
+          <span className="shrink-0 pl-1 text-xs text-zinc-500">Sortieren</span>
+          <Segment
+            name="Sortieren"
+            wert={sortierung}
+            onChange={(w) => setSortierung(w as typeof sortierung)}
+            optionen={[
+              { wert: "vorlesung", text: "Wie in der Vorlesung" },
+              { wert: "klausur", text: "Am häufigsten in Altklausuren", aus: !klausuren, titel: klausuren ? undefined : "Die Häufigkeit in Altklausuren wird gerade ermittelt" },
+            ]}
+          />
         </div>
       </div>
 

@@ -8,12 +8,20 @@ sind per Tastatur bedienbar (Tab, Enter/Leertaste, Esc schließt ein Menü) und 
 
 | Situation | Baustein |
 | --- | --- |
+<<<<<<< HEAD
 | 2 bis 4 Möglichkeiten, genau eine gilt (z. B. „Alle / AFB I / II / III“, „Ganze / Halbe Klausur“); bei kurzen Zahlen auch 5 („20 / 30 / 45 / 60 / 90 s“) | `Segment` |
+=======
+| 2 bis 4 Möglichkeiten, genau eine gilt (z. B. Ansicht „Woche / Liste / Monat“, „Alle / AFB I / II / III“) | `Segment` |
+>>>>>>> origin/main
 | An oder Aus (z. B. „Mischen“) | `Schalter` |
 | Viele Einträge oder Mehrfachauswahl (Kapitel, Vorlesungen, Material …) | `MehrfachDropdown` |
 | Viele Einträge, genau einer gilt (z. B. „Klausur auswählen“) | `EinfachDropdown` |
 | Wenige, oft gewechselte Filter (Ein-Klick, z. B. „Nur Multiple Choice“) | `Chips` |
+<<<<<<< HEAD
 | Wechsel zwischen Ansichten einer Seite (Tabs) | `Segment` mit `href` (Links), über die ganze Breite mit `voll` |
+=======
+| Wechsel zwischen Ansichten einer Seite | `Segment` mit `href` (Links), sieht aus wie Tabs |
+>>>>>>> origin/main
 
 ## Regeln
 
@@ -24,6 +32,7 @@ sind per Tastatur bedienbar (Tab, Enter/Leertaste, Esc schließt ein Menü) und 
 - **Zahlen:** Einträge dürfen eine Anzahl zeigen (`anzahl`); 0 wird ausgegraut.
 - **Aktiv:** Ein Dropdown, in dem nicht alles gewählt ist (bzw. bei `EinfachDropdown` nicht `standard`), ist farbig hervorgehoben und zeigt kurz, was gewählt ist.
 - Für Server-Seiten können `Segment`, `Chips` und `EinfachDropdown` statt `onChange` Links (`href`) bekommen.
+<<<<<<< HEAD
 - In Formularen ohne eigenen Zustand: `feldName` bei `Segment` / `EinfachDropdown` schickt den Wert als verstecktes Feld mit.
 - Nicht wählbare Einträge: `aus: true` (z. B. Wette höher als die eigenen Münzen).
 - Tastatur-Kürzel einer Seite (Leertaste, 1/2/3 …) ignorieren Ereignisse aus `[role="dialog"], [aria-haspopup], [role="switch"], [role="radiogroup"]`, damit die Bausteine sich selbst bedienen.
@@ -42,6 +51,8 @@ sind per Tastatur bedienbar (Tab, Enter/Leertaste, Esc schließt ein Menü) und 
 - Klausur auswerten: Segment Filter, Chips Selbstbewertung, Schalter „leer gelassen“.
 - Themen-Seite: Segment `voll` als Tabs. Einstellungen: Segment Quelle. Notenrechner, Shop, eigene Karten, Vorlesen: Einfach-Dropdown.
 - Bewusst eigene Gestaltung: Kalender-Umschalter (Woche/Liste/Monat wechselt automatisch je Bildschirmbreite), Antwort-Optionen der MC-Fragen, Modus-Karten beim Duell (mit Beschreibung).
+=======
+>>>>>>> origin/main
 
 ## Beispiele
 

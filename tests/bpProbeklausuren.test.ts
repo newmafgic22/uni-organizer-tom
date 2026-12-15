@@ -55,7 +55,7 @@ test("Feste Fächer: Zuordnung, Karten und Themen-Kürzel", () => {
   assert.equal(bp.minuten, 90);
   assert.equal(festesFach("Grundlagen der Volkswirtschaftslehre")!.kuerzel, "gvwl");
   assert.ok(!festesFach("Business English"));
-  assert.equal(festeKlausur(bp, 6).nr, 1);
+  assert.equal(festeKlausur(bp, 11).nr, 1);
   const karten = festeKarten(bp, 2, "kurs");
   assert.equal(karten.length, 30);
   for (const k of karten as { kreuze?: boolean; punkte?: number; optionen?: { richtig: boolean }[] }[]) {

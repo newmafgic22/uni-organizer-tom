@@ -3,6 +3,7 @@
 // Neue Probeklausuren schreiben: vorher lernlauf/kalibrierung.md lesen (Erfahrungen aus echten Klausuren, fachübergreifende Meta-Regeln).
 import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest } from "./gvwlProbeklausuren.ts";
 import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
+import { COTUTOR_KLAUSUREN } from "./bp/cotutorKlausuren.ts";
 import { ANA_PROBEKLAUSUREN } from "./anaProbeklausuren.ts";
 import { QM_PROBEKLAUSUREN } from "./qmProbeklausuren.ts";
 import { GVWL_KLAUSUR_2026_FEST } from "./gvwlKlausur2026.ts";
@@ -35,9 +36,10 @@ const FAECHER: FestesFach[] = [
     passt: /bildungspsychologie/i,
     minuten: 90,
     bestehen: 50,
-    klausuren: BP_PROBEKLAUSUREN,
+    // Nr. 6–10 bestehen nur aus Fragen des CoTutors (digitaler Tutor des Lehrstuhls, zählt wie Altklausuren)
+    klausuren: [...BP_PROBEKLAUSUREN, ...COTUTOR_KLAUSUREN],
     format:
-      "30 Fragen, nach Themen sortiert. Jede Frage hat 5 Antworten, und es steht dabei, wie viele davon richtig sind. Jedes richtige Kreuz zählt 1 Punkt. Wer mehr ankreuzt, als richtig sind, bekommt für die Frage 0 Punkte. Minuspunkte gibt es nicht",
+      "30 Fragen, nach Themen sortiert. Jede Frage hat 5 Antworten, und es steht dabei, wie viele davon richtig sind. Jedes richtige Kreuz zählt 1 Punkt. Wer mehr ankreuzt, als richtig sind, bekommt für die Frage 0 Punkte. Minuspunkte gibt es nicht. Die CoTutor-Klausuren (6 bis 10) bestehen nur aus Fragen des CoTutors, dort haben manche Fragen weniger als 5 Antworten",
   },
   {
     kuerzel: "ana",

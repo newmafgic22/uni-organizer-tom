@@ -65,10 +65,7 @@ export function Abfrage({
   gesamt,
   nachladen,
   beiAntwort,
-<<<<<<< HEAD
   filter: mitFilter = true,
-=======
->>>>>>> origin/main
 }: {
   themaId?: string;
   kursId?: string;
@@ -88,11 +85,8 @@ export function Abfrage({
   nachladen?: () => void;
   /** nach jeder Bewertung (z. B. um den Lernstand für die nächste Runde zu merken) */
   beiAntwort?: (k: Karte, b: Bewertung) => void;
-<<<<<<< HEAD
   /** false: keine Filter (Boss-Kampf, Stärken-Duell); Mischen und Fokus bleiben */
   filter?: boolean;
-=======
->>>>>>> origin/main
 }) {
   const extern = gesamt !== undefined;
   const probe = zeitMin !== undefined;
@@ -394,7 +388,6 @@ export function Abfrage({
           ⏱ {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, "0")}
         </div>
       )}
-<<<<<<< HEAD
       {!probe && !extern && (
         <div className="flex flex-wrap items-center gap-2">
           {zeigeAfb && (
@@ -412,24 +405,6 @@ export function Abfrage({
           </span>
         </div>
       )}
-=======
-      <div className={`flex flex-wrap gap-2 ${probe || extern ? "hidden" : ""}`}>
-        {[0, 1, 2, 3].map((f) => (
-          <button key={f} className={chip(filter === f)} onClick={() => (setFilter(f), neueRunde(nurIdx))}>
-            {f ? AFB[f] : "Alle"} ({f ? karten.filter((x) => x.afb === f).length : karten.length})
-          </button>
-        ))}
-        <button className={chip(mischen)} onClick={() => (setMischen(!mischen), neueRunde(nurIdx))}>
-          Mischen
-        </button>
-        <FokusKnopf />
-        {mcAnzahl > 0 && mcAnzahl < karten.length && (
-          <button className={chip(nurMc)} onClick={() => (setNurMc(!nurMc), neueRunde(nurIdx))}>
-            Nur Multiple Choice ({mcAnzahl})
-          </button>
-        )}
-      </div>
->>>>>>> origin/main
 
       {/* Fortschritt: farbige Abschnitte für gewusst / teilweise / nicht gewusst */}
       {!fertig && liste.length > 0 && (

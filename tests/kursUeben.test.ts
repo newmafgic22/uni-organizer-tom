@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  afbText,
+  vorlesungsNummer,
   OHNE,
   alleWaehlen,
   frageTyp,
@@ -202,3 +204,13 @@ function mulberry(seed: number) {
 }
 
 export type _K = KursFrage;
+
+test("Knopftexte: AFB ohne Doppelung, Vorlesungsnummer auch bei aufgeräumten Titeln", () => {
+  const werte = ["1", "2", "3"];
+  assert.equal(afbText(werte, new Set(["3"])), "I, II");
+  assert.equal(afbText(werte, new Set()), "Alle");
+  assert.equal(afbText(werte, new Set(["1", "2"])), "III");
+  assert.equal(vorlesungsNummer("VL 01 – Einführung in die Bildungspsychologie"), "VL 01");
+  assert.equal(vorlesungsNummer("VL 4"), "VL 04");
+  assert.equal(vorlesungsNummer("Vorlesung 07 Motivation"), "VL 07");
+});

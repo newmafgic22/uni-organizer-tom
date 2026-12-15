@@ -71,6 +71,8 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
   // Vorlesungen, zu denen es Aufgaben gibt (für das Menü), sortiert wie in der App
   const jeVl = new Map<string, number>();
   for (const x of alle) if (x.stelleThemaId && (!termin || x.themaId === termin)) jeVl.set(x.stelleThemaId, (jeVl.get(x.stelleThemaId) ?? 0) + 1);
+  // so viele Aufgaben bringt „Alle Vorlesungen“ bei der gewählten Klausur
+  const ohneVl = termin === ECHT ? echt.length : termin ? alle.filter((x) => x.themaId === termin).length : alle.length + echt.length;
   const vlListe = [...jeVl].sort((a, b) => (vlTitel.get(a[0]) ?? "").localeCompare(vlTitel.get(b[0]) ?? "", "de", { numeric: true }));
   const link = (p: Record<string, string | undefined>) => {
     const q = new URLSearchParams({ kurs, ...(uebung ? { art: "uebung" } : {}), ...Object.fromEntries(Object.entries(p).filter(([, x]) => x)) } as Record<string, string>);
@@ -126,7 +128,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
               wert={v ?? ""}
               standard=""
               optionen={[
-                { wert: "", text: "Alle Vorlesungen", anzahl: alle.length + echt.length, href: link({ termin }) },
+                { wert: "", text: "Alle Vorlesungen", anzahl: ohneVl, href: link({ termin }) },
                 ...vlListe.map(([id, n]) => ({ wert: id, text: vlTitel.get(id) ?? "?", kurz: kurzTitel(vlTitel.get(id) ?? "?"), anzahl: n, href: link({ v: id, termin }) })),
               ]}
               breite={420}

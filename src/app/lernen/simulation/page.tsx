@@ -11,7 +11,7 @@ import { probeAuswahl } from "@/lib/probeklausur";
 import { fachGewichte } from "@/lib/kalibrierungDaten";
 import { besitzerVon } from "@/lib/allowed";
 import { kartenHtml } from "@/lib/karten";
-import { simUmfang } from "@/lib/simulation";
+import { simSchluessel, simUmfang } from "@/lib/simulation";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { SimEinladen } from "@/components/SimEinladen";
@@ -108,6 +108,8 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
         )}
         {karten.length ? (
           <Simulation
+            // eigener Zustand je Klausur: beim Wechsel (weiche Navigation) startet die Simulation neu
+            key={simSchluessel({ kursId: k.id, runde: runde?.id, festNr: fest ? festNr : 0, kurz })}
             karten={karten}
             minuten={minuten}
             kursId={k.id}

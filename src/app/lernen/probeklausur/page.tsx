@@ -91,7 +91,7 @@ function FesteProbeklausur({ fach, kursId, name, nr }: { fach: FestesFach; kursI
           {anzeigeName(name)} · {klausur.titel} · Format wie die echte Klausur: {fach.format}. {fach.minuten} Minuten, bestanden ab {fach.bestehen} %.
         </p>
         <Abfrage
-          key={klausur.nr}
+          key={`${kursId}:${klausur.nr}`}
           karten={liste}
           kursId={kursId}
           zeitMin={fach.minuten}

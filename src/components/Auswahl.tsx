@@ -269,7 +269,7 @@ export function MehrfachDropdown({
       knopf={
         <>
           <span className={ganz ? "text-zinc-500 dark:text-zinc-400" : "font-medium"}>{name}</span>
-          {!ganz && <span className="min-w-0 truncate font-semibold sm:max-w-56">{text}</span>}
+          {!ganz && <span className="min-w-0 max-w-32 truncate font-semibold sm:max-w-56">{text}</span>}
         </>
       }
     >
@@ -354,7 +354,7 @@ export function EinfachDropdown({
       knopf={
         <>
           <span className="text-zinc-500 dark:text-zinc-400">{name}</span>
-          <span className="min-w-0 truncate font-semibold sm:max-w-64">{akt?.kurz ?? akt?.text}</span>
+          <span className="min-w-0 max-w-40 truncate font-semibold sm:max-w-64">{akt?.kurz ?? akt?.text}</span>
         </>
       }
     >

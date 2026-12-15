@@ -24,6 +24,7 @@ sind per Tastatur bedienbar (Tab, Enter/Leertaste, Esc schließt ein Menü) und 
 - **Zahlen:** Einträge dürfen eine Anzahl zeigen (`anzahl`); 0 wird ausgegraut.
 - **Aktiv:** Ein Dropdown, in dem nicht alles gewählt ist (bzw. bei `EinfachDropdown` nicht `standard`), ist farbig hervorgehoben und zeigt kurz, was gewählt ist.
 - Für Server-Seiten können `Segment`, `Chips` und `EinfachDropdown` statt `onChange` Links (`href`) bekommen.
+- Links navigieren weich: Client-Komponenten mit eigenem Zustand darunter (Abfrage, Simulation, KursUeben) behalten ihn sonst. Darum immer einen `key` aus den Auswahl-Werten setzen (z. B. `simSchluessel`), damit die neue Auswahl frisch startet.
 - In Formularen ohne eigenen Zustand: `feldName` bei `Segment` / `EinfachDropdown` schickt den Wert als verstecktes Feld mit.
 - Nicht wählbare Einträge: `aus: true` (z. B. Wette höher als die eigenen Münzen).
 - Tastatur-Kürzel einer Seite (Leertaste, 1/2/3 …) ignorieren Ereignisse aus `[role="dialog"], [aria-haspopup], [role="switch"], [role="radiogroup"]`, damit die Bausteine sich selbst bedienen.

@@ -1,4 +1,5 @@
 "use client";
+import { EinfachDropdown } from "@/components/Auswahl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { inStuecke, TEMPI, texZuSprache, textZuSprache, ueberschriftZuSprache } from "@/lib/sprechtext";
 import { istKiStimme, KI_STANDARD, KI_STIMMEN } from "@/lib/kiStimmen";
@@ -419,34 +420,17 @@ export function Vorlesen({ label = "Vorlesen" }: { label?: string }) {
           <span className="hidden text-xs tabular-nums text-zinc-500 sm:inline">
             {pos.block + 1}/{pos.anzahl}
           </span>
-          <label className="ml-auto flex items-center gap-1 text-xs text-zinc-500">
-            <span className="sr-only sm:not-sr-only">Tempo</span>
-            <select value={tempo} onChange={(e) => tempoSetzen(Number(e.target.value))} className="rounded-lg border border-zinc-200 bg-white px-1.5 py-1 text-sm font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-              {TEMPI.map((t) => (
-                <option key={t} value={t}>{tempoText(t)}</option>
-              ))}
-            </select>
-          </label>
+          <span className="ml-auto">
+            <EinfachDropdown name="Tempo" wert={String(tempo)} onChange={(w) => tempoSetzen(Number(w))} optionen={TEMPI.map((t) => ({ wert: String(t), text: tempoText(t) }))} breite={200} />
+          </span>
           {stimmen.length > 1 && (
-            <label className="flex items-center gap-1 text-xs text-zinc-500">
-              <span className="sr-only">Stimme</span>
-              <select value={stimmeId ?? ""} onChange={(e) => stimmeSetzen(e.target.value)} title={ki ? "KI-Stimme" : "Stimme des Geräts"} className="max-w-[9.5rem] truncate rounded-lg border border-zinc-200 bg-white px-1.5 py-1 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                {stimmen.some((s) => s.ki) ? (
-                  <>
-                    <optgroup label="KI-Stimmen">
-                      {stimmen.filter((s) => s.ki).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                    </optgroup>
-                    {stimmen.some((s) => !s.ki) && (
-                      <optgroup label="Gerätestimmen">
-                        {stimmen.filter((s) => !s.ki).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                      </optgroup>
-                    )}
-                  </>
-                ) : (
-                  stimmen.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)
-                )}
-              </select>
-            </label>
+            <EinfachDropdown
+              name={ki ? "KI-Stimme" : "Stimme"}
+              wert={stimmeId ?? ""}
+              onChange={stimmeSetzen}
+              optionen={[...stimmen.filter((v) => v.ki), ...stimmen.filter((v) => !v.ki)].map((v) => ({ wert: v.id, text: v.name, kurz: v.name, hinweis: stimmen.some((x) => x.ki) ? (v.ki ? "KI-Stimme" : "Stimme des Geräts") : undefined }))}
+              breite={300}
+            />
           )}
           <button type="button" onClick={schliessen} className="grid h-9 w-9 place-items-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Vorlesen beenden" title="Beenden">
             <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>

@@ -1,4 +1,5 @@
 "use client";
+import { Chips } from "@/components/Auswahl";
 import { useEffect, useMemo, useState } from "react";
 import type { RechenCheck } from "@/lib/rechnen";
 import { rechnenGespeichert } from "@/app/lernen/rechnen/actions";
@@ -113,15 +114,16 @@ export function RechenTrainer({ aufgaben, fach, start }: { aufgaben: RechenAufga
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <button className={`chip !px-3 !py-1 ${!quelle ? "!bg-accent-600 !text-white" : ""}`} onClick={() => waehle("")}>
-          Alle ({aufgaben.length})
-        </button>
-        {(Object.keys(QUELLEN) as (keyof typeof QUELLEN)[]).map((q) =>
-          anzahl(q) ? (
-            <button key={q} className={`chip !px-3 !py-1 ${quelle === q ? "!bg-accent-600 !text-white" : ""}`} onClick={() => waehle(q)}>
-              {QUELLEN[q]} ({anzahl(q)})
-            </button>
-          ) : null,
+        {(Object.keys(QUELLEN) as (keyof typeof QUELLEN)[]).filter((q) => anzahl(q)).length > 1 && (
+          <Chips
+            name="Quelle"
+            gewaehlt={[quelle]}
+            onChange={(w) => waehle(w as never)}
+            optionen={[
+              { wert: "", text: "Alle", anzahl: aufgaben.length },
+              ...(Object.keys(QUELLEN) as (keyof typeof QUELLEN)[]).filter((q) => anzahl(q)).map((q) => ({ wert: q, text: QUELLEN[q], anzahl: anzahl(q) })),
+            ]}
+          />
         )}
         {geschafft.gesamt > 0 && (
           <span className="ml-auto text-sm text-zinc-500 tabular-nums">

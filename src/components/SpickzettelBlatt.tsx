@@ -1,4 +1,5 @@
 "use client";
+import { Chips, Schalter } from "@/components/Auswahl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { verteile } from "@/lib/spickzettel";
 
@@ -185,29 +186,19 @@ export function SpickzettelBlatt({ bloecke, seiten, kursId, fach }: { bloecke: B
             )}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => setLeer(!leer)} className="knopf-2" aria-pressed={leer}>
-              {leer ? "Vorlage mit Inhalt zeigen" : "Leeres Raster zeigen"}
-            </button>
+            <Schalter an={leer} onChange={setLeer} text="Leeres Raster" titel="Nur das leere Raster zum Selberschreiben zeigen" />
             <button onClick={() => window.print()} className="knopf">
               {leer ? "Raster als PDF speichern" : "Vorlage als PDF speichern"}
             </button>
           </div>
         </div>
-        <div className={`flex flex-wrap gap-2 ${leer ? "hidden" : ""}`}>
-          {bloecke.map((b, i) => {
-            const an = !aus.includes(i);
-            return (
-              <button
-                key={i}
-                onClick={() => umschalten(i)}
-                aria-pressed={an}
-                title={an ? "Antippen zum Ausblenden" : "Antippen zum Einblenden"}
-                className={`chip !px-3 !py-1.5 !text-sm ${an ? "!bg-accent-600 !text-white" : "line-through opacity-60"}`}
-              >
-                {b.titel}
-              </button>
-            );
-          })}
+        <div className={leer ? "hidden" : ""}>
+          <Chips
+            name="Blöcke ein- und ausblenden"
+            gewaehlt={bloecke.map((_, i) => String(i)).filter((i) => !aus.includes(Number(i)))}
+            onChange={(w) => umschalten(Number(w))}
+            optionen={bloecke.map((b, i) => ({ wert: String(i), text: b.titel, titel: aus.includes(i) ? "Antippen zum Einblenden" : "Antippen zum Ausblenden" }))}
+          />
         </div>
         <p className="text-xs text-zinc-500">
           Beim Drucken: Papier A4, Skalierung 100 % (nicht „an Seite anpassen“), Ränder „keine“ und Kopf- und Fußzeilen aus. Für ein Blatt beidseitig drucken.

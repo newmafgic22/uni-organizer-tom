@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { browserClient } from "@/lib/supabase/browser";
+import { EinfachDropdown, Schalter, Segment } from "@/components/Auswahl";
 
 type Runde = { id: string; von: string; start_at: string | null; minuten: number; created_at: string; courses: { name: string } | null };
 
@@ -216,36 +217,17 @@ export function TimerKnopf({ faecher }: { faecher: { id: string; name: string }[
               <p className="text-lg font-semibold">🍅 Lern-Timer</p>
               <p className="text-sm text-zinc-500">Konzentriert lernen, dann kurz Pause. Pro geschaffter Runde gibt es 1 XP pro Minute, und die anderen sehen, dass du gerade lernst.</p>
             </div>
-            <label className="flex flex-col gap-1 text-sm">
+            <div className="flex flex-col gap-1 text-sm">
               <span className="text-xs text-zinc-500">Fach</span>
-              <select value={fach} onChange={(e) => setFach(e.target.value)} className="eingabe">
-                {faecher.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-                <option value="">Sonstiges</option>
-              </select>
-            </label>
+              <EinfachDropdown name="Fach" wert={fach} onChange={setFach} optionen={[...faecher.map((f) => ({ wert: f.id, text: f.name })), { wert: "", text: "Sonstiges" }]} />
+            </div>
             <div className="flex flex-col gap-1 text-sm">
               <span className="text-xs text-zinc-500">Lernzeit</span>
-              <div className="flex flex-wrap gap-2">
-                {[25, 45, 50, 90].map((m) => (
-                  <button key={m} className={`chip !px-3 !py-1.5 !text-sm ${minuten === m ? "!bg-accent-600 !text-white" : ""}`} onClick={() => setMinuten(m)}>
-                    {m} min
-                  </button>
-                ))}
-              </div>
+              <Segment name="Lernzeit" wert={String(minuten)} onChange={(w) => setMinuten(Number(w))} optionen={[25, 45, 50, 90].map((m) => ({ wert: String(m), text: `${m} min` }))} />
             </div>
             <div className="flex flex-col gap-1 text-sm">
               <span className="text-xs text-zinc-500">Pause</span>
-              <div className="flex flex-wrap gap-2">
-                {[5, 10, 15].map((m) => (
-                  <button key={m} className={`chip !px-3 !py-1.5 !text-sm ${pause === m ? "!bg-accent-600 !text-white" : ""}`} onClick={() => setPause(m)}>
-                    {m} min
-                  </button>
-                ))}
-              </div>
+              <Segment name="Pause" wert={String(pause)} onChange={(w) => setPause(Number(w))} optionen={[5, 10, 15].map((m) => ({ wert: String(m), text: `${m} min` }))} />
               <span className="text-xs text-zinc-400">Nach 4 Runden gibt es automatisch eine längere Pause (15 min).</span>
             </div>
             <button
@@ -327,19 +309,19 @@ export function FokusKnopf() {
   }, [an]);
   return (
     <>
-      <button
-        className={`chip !px-3 !py-1 ${an ? "!bg-zinc-900 !text-white dark:!bg-white dark:!text-zinc-900" : ""}`}
-        onClick={() => {
-          if (!an) document.documentElement.requestFullscreen?.().catch(() => {});
+      <Schalter
+        an={an}
+        onChange={(neu) => {
+          if (neu) document.documentElement.requestFullscreen?.().catch(() => {});
           else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-          setAn(!an);
+          setAn(neu);
         }}
-      >
-        {an ? "✕ Fokus beenden" : "🎯 Fokus-Modus"}
-      </button>
+        text="Fokus"
+        titel="Fokus-Modus: Vollbild ohne Menüs (Esc beendet)"
+      />
       {an && !z && (
-        <button className="chip !px-3 !py-1" onClick={() => timerStarten("", null, 25, 5)}>
-          🍅 25 min starten
+        <button className="chip-wahl tippflaeche" onClick={() => timerStarten("", null, 25, 5)}>
+          25 min Timer
         </button>
       )}
     </>

@@ -1,3 +1,4 @@
+import { Segment } from "@/components/Auswahl";
 import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
 import { Kopieren } from "@/components/Kopieren";
@@ -58,11 +59,16 @@ export default async function Einstellungen({ searchParams }: { searchParams: Pr
             {quellen.length === 0 && <li className="py-2 text-sm text-zinc-500">Noch keine.</li>}
           </ul>
           <form action={quelleHinzufuegen} className="flex flex-col gap-2 sm:flex-row">
-            <select name="kind" className={`${input} sm:w-40`}>
-              <option value="portal2">Portal2</option>
-              <option value="ilias">ILIAS</option>
-              <option value="sonstig">Sonstiger</option>
-            </select>
+            <Segment
+              name="Art der Quelle"
+              feldName="kind"
+              wert="portal2"
+              optionen={[
+                { wert: "portal2", text: "Portal2" },
+                { wert: "ilias", text: "ILIAS" },
+                { wert: "sonstig", text: "Sonstiger" },
+              ]}
+            />
             <input name="url" type="url" required placeholder="https://… (iCal-Link)" className={input} />
             <button className="knopf">Hinzufügen</button>
           </form>

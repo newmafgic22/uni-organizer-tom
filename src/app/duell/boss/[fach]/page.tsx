@@ -42,7 +42,7 @@ export default async function BossAngriff({ params }: { params: Promise<{ fach: 
         <p className="text-sm text-zinc-500">
           {fachName}: {offen.length} Fragen sitzen bei dir noch nicht. Jede, die du jetzt weißt, ist ein Treffer. Zuerst kommen die, die schon mal danebengingen.
         </p>
-        {karten.length ? <Abfrage karten={karten} /> : <p className="karte text-sm text-zinc-500">Bei dir sitzt in {fachName} schon alles. 🎉</p>}
+        {karten.length ? <Abfrage karten={karten} filter={false} /> : <p className="karte text-sm text-zinc-500">Bei dir sitzt in {fachName} schon alles. 🎉</p>}
       </main>
     </>
   );

@@ -1,3 +1,4 @@
+import { Segment } from "@/components/Auswahl";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
@@ -90,16 +91,8 @@ export default async function Thema({
           </div>
         ) : (
           <>
-            <nav style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} className="sticky top-2 z-10 grid gap-1 rounded-2xl border border-zinc-200 bg-white/90 p-1 shadow-sm backdrop-blur-xl sm:top-16 lg:top-3 dark:border-zinc-800 dark:bg-zinc-900/90">
-              {tabs.map(([k, label]) => (
-                <Link
-                  key={k}
-                  href={`?tab=${k}`}
-                  className={`rounded-xl px-2 py-2 text-center text-sm transition-colors ${tab === k ? "bg-accent-600 font-semibold text-white shadow-sm dark:bg-accent-500" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"}`}
-                >
-                  {label}
-                </Link>
-              ))}
+            <nav className="sticky top-2 z-10 rounded-2xl bg-white/90 p-1 shadow-sm backdrop-blur-xl sm:top-16 lg:top-3 dark:bg-zinc-900/90">
+              <Segment name="Ansicht" voll wert={tab} optionen={tabs.map(([k, label]) => ({ wert: k, text: label, href: `?tab=${k}` }))} />
             </nav>
             {tab === "zusammenfassung" && <LernzeitMesser kursId={t.course_id} />}
             {tab === "zusammenfassung" && (

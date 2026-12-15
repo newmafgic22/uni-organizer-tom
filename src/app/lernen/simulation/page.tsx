@@ -1,3 +1,4 @@
+import { EinfachDropdown, Segment } from "@/components/Auswahl";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
@@ -87,20 +88,20 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
         {!runde && (
           <div className="flex flex-wrap gap-2 text-sm">
             {fest ? (
-              fest.klausuren.map((x) => (
-                <a key={x.nr} href={`/lernen/simulation?kurs=${k.id}&nr=${x.nr}`} className={`chip !px-3 !py-1.5 ${x.nr === festNr ? "!bg-accent-600 !text-white" : ""}`}>
-                  {x.titel}
-                </a>
-              ))
+              <EinfachDropdown
+                name="Klausur"
+                wert={String(festNr)}
+                optionen={fest.klausuren.map((x) => ({ wert: String(x.nr), text: x.titel, href: `/lernen/simulation?kurs=${k.id}&nr=${x.nr}` }))}
+              />
             ) : (
-              <>
-                <a href={`/lernen/simulation?kurs=${k.id}`} className={`chip !px-3 !py-1.5 ${!kurz ? "!bg-accent-600 !text-white" : ""}`}>
-                  Ganze Klausur ({echt} min)
-                </a>
-                <a href={`/lernen/simulation?kurs=${k.id}&kurz=1`} className={`chip !px-3 !py-1.5 ${kurz ? "!bg-accent-600 !text-white" : ""}`}>
-                  Halbe Klausur ({Math.ceil(echt / 2)} min)
-                </a>
-              </>
+              <Segment
+                name="Länge"
+                wert={kurz ? "kurz" : "ganz"}
+                optionen={[
+                  { wert: "ganz", text: `Ganze Klausur (${echt} min)`, href: `/lernen/simulation?kurs=${k.id}` },
+                  { wert: "kurz", text: `Halbe Klausur (${Math.ceil(echt / 2)} min)`, href: `/lernen/simulation?kurs=${k.id}&kurz=1` },
+                ]}
+              />
             )}
             {mitglieder.length > 1 && <SimEinladen kursId={k.id} anzahl={karten.length} minuten={minuten} nr={fest ? festNr : undefined} />}
           </div>

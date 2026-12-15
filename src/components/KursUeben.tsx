@@ -213,7 +213,7 @@ export function KursUeben({ daten, schwach = false, kursId }: { daten: KursUeben
               Zurücksetzen
             </button>
           )}
-          <span className="ml-auto flex items-center gap-2 sm:border-l sm:border-zinc-200 sm:pl-3 dark:sm:border-zinc-700">
+          <span className="ml-auto flex items-center gap-2">
             <Schalter
               an={mischen}
               onChange={(m) => {

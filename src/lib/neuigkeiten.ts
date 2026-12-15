@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-15b",
+    datum: "2026-12-15",
+    titel: "Menüs und Filter sehen überall gleich aus",
+    punkte: [
+      "Alle Auswahl-Knöpfe in der App funktionieren jetzt gleich: Umschalter für „eins von wenigen“, Schalter für An und Aus, aufklappbare Menüs für lange Listen.",
+      "Filter erscheinen nur noch, wo sie etwas bringen: AFB nur, wenn es mehrere Stufen gibt, „Nur Multiple Choice“ nur bei gemischten Fragen. Im Boss-Kampf und im Stärken-Duell gibt es keine Filter mehr.",
+      "Alles lässt sich auf dem iPad gut antippen und am PC mit Tab, Enter und Esc bedienen.",
+    ],
+  },
+  {
     id: "2026-12-15a",
     datum: "2026-12-15",
     titel: "Kurs üben: du wählst genau, welche Fragen drankommen",

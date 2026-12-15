@@ -1,4 +1,5 @@
 "use client";
+import { EinfachDropdown } from "@/components/Auswahl";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { eigeneLoeschen, eigeneSpeichern } from "@/app/lernen/karteikarten/actions";
@@ -67,14 +68,7 @@ export function EigeneKarten({ karten, faecher, startFach }: { karten: EigeneZei
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">{bearbeite ? "Karte ändern" : "Neue Karte"}</h2>
-          <select className="eingabe !w-auto !py-1.5 text-sm" value={fach} onChange={(e) => setFach(e.target.value)} aria-label="Fach">
-            <option value="">ohne Fach</option>
-            {faecher.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
+          <EinfachDropdown name="Fach" wert={fach} onChange={setFach} optionen={[{ wert: "", text: "ohne Fach" }, ...faecher.map((f) => ({ wert: f.id, text: f.name }))]} breite={300} />
         </div>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-zinc-500">Vorderseite (Frage oder Begriff)</span>
@@ -101,14 +95,14 @@ export function EigeneKarten({ karten, faecher, startFach }: { karten: EigeneZei
       {karten.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="abschnitt mr-1">Alle eigenen Karten</span>
-          <select className="eingabe !w-auto !py-1 text-sm" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Nach Fach filtern">
-            <option value="">alle Fächer ({karten.length})</option>
-            {faecher.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name} ({karten.filter((k) => k.courseId === f.id).length})
-              </option>
-            ))}
-          </select>
+          <EinfachDropdown
+            name="Fach"
+            wert={filter}
+            standard=""
+            onChange={setFilter}
+            optionen={[{ wert: "", text: "Alle Fächer", anzahl: karten.length }, ...faecher.map((f) => ({ wert: f.id, text: f.name, anzahl: karten.filter((k) => k.courseId === f.id).length }))]}
+            breite={300}
+          />
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">

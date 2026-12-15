@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EinfachDropdown } from "@/components/Auswahl";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { Abfrage, type Karte } from "@/components/Abfrage";
@@ -73,19 +74,18 @@ function FesteProbeklausur({ fach, kursId, name, nr }: { fach: FestesFach; kursI
   const klausur = festeKlausur(fach, nr);
   const liste: Karte[] = kartenHtml(festeKarten(fach, klausur.nr, kursId));
   const naechste = (klausur.nr % fach.klausuren.length) + 1;
-  const chip = (aktiv: boolean) => `chip !px-3 !py-1.5 ${aktiv ? "!bg-accent-600 !text-white" : ""}`;
   return (
     <>
       <Nav />
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
         <Link href="/lernen" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Lernen</Link>
         <h1 className="seitentitel">Probeklausur</h1>
-        <div className="flex flex-wrap gap-2 text-sm">
-          {fach.klausuren.map((p) => (
-            <a key={p.nr} href={`/lernen/probeklausur?kurs=${kursId}&nr=${p.nr}`} className={chip(p.nr === klausur.nr)}>
-              {p.titel}
-            </a>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          <EinfachDropdown
+            name="Klausur"
+            wert={String(klausur.nr)}
+            optionen={fach.klausuren.map((p) => ({ wert: String(p.nr), text: p.titel, href: `/lernen/probeklausur?kurs=${kursId}&nr=${p.nr}` }))}
+          />
         </div>
         <p className="text-sm text-zinc-500">
           {anzeigeName(name)} · {klausur.titel} · Format wie die echte Klausur: {fach.format}. {fach.minuten} Minuten, bestanden ab {fach.bestehen} %.

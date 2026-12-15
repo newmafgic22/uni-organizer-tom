@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chips, Segment } from "@/components/Auswahl";
 import { Nav } from "@/components/Nav";
 import { Karteikasten, type KastenKarte } from "@/components/Karteikasten";
 import { requireUser } from "@/lib/supabase/server";
@@ -69,8 +70,8 @@ export default async function Karteikarten({ searchParams }: { searchParams: Pro
     const n = quellen.includes(q) ? quellen.filter((x) => x !== q) : [...quellen, q];
     return url({ quelle: n.length === QUELLEN.length ? "" : n.join(",") });
   };
-  const chip = (aktiv: boolean) =>
-    `rounded-full px-3 py-1 text-sm font-medium transition-colors ${aktiv ? "bg-accent-600 text-white dark:bg-accent-500" : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"}`;
+  // Quellen-Filter nur, wenn es Karten aus mehreren Quellen gibt
+  const mitQuelle = QUELLEN.filter((q) => proQuelle(q.id) > 0);
 
   return (
     <>
@@ -89,37 +90,39 @@ export default async function Karteikarten({ searchParams }: { searchParams: Pro
 
         {/* Auswahl */}
         <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-2">
-            <Link href={url({ fach: "" })} className={chip(!fach)}>
-              Alle Fächer
-            </Link>
-            {faecher.map((f) => (
-              <Link key={f.id} href={url({ fach: f.id })} className={chip(fach?.id === f.id)}>
-                <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: kursFarbe(kurz(f.name)) }} />
-                {kurz(f.name)}
-              </Link>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {QUELLEN.map((q) => (
-              <Link key={q.id} href={quelleUmschalten(q.id)} className={chip(!quellen.length || quellen.includes(q.id))}>
-                {q.emoji} {q.name} ({proQuelle(q.id)})
-              </Link>
-            ))}
+          {faecher.length > 1 && (
+            <Chips
+              name="Fach"
+              gewaehlt={[fach?.id ?? ""]}
+              optionen={[
+                { wert: "", text: "Alle Fächer", href: url({ fach: "" }) },
+                ...faecher.map((f) => ({
+                  wert: f.id,
+                  text: (
+                    <>
+                      <span className="inline-block h-2 w-2 rounded-full" style={{ background: kursFarbe(kurz(f.name)) }} aria-hidden />
+                      {kurz(f.name)}
+                    </>
+                  ),
+                  href: url({ fach: f.id }),
+                })),
+              ]}
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {mitQuelle.length > 1 && (
+              <Chips
+                name="Quelle"
+                gewaehlt={mitQuelle.filter((q) => !quellen.length || quellen.includes(q.id)).map((q) => q.id)}
+                optionen={mitQuelle.map((q) => ({ wert: q.id, text: q.name, anzahl: proQuelle(q.id), href: quelleUmschalten(q.id) }))}
+              />
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {MODI.map((m) => (
-              <Link key={m.id} href={url({ modus: m.id })} className={chip(modus === m.id)} title={m.text}>
-                {m.name}
-              </Link>
-            ))}
-            <span className="ml-auto flex items-center gap-1 text-xs text-zinc-500">
-              Pro Runde:
-              {[10, 20, 30, 50].map((n) => (
-                <Link key={n} href={url({ anzahl: String(n) })} className={`rounded-md px-1.5 py-0.5 ${anzahl === n ? "bg-zinc-200 font-semibold text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}>
-                  {n}
-                </Link>
-              ))}
+            <Segment name="Modus" wert={modus} optionen={MODI.map((m) => ({ wert: m.id, text: m.name, titel: m.text, href: url({ modus: m.id }) }))} />
+            <span className="ml-auto flex items-center gap-2 text-xs text-zinc-500">
+              Pro Runde
+              <Segment name="Karten pro Runde" klein wert={String(anzahl)} optionen={[10, 20, 30, 50].map((n) => ({ wert: String(n), text: String(n), href: url({ anzahl: String(n) }) }))} />
             </span>
           </div>
         </div>

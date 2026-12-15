@@ -313,7 +313,7 @@ export function MehrfachDropdown({
 
 // ---------- Einfach-Dropdown ----------
 
-export type EinfachOption = { wert: string; text: ReactNode; kurz?: string; anzahl?: number; href?: string; hinweis?: ReactNode };
+export type EinfachOption = { wert: string; text: ReactNode; kurz?: string; anzahl?: number; href?: string; hinweis?: ReactNode; aus?: boolean };
 
 /**
  * Dropdown mit genau einer Auswahl, gleiches Aussehen wie das Mehrfach-Dropdown.
@@ -321,23 +321,31 @@ export type EinfachOption = { wert: string; text: ReactNode; kurz?: string; anza
  */
 export function EinfachDropdown({
   name,
-  wert,
+  wert: aussen,
   optionen,
-  onChange,
+  onChange: melden,
   standard,
   breite = 340,
+  feldName,
 }: {
   name: string;
   wert: string;
   optionen: EinfachOption[];
   onChange?: (wert: string) => void;
+  /** in Formularen: Wert als verstecktes Feld mit diesem Namen mitschicken */
+  feldName?: string;
   /** Wert, der als „nicht gefiltert“ gilt (z. B. „alle“): dann ist der Knopf nicht hervorgehoben */
   standard?: string;
   breite?: number;
 }) {
+  const [intern, setIntern] = useState(aussen);
+  const wert = melden || !feldName ? aussen : intern;
+  const onChange = (w: string) => (setIntern(w), melden?.(w));
   const akt = optionen.find((o) => o.wert === wert) ?? optionen[0];
   const aktiv = standard !== undefined && wert !== standard;
   return (
+    <>
+    {feldName && <input type="hidden" name={feldName} value={wert} />}
     <Aufklapp
       aktiv={aktiv}
       titel={name}
@@ -377,10 +385,11 @@ export function EinfachDropdown({
                 type="button"
                 role="option"
                 aria-selected={an}
+                disabled={o.aus}
                 data-start-fokus={an || undefined}
-                className={klasse}
+                className={`${klasse} disabled:opacity-40`}
                 onClick={() => {
-                  onChange?.(o.wert);
+                  onChange(o.wert);
                   schliessen();
                 }}
               >
@@ -391,30 +400,62 @@ export function EinfachDropdown({
         </div>
       )}
     </Aufklapp>
+    </>
   );
 }
 
 // ---------- Segment-Schalter ----------
 
-export type SegmentOption = { wert: string; text: ReactNode; anzahl?: number; href?: string; titel?: string };
+export type SegmentOption = { wert: string; text: ReactNode; anzahl?: number; href?: string; titel?: string; aus?: boolean };
 
-/** 2 bis 4 Möglichkeiten, von denen genau eine gilt. Pfeiltasten wechseln. Mit `href` als Links (Server-Seiten). */
-export function Segment({ name, wert, optionen, onChange, klein = false }: { name: string; wert: string; optionen: SegmentOption[]; onChange?: (wert: string) => void; klein?: boolean }) {
+/** 2 bis 5 kurze Möglichkeiten, von denen genau eine gilt. Pfeiltasten wechseln. Mit `href` als Links (Server-Seiten). */
+export function Segment({
+  name,
+  wert: aussen,
+  optionen,
+  onChange: melden,
+  klein = false,
+  feldName,
+  voll = false,
+}: {
+  name: string;
+  wert: string;
+  optionen: SegmentOption[];
+  onChange?: (wert: string) => void;
+  klein?: boolean;
+  /** volle Breite, alle gleich breit (Tabs einer Seite) */
+  voll?: boolean;
+  /** in Formularen: Wert als verstecktes Feld mit diesem Namen mitschicken (dann auch ohne onChange bedienbar) */
+  feldName?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const [intern, setIntern] = useState(aussen);
+  const wert = melden || !feldName ? aussen : intern;
+  const onChange = melden || feldName ? (w: string) => (setIntern(w), melden?.(w)) : undefined;
   const taste = (e: React.KeyboardEvent) => {
     if (!onChange || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
     e.preventDefault();
-    const i = optionen.findIndex((o) => o.wert === wert);
-    const n = optionen[(i + (e.key === "ArrowRight" ? 1 : optionen.length - 1)) % optionen.length];
-    onChange(n.wert);
+    const frei = optionen.filter((o) => !o.aus);
+    const i = frei.findIndex((o) => o.wert === wert);
+    const n = frei[(i + (e.key === "ArrowRight" ? 1 : frei.length - 1)) % frei.length];
+    if (n) onChange(n.wert);
     requestAnimationFrame(() => (ref.current?.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus());
   };
   return (
-    <div ref={ref} role="radiogroup" aria-label={name} onKeyDown={taste} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-zinc-100 p-0.5 dark:bg-zinc-800">
-      {optionen.map((o) => {
+    <>
+    {feldName && <input type="hidden" name={feldName} value={wert} />}
+    <div
+      ref={ref}
+      role="radiogroup"
+      aria-label={name}
+      onKeyDown={taste}
+      className={`${voll ? "grid w-full auto-cols-fr grid-flow-col" : "inline-flex max-w-full flex-wrap"} gap-0.5 rounded-xl bg-zinc-100 p-0.5 dark:bg-zinc-800`}
+    >
+      {optionen.map((o, i) => {
         const an = o.wert === wert;
-        const klasse = `tippflaeche inline-flex ${klein ? "min-h-8 px-2.5 text-xs" : "min-h-9 px-3 text-sm"} shrink-0 items-center justify-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
-          an ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-950 dark:text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+        const tabbar = an || (i === 0 && !optionen.some((x) => x.wert === wert));
+        const klasse = `tippflaeche inline-flex ${klein ? "min-h-8 px-2.5 text-xs" : voll ? "min-h-9 min-w-0 !whitespace-normal px-1 text-center text-[13px] leading-tight sm:px-3 sm:text-sm" : "min-h-9 px-3 text-sm"} shrink-0 items-center justify-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent-500 ${
+          an ? "bg-white font-semibold text-accent-700 shadow-sm dark:bg-zinc-950 dark:text-accent-300" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
         }`;
         const inhalt = (
           <>
@@ -427,18 +468,19 @@ export function Segment({ name, wert, optionen, onChange, klein = false }: { nam
             {inhalt}
           </Link>
         ) : (
-          <button key={o.wert} type="button" role="radio" aria-checked={an} tabIndex={an ? 0 : -1} title={o.titel} className={klasse} onClick={() => onChange?.(o.wert)}>
+          <button key={o.wert} type="button" role="radio" aria-checked={an} tabIndex={tabbar ? 0 : -1} title={o.titel} disabled={o.aus} className={`${klasse} disabled:opacity-40`} onClick={() => onChange?.(o.wert)}>
             {inhalt}
           </button>
         );
       })}
     </div>
+    </>
   );
 }
 
 // ---------- Chips ----------
 
-export type ChipOption = { wert: string; text: ReactNode; anzahl?: number; href?: string; titel?: string };
+export type ChipOption = { wert: string; text: ReactNode; anzahl?: number; href?: string; titel?: string; aus?: boolean };
 
 /** Wenige, oft gewechselte Filter. Einfach (ein Wert) oder mehrfach (mehrere). Mit `href` als Links. */
 export function Chips({
@@ -468,7 +510,7 @@ export function Chips({
             {inhalt}
           </Link>
         ) : (
-          <button key={o.wert} type="button" aria-pressed={an} title={o.titel} className={klasse} onClick={() => onChange?.(o.wert)}>
+          <button key={o.wert} type="button" aria-pressed={an} title={o.titel} disabled={o.aus} className={`${klasse} disabled:opacity-40`} onClick={() => onChange?.(o.wert)}>
             {inhalt}
           </button>
         );

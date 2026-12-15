@@ -33,7 +33,7 @@ export default async function Staerken({ searchParams }: { searchParams: Promise
         <Link href="/duell" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Duell & Rangliste</Link>
         <h1 className="seitentitel">🧠 {m ? `${m.name}s Stärken` : "Stärken üben"}</h1>
         <p className="text-sm text-zinc-500">{m ? `Fragen, die ${m.name} zuletzt gewusst hat und die bei dir noch nicht sitzen. Danach seid ihr gleichauf.` : "Person nicht gefunden."}</p>
-        {karten.length ? <Abfrage karten={kartenHtml(karten)} /> : <p className="karte text-sm text-zinc-500">Gerade nichts aufzuholen. 🎉</p>}
+        {karten.length ? <Abfrage karten={kartenHtml(karten)} filter={false} /> : <p className="karte text-sm text-zinc-500">Gerade nichts aufzuholen. 🎉</p>}
       </main>
     </>
   );

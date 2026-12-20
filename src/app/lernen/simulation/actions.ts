@@ -81,7 +81,8 @@ export async function rundeAnlegen(kursId: string, anzahl: number, minuten: numb
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kursId).maybeSingle();
   if (!k) return { fehler: "Kurs nicht gefunden" };
   const festFach = festesFach(k.name);
-  if (festFach) {
+  // zusaetzlich (z. B. WiPäd): ohne Nummer eine zufällige gemeinsame Runde
+  if (festFach && (!festFach.zusaetzlich || (nr ?? 0) > 0)) {
     // Fächer mit festen Probeklausuren: alle schreiben dieselbe Klausur im echten Format
     const fest = festeKlausur(festFach, nr ?? 1);
     const { data: r, error } = await supabase

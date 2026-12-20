@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-20a",
+    datum: "2026-12-20",
+    titel: "WiPäd: echte Übungsklausur als Probeklausur",
+    punkte: [
+      "Bei WiPäd steht in Probeklausur und Prüfungs-Simulation im Menü „Klausur“ jetzt die echte Übungsklausur HWS 2026 aus der Übung: 7 Aufgaben, 30 Punkte, 30 Minuten, bestanden ab 20 Punkten.",
+      "Die Aufgaben sind wörtlich übernommen. Die Musterlösungen kommen aus Vorlesung und Übung, eine offizielle Lösung gibt es nicht.",
+      "Die zufällige Probeklausur aus allen Fragen bleibt daneben erhalten. Deine Antworten zählen wie normale Fragen.",
+    ],
+  },
+  {
     id: "2026-12-15b",
     datum: "2026-12-15",
     titel: "Menüs und Filter sehen überall gleich aus",

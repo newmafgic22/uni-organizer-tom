@@ -7,10 +7,11 @@ import { COTUTOR_KLAUSUREN } from "./bp/cotutorKlausuren.ts";
 import { ANA_PROBEKLAUSUREN } from "./anaProbeklausuren.ts";
 import { QM_PROBEKLAUSUREN } from "./qmProbeklausuren.ts";
 import { GVWL_KLAUSUR_2026_FEST } from "./gvwlKlausur2026.ts";
+import { WIP_PROBEKLAUSUREN } from "./wipProbeklausuren.ts";
 
 export type FestesFach = {
   /** Kürzel für gemeinsame Runden: Karten werden als "<kuerzel>:<nr>" gespeichert */
-  kuerzel: "gvwl" | "bp" | "ana" | "qm";
+  kuerzel: "gvwl" | "bp" | "ana" | "qm" | "wip";
   /** erkennt den Kurs am Namen */
   passt: RegExp;
   minuten: number;
@@ -18,6 +19,11 @@ export type FestesFach = {
   klausuren: ProbeKlausurFest[];
   /** ein Satz zum Aufbau, steht über der Probeklausur */
   format: string;
+  /**
+   * Die festen Klausuren kommen zur zufälligen Probeklausur/Simulation dazu, statt sie zu ersetzen
+   * (z. B. WiPäd: nur eine kurze Übungsklausur, die echte Klausur ist länger). Ohne Nummer bleibt es bei der zufälligen.
+   */
+  zusaetzlich?: true;
 };
 
 const FAECHER: FestesFach[] = [
@@ -58,6 +64,17 @@ const FAECHER: FestesFach[] = [
     format:
       "5 Aufgaben mit je 9 Punkten (Matrixrechnung, Lineare Algebra, Optimierung grafisch, Simplex, Anwendung), zusammen 45 Punkte. Ohne Taschenrechner, mit Stift und Papier rechnen. Meist trägst du nur das Ergebnis ein oder wählst eine Antwort. Zeichnung und Modell bewertest du selbst mit der Musterlösung",
   },
+  {
+    kuerzel: "wip",
+    passt: /wirtschaftsp(ä|ae)dagogik/i,
+    minuten: 30,
+    // bestanden ab 20 von 30 Punkten
+    bestehen: 66,
+    klausuren: WIP_PROBEKLAUSUREN,
+    format:
+      "echte Übungsklausur HWS 2026 aus der Übung: 7 Aufgaben, 30 Punkte in 30 Minuten, keine Hilfsmittel, bestanden ab 20 Punkten. Überwiegend offene Fragen (in ganzen Sätzen antworten, selbst nach Musterlösung bewerten), dazu Richtig/Falsch und Zuordnungen",
+    zusaetzlich: true,
+  },
 ];
 
 /** Hat dieses Fach feste Probeklausuren? (Kursname, z. B. "Grundlagen der Volkswirtschaftslehre [V] (HWS 2026)") */
@@ -66,7 +83,7 @@ export const festesFach = (kursName: string | null | undefined) => FAECHER.find(
 export const festeKlausur = (fach: FestesFach, nr: number) => fach.klausuren.find((k) => k.nr === nr) ?? fach.klausuren[0];
 
 /** Themen-Kennung einer festen Klausur in Simulationen und gemeinsamen Runden: "gvwl:3", "bp:1" */
-export const FEST_THEMA = /^(gvwl|bp|ana|qm):(\d+)$/;
+export const FEST_THEMA = /^(gvwl|bp|ana|qm|wip):(\d+)$/;
 
 /** Aufgaben einer festen Klausur als Karten (für Probeklausur und Prüfungs-Simulation) */
 export function festeKarten(fach: FestesFach, nr: number, kursId: string) {

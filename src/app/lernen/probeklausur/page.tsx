@@ -22,7 +22,8 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
   const { data: k } = await supabase.from("courses").select("id, name, klausur_info").eq("id", kurs).maybeSingle();
   if (!k) notFound();
   const fest = festesFach(k.name);
-  if (fest) return <FesteProbeklausur fach={fest} kursId={k.id} name={k.name} nr={Number(nr) || 1} />;
+  // zusaetzlich (z. B. WiPäd): ohne Nummer die zufällige Probeklausur, die echten Klausuren stehen im Menü daneben
+  if (fest && (!fest.zusaetzlich || Number(nr) > 0)) return <FesteProbeklausur fach={fest} kursId={k.id} name={k.name} nr={Number(nr) || 1} />;
   const fachKurse = fachVon(await ladeFaecher(supabase).catch(() => []), kurs)?.kursIds ?? [kurs];
   const { data } = await supabase.from("lernthemen").select("id, titel, art, katalog").in("course_id", fachKurse).eq("status", "fertig");
   const themen = (data ?? []).map((t) => ({ id: t.id, titel: kurzTitel(t.titel), art: t.art as string | null, katalog: (t.katalog ?? []) as KatalogFrage[] }));
@@ -40,6 +41,18 @@ export default async function Probeklausur({ searchParams }: { searchParams: Pro
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-10 flex flex-col gap-4 sm:gap-5">
         <Link href="/lernen" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Lernen</Link>
         <h1 className="seitentitel">Probeklausur</h1>
+        {fest?.zusaetzlich && (
+          <div className="flex flex-wrap gap-2">
+            <EinfachDropdown
+              name="Klausur"
+              wert="0"
+              optionen={[
+                { wert: "0", text: "Zufällige Probeklausur", href: `/lernen/probeklausur?kurs=${k.id}` },
+                ...fest.klausuren.map((p) => ({ wert: String(p.nr), text: p.titel, href: `/lernen/probeklausur?kurs=${k.id}&nr=${p.nr}` })),
+              ]}
+            />
+          </div>
+        )}
         <p className="text-sm text-zinc-500">
           {anzeigeName(k.name)} · {liste.length} Fragen aus {themen.length} Themen · {minuten} Minuten{mcBevorzugt ? " · vor allem Multiple Choice wie in der Klausur" : ""}.
           Offene Fragen bewertest du selbst ehrlich, MC wird automatisch bewertet. Bestanden ab 50 %.{" "}
@@ -84,7 +97,10 @@ function FesteProbeklausur({ fach, kursId, name, nr }: { fach: FestesFach; kursI
           <EinfachDropdown
             name="Klausur"
             wert={String(klausur.nr)}
-            optionen={fach.klausuren.map((p) => ({ wert: String(p.nr), text: p.titel, href: `/lernen/probeklausur?kurs=${kursId}&nr=${p.nr}` }))}
+            optionen={[
+              ...(fach.zusaetzlich ? [{ wert: "0", text: "Zufällige Probeklausur", href: `/lernen/probeklausur?kurs=${kursId}` }] : []),
+              ...fach.klausuren.map((p) => ({ wert: String(p.nr), text: p.titel, href: `/lernen/probeklausur?kurs=${kursId}&nr=${p.nr}` })),
+            ]}
           />
         </div>
         <p className="text-sm text-zinc-500">

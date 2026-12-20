@@ -66,8 +66,11 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
     minuten = kurz ? Math.ceil(echt / 2) : echt;
   }
   // Fächer mit festen Probeklausuren im echten Format (z. B. GVWL, Bildungspsychologie): dieselben Klausuren wie in der Probeklausur
-  const fest = festesFach(k.name);
-  const festNr = fest ? Number(runde?.karten[0]?.t.match(FEST_THEMA)?.[2] ?? sp.nr) || 1 : 0;
+  const festFach = festesFach(k.name);
+  const rundeNr = runde?.karten[0]?.t.match(FEST_THEMA)?.[2];
+  // zusaetzlich (z. B. WiPäd): feste Klausur nur, wenn gewählt; sonst die zufällige Simulation
+  const fest = festFach && (!festFach.zusaetzlich || Number(rundeNr ?? (runde ? 0 : sp.nr)) > 0) ? festFach : null;
+  const festNr = fest ? Number(rundeNr ?? sp.nr) || 1 : 0;
   if (fest) minuten = runde?.minuten ?? fest.minuten;
   const karten: Karte[] = fest
     ? kartenHtml(festeKarten(fest, festNr, k.id).map((x) => ({ ...x, themaId: `${fest.kuerzel}:${festNr}` })))
@@ -87,7 +90,17 @@ export default async function SimulationSeite({ searchParams }: { searchParams: 
         </div>
         {!runde && (
           <div className="flex flex-wrap gap-2 text-sm">
-            {fest ? (
+            {festFach?.zusaetzlich && (
+              <EinfachDropdown
+                name="Klausur"
+                wert={String(festNr)}
+                optionen={[
+                  { wert: "0", text: "Zufällige Klausur", href: `/lernen/simulation?kurs=${k.id}` },
+                  ...festFach.klausuren.map((x) => ({ wert: String(x.nr), text: x.titel, href: `/lernen/simulation?kurs=${k.id}&nr=${x.nr}` })),
+                ]}
+              />
+            )}
+            {fest?.zusaetzlich ? null : fest ? (
               <EinfachDropdown
                 name="Klausur"
                 wert={String(festNr)}

@@ -28,9 +28,24 @@ export function haeufigkeitsAnteil(f: { quelle?: string | null }) {
   return v ? 1 / Number(v[1]) : 1;
 }
 
+/**
+ * Vorlesungsfolien „Fragen zur Klausur“ (z. B. „GWP_HWS_2026_12_Fragen_zur_Klausur.pdf“, letzte WiPäd-Vorlesung):
+ * keine Klausur, sondern eine normale Vorlesung (Tom 20.12.2026).
+ */
+export const istKlausurFragenFolie = (dateiname: string) => /fragen[ _-]*zur[ _-]*klausur/i.test(dateiname);
+
+/** Titel der Vorlesung für solche Folien: "GWP_HWS_2026_12_Fragen_zur_Klausur.pdf" → "GWP 12 Fragen zur Klausur" */
+export function klausurFragenTitel(dateiname: string) {
+  const s = dateiname.replace(/\.pdf$/i, "").replace(/^file_\d+_\d+_/, "");
+  const kurs = s.match(/^[A-Za-zÄÖÜäöü]{2,5}/)?.[0];
+  const nr = s.replace(/(?:19|20)\d{2}/g, "").match(/(?:^|[_ -])(\d{1,2})(?=[_ -])/)?.[1];
+  return [kurs && nr ? `${kurs.toUpperCase()} ${nr.padStart(2, "0")}` : null, "Fragen zur Klausur"].filter(Boolean).join(" ");
+}
+
 /** Ist das eine Altklausur (oder ihre Lösung)? Probeklausuren zählen mit, Infoblätter zur Klausur nicht. */
 export const istAltklausur = (m: { ordner: string | null; dateiname: string }) =>
   /klausur|exam|altklaus/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
+  !istKlausurFragenFolie(m.dateiname) &&
   /\.pdf$/i.test(m.dateiname) &&
   !/deckblatt|zul[aä]ssig|taschenrechner|informationen zur klausur|hinweis|anmeldung|\.zip$/i.test(`${m.ordner ?? ""} ${m.dateiname}`) &&
   // „Zusatzmaterial (Literatur usw. - nicht klausurrelevant)“ ist Literatur, keine Klausur

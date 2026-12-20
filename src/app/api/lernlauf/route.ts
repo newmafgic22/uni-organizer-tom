@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
-import { altklausurTermine, ausschnittMarke, istAltklausur, istCotutor, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
+import { altklausurTermine, ausschnittMarke, istAltklausur, istCotutor, istKlausurFragenFolie, klausurFragenTitel, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
 import { faecherBauen, pruefeGliederung } from "@/lib/gliederung";
 import { kurz } from "@/lib/farben";
 import { themenAnlegen } from "@/lib/einreihen";
@@ -968,13 +968,19 @@ async function zusatzMaterial(
  */
 async function uebungsblaetterPflegen(db: ReturnType<typeof createAdminClient>) {
   const { data: themen } = await db.from("lernthemen").select("id, user_id, course_id, material_id, klausur_am, titel, materials(ordner, dateiname, ilias_id)").eq("art", "altklausur").limit(2000);
+  // Folien „Fragen zur Klausur“ sind eine Vorlesung, keine Altklausur: umbenennen und zur Vorlesung machen (Fragen bleiben erhalten)
+  const fragenFolien = (themen ?? []).filter((t) => istKlausurFragenFolie((t.materials as unknown as { dateiname?: string } | null)?.dateiname ?? ""));
+  for (const t of fragenFolien) {
+    const m = t.materials as unknown as { dateiname: string };
+    await db.from("lernthemen").update({ art: null, titel: klausurFragenTitel(m.dateiname) }).eq("id", t.id);
+  }
   const falsch = (themen ?? []).filter((t) => {
     const m = t.materials as unknown as { ordner: string | null; dateiname: string; ilias_id: string | null } | null;
-    return m && !istCotutor(m) && !istAltklausur(m) && !istUebungsblatt(m);
+    return m && !fragenFolien.includes(t) && !istCotutor(m) && !istAltklausur(m) && !istUebungsblatt(m);
   });
   if (falsch.length) await db.from("lernthemen").delete().in("id", falsch.map((t) => t.id));
   // CoTutor-Themen sind keine Klausurdateien: sie lösen kein Nachziehen von Übungsblättern oder Folien aus
-  const echte = (themen ?? []).filter((t) => !falsch.includes(t) && !istUebungsTitel(t.titel) && !istCotutor((t.materials ?? {}) as { ordner?: string | null; ilias_id?: string | null }));
+  const echte = (themen ?? []).filter((t) => !falsch.includes(t) && !fragenFolien.includes(t) && !istUebungsTitel(t.titel) && !istCotutor((t.materials ?? {}) as { ordner?: string | null; ilias_id?: string | null }));
   for (const kursId of new Set(echte.map((t) => t.course_id))) {
     const vorlage = echte.find((t) => t.course_id === kursId)!;
     const { data: mats } = await db.from("materials").select("id, course_id, ordner, dateiname, hat_text").eq("course_id", kursId).limit(1000);

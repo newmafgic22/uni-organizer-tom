@@ -141,3 +141,12 @@ test("CoTutor-Material zählt als Altklausur-Quelle und wird beim Aufräumen nic
   // als Datei ist es keine Klausur – genau deshalb braucht das Aufräumen die Ausnahme
   assert.ok(!istAltklausur({ ordner: "CoTutor", dateiname: "CoTutor – Expertise.txt" }));
 });
+
+test("Folien „Fragen zur Klausur“ sind keine Altklausur, sondern eine Vorlesung", async () => {
+  const { istAltklausur, istKlausurFragenFolie, klausurFragenTitel } = await import("../src/lib/altklausur.ts");
+  const d = "file_1840386_1796942863703_GWP_HWS_2026_12_Fragen_zur_Klausur.pdf";
+  assert.equal(istKlausurFragenFolie(d), true);
+  assert.equal(istAltklausur({ ordner: "Vorlesung", dateiname: d }), false);
+  assert.equal(klausurFragenTitel(d), "GWP 12 Fragen zur Klausur");
+  assert.equal(istAltklausur({ ordner: "Übung", dateiname: "Probeklausur_GWP_HWS_2026.pdf" }), true);
+});

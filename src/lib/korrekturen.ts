@@ -2,17 +2,26 @@
 // Ausgeführt über den Lernlauf mit modus=korrigieren (Lernlauf-Route, Aktion "korrigieren").
 // Jede Korrektur greift nur, solange der alte Text noch dasteht: mehrfaches Ausführen ändert nichts mehr.
 // Anzahl und Reihenfolge der Fragen bleiben immer gleich, sonst passen die gespeicherten Antworten nicht mehr.
-import type { KatalogFrage } from "./lernen.ts";
+import type { Aufgabe, KatalogFrage } from "./lernen.ts";
 
 type Ort = { fach: RegExp; titel: string };
-/** Textstelle in Zusammenfassung und Fragen ersetzen (mit nr nur in dieser Frage) */
+/** Textstelle in Zusammenfassung, Fragen, Übungsaufgaben und Karteikarten ersetzen (mit nr nur in dieser Frage) */
 type Text = Ort & { nr?: number; alt: string; neu: string };
 /** Felder einer Frage neu setzen, wenn `wenn` noch darin steht */
 type Frage = Ort & { nr: number; wenn: string; felder: Partial<KatalogFrage> };
+/** Textstelle in Formelsammlung und Spickzettel eines Fachs ersetzen */
+type FachText = { fach: RegExp; alt: string; neu: string };
 /** Thema umbenennen, wenn eine seiner Fragen `wenn` enthält */
 type Titel = Ort & { wenn: string; neuerTitel: string };
 
-export type KorrekturThema = { kurs: string; titel: string; zusammenfassung: string | null; katalog: KatalogFrage[] | null };
+export type KorrekturThema = {
+  kurs: string;
+  titel: string;
+  zusammenfassung: string | null;
+  katalog: KatalogFrage[] | null;
+  aufgaben?: Aufgabe[] | null;
+  karten?: { vorne: string; hinten: string }[] | null;
+};
 
 const ANA = /analysis/i;
 const QM = /quantitative methoden/i;
@@ -49,6 +58,28 @@ const TEXTE: Text[] = [
     fach: QM, titel: "Woche 6  Übung & Tutorium",
     alt: R`Rechenbeispiel: Mit $x_5=x_7=0$ ist $x_3=x_4=x_6=x_8=1$ zulässig: Rot $=3 \ge 2$; Breite $2+4+2+1=9 \le 10$; Winter $4\cdot 2 = 8 \ge 4$. Gewinn $50+140+80+90 = 360$. Produkt 1 oder 2 würde die Breite sprengen (11 bzw. 12 m). Das ist die optimale Lösung (eigene Nachrechnung).`,
     neu: R`Rechenbeispiel: Mit $x_5=x_7=0$ ist $x_2=x_3=x_4=x_8=1$ optimal: Rot $=2 \ge 2$ (Produkte 3 und 8); Breite $3+2+4+1=10 \le 10$; Winter $4\cdot 1 = 4 \ge 4$. Gewinn $100+50+140+90 = 380$. Zum Vergleich: Mit Produkt 6 statt 2 ist die Breite nur $9$, der Gewinn aber auch nur $50+140+80+90=360$.`,
+  },
+  // Übungsaufgaben und Karteikarten
+  { fach: ANA, titel: "Foliensatz 4 – Multivariate Optimierung ohne Nebenbedingungen", alt: "f(6)=16√6−18≈21,18", neu: "f(6)=16√6−18≈21,19" },
+  {
+    fach: QM, titel: "Woche 6  Übung & Tutorium",
+    alt: R`(b) $x_3=x_4=x_6=x_8=1$, Gewinn 360.`,
+    neu: R`(b) $x_2=x_3=x_4=x_8=1$, alle anderen 0, Gewinn 380.`,
+  },
+  {
+    fach: QM, titel: "Woche 6  Übung & Tutorium",
+    alt: R`Rote Produkte 6 und 8 ergänzen: Breite 9, Gewinn $190+170=360$`,
+    neu: R`Es bleiben 4 m und mindestens ein weiteres rotes Produkt. Produkt 8 (1 m, Gewinn 90) dazu: Breite 7, Gewinn $280$`,
+  },
+  {
+    fach: QM, titel: "Woche 6  Übung & Tutorium",
+    alt: R`Produkt 1 (+2 m) oder 2 (+3 m) überschreitet 10 m; Winteranteil $2/4$ ok`,
+    neu: R`Für die letzten 3 m passt nur eines der Produkte 1 (70), 2 (100) oder 6 (80): Produkt 2 bringt am meisten. Breite 10, Gewinn $280+100=380$. Winteranteil $1/4$ ok, rot: 3 und 8 ok`,
+  },
+  {
+    fach: QM, titel: "Woche 4  Übung & Tutorium",
+    alt: R`$f=2x-3$ auf $[0,5]$: $x^*=5$, Wert 7 bzw. $-7$`,
+    neu: R`$f=2x-3$ auf $[0,5]$: $x^*=0$, Wert $-3$ bzw. $3$`,
   },
 ];
 
@@ -194,12 +225,28 @@ const FRAGEN: Frage[] = [
   },
 ];
 
+const FACH_TEXTE: FachText[] = [
+  // Ohne b ≥ 0 ist es kein Standardmaximierungsproblem (Übungsblatt 04, Woche 4)
+  { fach: QM, alt: R`\ \text{ u.d.N. }\ Ax\le b,\ x\ge0;\qquad`, neu: R`\ \text{ u.d.N. }\ Ax\le b,\ x\ge0\ (b\ge0);\qquad` },
+  {
+    fach: QM,
+    alt: "Nach der Umformung kann $b$ negativ sein, dann ist es keine Standardform mit zulässigem Ursprung.",
+    neu: "Ist nach der Umformung eine rechte Seite negativ, ist es **kein** Standardmaximierungsproblem (der Ursprung ist dann nicht zulässig).",
+  },
+  { fach: QM, alt: R`u.d.N. $Ax\le b,\ x\ge0$.`, neu: R`u.d.N. $Ax\le b,\ x\ge0$ mit $b\ge0$ (sonst **kein** Standardmax).` },
+  {
+    fach: ANA,
+    alt: R`(oder $\sqrt{xy}$) unter Budgetrestriktion: Beide Güter erhalten das halbe Budget.`,
+    neu: R`unter Budgetrestriktion: Beide Güter erhalten das halbe Budget. Bei $\sqrt{xy}$ sind $x^*$ und $y^*$ gleich, aber $\lambda^*=\frac{1}{2\sqrt{p_xp_y}}$.`,
+  },
+];
+
 const TITEL: Titel[] = [
   { fach: ANA, titel: "Altklausur 2026", wenn: "(Version A)", neuerTitel: "Altklausur 2026 (Version A)" },
   { fach: ANA, titel: "Altklausur 2026", wenn: "(Version B)", neuerTitel: "Altklausur 2026 (Version B)" },
 ];
 
-export const ANZAHL_KORREKTUREN = TEXTE.length + FRAGEN.length + TITEL.length;
+export const ANZAHL_KORREKTUREN = TEXTE.length + FRAGEN.length + FACH_TEXTE.length + TITEL.length;
 
 const enthaelt = (wert: unknown, text: string): boolean =>
   typeof wert === "string" ? wert.includes(text) : Array.isArray(wert) ? wert.some((x) => enthaelt(x, text)) : !!wert && typeof wert === "object" ? Object.values(wert).some((x) => enthaelt(x, text)) : false;
@@ -215,6 +262,7 @@ function ersetzen<T>(wert: T, alt: string, neu: string): T {
 export function korrigiere(t: KorrekturThema): (Omit<KorrekturThema, "kurs"> & { anzahl: number }) | null {
   const passt = (k: Ort) => k.fach.test(t.kurs) && k.titel === t.titel;
   let { titel, zusammenfassung } = t;
+  let { aufgaben, karten } = t;
   let katalog = t.katalog ?? [];
   let anzahl = 0;
   for (const k of FRAGEN) {
@@ -225,8 +273,12 @@ export function korrigiere(t: KorrekturThema): (Omit<KorrekturThema, "kurs"> & {
   for (const k of TEXTE) {
     if (!passt(k)) continue;
     const ziel = k.nr === undefined ? katalog : katalog[k.nr];
-    if (!enthaelt(ziel, k.alt) && !(k.nr === undefined && zusammenfassung?.includes(k.alt))) continue;
-    if (k.nr === undefined) zusammenfassung = ersetzen(zusammenfassung, k.alt, k.neu);
+    if (!enthaelt(k.nr === undefined ? [ziel, zusammenfassung, aufgaben, karten] : ziel, k.alt)) continue;
+    if (k.nr === undefined) {
+      zusammenfassung = ersetzen(zusammenfassung, k.alt, k.neu);
+      aufgaben = ersetzen(aufgaben, k.alt, k.neu);
+      karten = ersetzen(karten, k.alt, k.neu);
+    }
     katalog = katalog.map((f, i) => (k.nr === undefined || k.nr === i ? ersetzen(f, k.alt, k.neu) : f));
     anzahl++;
   }
@@ -235,9 +287,20 @@ export function korrigiere(t: KorrekturThema): (Omit<KorrekturThema, "kurs"> & {
     titel = k.neuerTitel;
     anzahl++;
   }
-  return anzahl ? { titel, zusammenfassung, katalog: t.katalog && katalog, anzahl } : null;
+  return anzahl ? { titel, zusammenfassung, katalog: t.katalog && katalog, aufgaben, karten, anzahl } : null;
+}
+
+/** Wendet die Korrekturen auf Formelsammlung oder Spickzettel eines Fachs an. null = nichts zu ändern. */
+export function korrigiereFach<T>(kurs: string, inhalt: T): { inhalt: T; anzahl: number } | null {
+  let anzahl = 0;
+  for (const k of FACH_TEXTE) {
+    if (!k.fach.test(kurs) || !enthaelt(inhalt, k.alt)) continue;
+    inhalt = ersetzen(inhalt, k.alt, k.neu);
+    anzahl++;
+  }
+  return anzahl ? { inhalt, anzahl } : null;
 }
 
 /** für den Test: alle neuen Texte */
-export const KORREKTUR_TEXTE = [...TEXTE.map((k) => k.neu), ...FRAGEN.map((k) => k.felder)];
+export const KORREKTUR_TEXTE = [...TEXTE.map((k) => k.neu), ...FACH_TEXTE.map((k) => k.neu).filter((x) => x.includes("$")), ...FRAGEN.map((k) => k.felder)];
 export const KORREKTUR_FRAGEN = FRAGEN;

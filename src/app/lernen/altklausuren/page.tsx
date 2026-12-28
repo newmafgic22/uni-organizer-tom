@@ -7,9 +7,10 @@ import { requireUser } from "@/lib/supabase/server";
 import { anzeigeName, kurzTitel, type KatalogFrage } from "@/lib/lernen";
 import { kartenHtml } from "@/lib/karten";
 import { kurz, kursFarbe } from "@/lib/farben";
+import { istMitglied } from "@/lib/allowed";
 import { haeufigkeitsAnteil, istUebungsTitel } from "@/lib/altklausur";
 import { festeKarten, festesFach } from "@/lib/festeKlausuren";
-import { echteKlausurenFuer } from "@/lib/echteKlausuren";
+import { echteKlausurenFuer, echteVersion } from "@/lib/echteKlausuren";
 
 /** Auswahl-Wert der echten Klausur 2026 des Fachs (GVWL 12.12., Analysis 17.12.; steht im Code, nicht in der Datenbank) */
 const ECHT = "echt-2026";
@@ -25,16 +26,20 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
   const uebung = art === "uebung";
   const wort = uebung ? "Übungsblätter" : "Altklausuren";
   if (!kurs) notFound();
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const [{ data: k }, { data: alt }] = await Promise.all([
     supabase.from("courses").select("id, name").eq("id", kurs).maybeSingle(),
     supabase.from("lernthemen").select("id, titel, status, katalog, klausur_am").eq("course_id", kurs).eq("art", "altklausur"),
   ]);
   if (!k) notFound();
   const passend = (alt ?? []).filter((t) => istUebungsTitel(t.titel) === uebung);
+  // selbst geschriebene Klausur (und ihre andere Version) nach oben und als solche beschriftet
+  const wessen = istMitglied(user) ? "Toms" : "deine";
+  const version = (titel: string) => (uebung ? null : echteVersion(k.name, titel, wessen));
+  const rang = (titel: string) => version(titel)?.rang ?? 2;
   const fertig = passend
     .filter((t) => t.status === "fertig")
-    .sort((a, b) => (uebung ? a.titel.localeCompare(b.titel, "de", { numeric: true }) : b.titel.localeCompare(a.titel, "de", { numeric: true })));
+    .sort((a, b) => rang(a.titel) - rang(b.titel) || (uebung ? a.titel.localeCompare(b.titel, "de", { numeric: true }) : b.titel.localeCompare(a.titel, "de", { numeric: true })));
   const offen = passend.length - fertig.length;
 
   // Titel der zugeordneten Vorlesungen
@@ -48,7 +53,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
       themaId: t.id,
       nr,
       thema: f.stelle_thema ? vlTitel.get(f.stelle_thema) : undefined,
-      quelle: f.quelle ?? t.titel.replace(/^Altklausur\s*/, ""),
+      quelle: version(t.titel) ? `${version(t.titel)!.text}, Aufgabe ${nr + 1}` : f.quelle ?? t.titel.replace(/^Altklausur\s*/, ""),
       stelleThemaId: f.stelle_thema,
       kursId: kurs,
     })),
@@ -144,7 +149,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
               optionen={[
                 { wert: "", text: uebung ? "Alle Blätter gemischt" : "Alle Klausuren gemischt", href: link({ v }) },
                 ...(echt.length ? [{ wert: ECHT, text: `${echte?.titel} (${echte?.eintragen ? "deine Klausur" : "Ersttermin"})`, href: link({ termin: ECHT }) }] : []),
-                ...fertig.map((t) => ({ wert: t.id, text: t.titel, href: link({ v, termin: t.id }) })),
+                ...fertig.map((t) => ({ wert: t.id, text: version(t.titel)?.text ?? t.titel, href: link({ v, termin: t.id }) })),
               ]}
               breite={420}
             />

@@ -372,7 +372,7 @@ export const GVWL_KLAUSUR_2026_FEST: ProbeKlausurFest = {
 export type EigeneAntwort = number | string;
 /** Selbst bewertet (nach dem Auswerten, jede Aufgabe): wer nicht mehr weiß, was er hatte, sieht die Lösung und klickt „gewusst“ */
 export type Selbst = "richtig" | "falsch";
-export type Eintrag = { a: Record<string, EigeneAntwort>; s?: Record<string, Selbst>; ausgewertet?: boolean; zeit?: string };
+export type Eintrag = { a: Record<string, EigeneAntwort>; s?: Record<string, Selbst>; ausgewertet?: boolean; /** im Klausur-Vergleich für die Gruppe sichtbar */ geteilt?: boolean; zeit?: string };
 
 export type AufgabenErgebnis = { id: string; teil: Teil; status: "richtig" | "falsch" | "leer"; punkte: number; max: number; selbst?: boolean };
 export type Auswertung = {
@@ -424,11 +424,11 @@ export function auswerten(antworten: Record<string, EigeneAntwort>, aufgaben: Ec
 }
 
 /** Gespeicherte Antworten prüfen (nur bekannte Aufgaben, Optionen 0–3, Zahlenfeld max. 40 Zeichen) */
-export function eintragSaeubern(x: unknown): Eintrag {
+export function eintragSaeubern(x: unknown, aufgaben: EchteAufgabe[] = GVWL_KLAUSUR_2026): Eintrag {
   const roh = (x && typeof x === "object" ? (x as Eintrag) : {}) as Partial<Eintrag>;
   const a: Record<string, EigeneAntwort> = {};
   const quelle = roh.a && typeof roh.a === "object" ? roh.a : {};
-  for (const auf of GVWL_KLAUSUR_2026) {
+  for (const auf of aufgaben) {
     const v = (quelle as Record<string, unknown>)[auf.id];
     if (v === "leer") a[auf.id] = "leer";
     else if (auf.o && typeof v === "number" && Number.isInteger(v) && v >= 0 && v < auf.o.length) a[auf.id] = v;
@@ -436,8 +436,8 @@ export function eintragSaeubern(x: unknown): Eintrag {
   }
   const s: Record<string, Selbst> = {};
   const sq = roh.s && typeof roh.s === "object" ? (roh.s as Record<string, unknown>) : {};
-  for (const auf of GVWL_KLAUSUR_2026) if ((sq[auf.id] === "richtig" || sq[auf.id] === "falsch")) s[auf.id] = sq[auf.id] as Selbst;
-  return { a, s, ausgewertet: roh.ausgewertet === true, zeit: typeof roh.zeit === "string" ? roh.zeit.slice(0, 40) : undefined };
+  for (const auf of aufgaben) if ((sq[auf.id] === "richtig" || sq[auf.id] === "falsch")) s[auf.id] = sq[auf.id] as Selbst;
+  return { a, s, ausgewertet: roh.ausgewertet === true, ...(roh.geteilt === true ? { geteilt: true } : {}), zeit: typeof roh.zeit === "string" ? roh.zeit.slice(0, 40) : undefined };
 }
 
 /** Suche: Kleinschreibung, ohne Umlaut-Unterschiede, alle Wörter müssen in Frage oder Antworten vorkommen */

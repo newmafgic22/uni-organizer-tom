@@ -4,6 +4,7 @@ import { Nav } from "@/components/Nav";
 import { requireUser } from "@/lib/supabase/server";
 import { festeTitel, ladeSimVerlauf } from "@/lib/simVerlaufDaten";
 import { datumKurz, fachDuelle, klausurName, notenSchnitt, rundenDuelle, schnittText, simRangliste, verlaufPunkte, type FachSchnitt } from "@/lib/simVerlauf";
+import { AUSWERT_KLAUSUREN } from "@/lib/klausurAuswertung";
 import { noteText, notenFarbe } from "@/lib/noten";
 import { SimVerlaufChart } from "@/components/SimVerlaufChart";
 
@@ -87,6 +88,14 @@ export default async function SimVergleich() {
                 })}
               </div>
             </section>
+
+            <div className="flex flex-wrap gap-2">
+              {AUSWERT_KLAUSUREN.map((k) => (
+                <Link key={k.id} href={`/lernen/klausur-vergleich?klausur=${k.id}`} className="knopf-2">
+                  Echte {k.fach}-Klausur vergleichen
+                </Link>
+              ))}
+            </div>
 
             {/* Schnitt je Fach nebeneinander */}
             <section className="karte flex flex-col gap-2">

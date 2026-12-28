@@ -13,6 +13,18 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-28d",
+    datum: "2026-12-28",
+    titel: "Echte Klausuren auswerten und vergleichen",
+    punkte: [
+      "„Meine Klausur auswerten“ gibt es jetzt auch für Analysis, mit denselben Nummern und Buchstaben wie in Version B.",
+      "Neuer Klausur-Vergleich: Tom und Fynn sehen nebeneinander, wie viele Punkte es in der echten Klausur und beim Üben derselben Klausur gab. Aufgabe für Aufgabe wird es erst nach dem eigenen Versuch angezeigt, damit nichts verraten wird.",
+      "Das eigene Ergebnis sieht die andere Person nur, wenn man es nach dem Auswerten freigibt. Die angekreuzten Antworten bleiben privat.",
+      "Bei den Analysis-Altklausuren steht die Klausur vom 17.12.2026 jetzt ganz oben und ist als Toms Klausur beschriftet.",
+    ],
+    link: { href: "/lernen/klausur-vergleich?klausur=ana-2026-12-17", label: "Zum Vergleich" },
+  },
+  {
     id: "2026-12-28c",
     datum: "2026-12-28",
     titel: "QM und Analysis: Karten, Formeln und Übungsaufgaben geprüft",

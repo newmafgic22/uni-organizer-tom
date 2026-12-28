@@ -138,6 +138,7 @@ export default async function FachSeite({ params, searchParams }: { params: Prom
             <span key={e.id} className="contents">
               {e.eintragen && <Link href={e.eintragen} className="knopf-2">Meine Klausur auswerten</Link>}
               <Link href={`/lernen/kalibrierung?klausur=${e.id}`} className="knopf-2">Vorbereitung vs. Klausur</Link>
+              {e.eintragen && <Link href={`/lernen/klausur-vergleich?klausur=${e.id}`} className="knopf-2">Klausur-Vergleich</Link>}
             </span>
           ))}
           <Link href={`/lernen/kurs/${fach.id}/druck`} className="knopf-2">Lernzettel (PDF)</Link>

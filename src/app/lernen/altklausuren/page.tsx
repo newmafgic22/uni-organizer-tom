@@ -9,9 +9,9 @@ import { kartenHtml } from "@/lib/karten";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { haeufigkeitsAnteil, istUebungsTitel } from "@/lib/altklausur";
 import { festeKarten, festesFach } from "@/lib/festeKlausuren";
-import { KLAUSUR_2026_NR, KLAUSUR_2026_TITEL } from "@/lib/gvwlKlausur2026";
+import { echteKlausurenFuer } from "@/lib/echteKlausuren";
 
-/** Auswahl-Wert der echten GVWL-Klausur vom 12.12.2026 (steht im Code, nicht in der Datenbank) */
+/** Auswahl-Wert der echten Klausur 2026 des Fachs (GVWL 12.12., Analysis 17.12.; steht im Code, nicht in der Datenbank) */
 const ECHT = "echt-2026";
 
 export const dynamic = "force-dynamic";
@@ -53,10 +53,11 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
       kursId: kurs,
     })),
   );
-  // GVWL: die echte Klausur vom 12.12.2026 steht im Code (wie die Probeklausuren) und zählt wie normale Fragen
-  const gvwl = !uebung && festesFach(k.name)?.kuerzel === "gvwl" ? festesFach(k.name)! : null;
-  const echt: Karte[] = gvwl
-    ? festeKarten(gvwl, KLAUSUR_2026_NR, kurs).map((x) => ({ ...x, quelle: `${KLAUSUR_2026_TITEL}, ${x.quelle}` }))
+  // Die echte Klausur 2026 steht im Code (wie die Probeklausuren) und zählt wie normale Fragen
+  const fest = festesFach(k.name);
+  const echte = uebung ? undefined : echteKlausurenFuer(k.name).find((e) => e.festNr);
+  const echt: Karte[] = fest && echte?.festNr
+    ? festeKarten(fest, echte.festNr, kurs).map((x) => ({ ...x, quelle: `${echte.titel}, ${x.quelle}` }))
     : [];
   // Wie oft kam welche Vorlesung dran?
   const haeufig = new Map<string, number>();
@@ -141,7 +142,7 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
               standard=""
               optionen={[
                 { wert: "", text: uebung ? "Alle Blätter gemischt" : "Alle Klausuren gemischt", href: link({ v }) },
-                ...(echt.length ? [{ wert: ECHT, text: `${KLAUSUR_2026_TITEL} (deine Klausur)`, href: link({ termin: ECHT }) }] : []),
+                ...(echt.length ? [{ wert: ECHT, text: `${echte?.titel} (${echte?.eintragen ? "deine Klausur" : "Ersttermin"})`, href: link({ termin: ECHT }) }] : []),
                 ...fertig.map((t) => ({ wert: t.id, text: t.titel, href: link({ v, termin: t.id }) })),
               ]}
               breite={420}

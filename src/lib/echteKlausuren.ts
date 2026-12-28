@@ -4,6 +4,7 @@
 // Neue Klausur eintragen: Aufgaben wie in gvwlKlausur2026.ts anlegen und hier ergänzen; Vorlesung je Aufgabe
 // möglichst angeben (genau wie der Titel des Lernthemas), sonst wird sie über die ähnlichsten Fragen geschätzt.
 import { GVWL_KLAUSUR_2026, KLAUSUR_2026_ID, KLAUSUR_2026_NR, KLAUSUR_2026_TITEL, teilVon } from "./gvwlKlausur2026.ts";
+import { ANA_2026_ID, ANA_2026_NR, ANA_2026_TITEL, ANA_KLAUSUR_2026 } from "./ana/klausur2026.ts";
 import type { EchteKlausurAufgabe } from "./kalibrierung.ts";
 
 export type EchteKlausur = {
@@ -72,6 +73,16 @@ export const ECHTE_KLAUSUREN: EchteKlausur[] = [
       thema: a.t,
       vorlesung: GVWL_VL[a.id],
     })),
+  },
+  {
+    id: ANA_2026_ID,
+    fach: "Analysis",
+    kursPasst: /analysis/i,
+    titel: ANA_2026_TITEL,
+    datum: "2026-12-17",
+    festNr: ANA_2026_NR,
+    // Vorlesung je Aufgabe wird über die ähnlichsten Fragen geschätzt
+    aufgaben: ANA_KLAUSUR_2026.map((a, i) => ({ id: String(i + 1), text: [a.f, ...(a.o ?? [])].join(" "), typ: "mc", thema: a.t })),
   },
 ];
 

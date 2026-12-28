@@ -24,6 +24,8 @@ export type EchteKlausur = {
    * Vorbereitung und steht unter „Altklausuren üben“ nur einmal
    */
   imMaterial?: RegExp;
+  /** Version, die der Besitzer der Kurse (Tom) geschrieben hat, wie im Titel des Lernthemas */
+  geschrieben?: string;
   /** Seite zum Eintragen der eigenen Antworten */
   eintragen?: string;
 };
@@ -98,9 +100,24 @@ export const ECHTE_KLAUSUREN: EchteKlausur[] = [
     festNr: ANA_2026_NR,
     // Version A und B kamen automatisch aus den Kursdateien, als „Altklausur 2026 (Version A)“ und „(Version B)“
     imMaterial: /^Altklausur 2026( \(Version [AB]\))?$/,
+    geschrieben: "Version B",
+    eintragen: `/lernen/klausur-auswerten?klausur=${ANA_2026_ID}`,
     aufgaben: ANA_KLAUSUR_2026.map((a, i) => ({ id: String(i + 1), text: [a.f, ...(a.o ?? [])].join(" "), typ: "mc", thema: a.t, vorlesung: ANA_VL[a.t.split(" · ")[0]] })),
   },
 ];
 
 export const echteKlausur = (id: string | undefined) => ECHTE_KLAUSUREN.find((k) => k.id === id) ?? ECHTE_KLAUSUREN[0];
+/**
+ * Aufbereitete Version einer echten Klausur in der Altklausuren-Liste: eindeutige Beschriftung und Rang
+ * (0 = selbst geschriebene Version, 1 = andere Version). null = normale Altklausur.
+ */
+export function echteVersion(kursName: string, titel: string, wessen: string): { rang: 0 | 1; text: string } | null {
+  const e = echteKlausurenFuer(kursName).find((k) => k.imMaterial?.test(titel.trim()));
+  if (!e) return null;
+  const version = titel.match(/\((Version [AB])\)/)?.[1];
+  const eigene = !!version && version === e.geschrieben;
+  const tag = e.datum.split("-").reverse().join(".");
+  return { rang: eigene ? 0 : 1, text: `Klausur ${tag}${version ? `, ${version}` : ""}${eigene ? ` (${wessen} Klausur)` : ""}` };
+}
+
 export const echteKlausurenFuer = (kursName: string) => ECHTE_KLAUSUREN.filter((k) => k.kursPasst.test(kursName));

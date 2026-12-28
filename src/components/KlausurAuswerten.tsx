@@ -3,22 +3,20 @@ import { Chips, Schalter, Segment } from "@/components/Auswahl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { klausurEintragSpeichern } from "@/app/lernen/klausur-auswerten/actions";
 import {
-  GVWL_KLAUSUR_2026,
-  KLAUSUR_2026_BESTEHEN,
   KLAUSUR_2026_ID,
-  TEIL_NAME,
-  auswerten,
   istEingetragen,
   passtSuche,
-  teilVon,
   type EchteAufgabe,
   type EigeneAntwort,
   type Eintrag,
   type Selbst,
 } from "@/lib/gvwlKlausur2026";
+import { auswertKlausur, werteAus } from "@/lib/klausurAuswertung";
 import { zahlText } from "@/lib/gvwlProbeklausuren";
 
 type Filter = "alle" | "mikro" | "makro" | "offen";
+/** Fragen mit Formeln, auf dem Server fertig gesetzt (je Aufgabe: Frage, Antworten, Erklärung) */
+export type AufgabenHtml = Record<string, { f: string; o: string[]; e: string }>;
 type ErgebnisFilter = "alle" | "falsch" | "richtig" | "leer";
 
 /** „FALSCH“ in der Frage hervorheben, damit man es beim schnellen Lesen nicht übersieht */
@@ -54,16 +52,23 @@ function Kreuz({ className = "" }: { className?: string }) {
   );
 }
 
-const antwortText = (a: EchteAufgabe, x: EigeneAntwort | undefined) => {
-  if (!istEingetragen(x) || x === "leer") return "nichts eingetragen / leer gelassen";
-  if (a.o && typeof x === "number") return a.o[x];
-  return String(x);
-};
-const loesungText = (a: EchteAufgabe) => (a.o && typeof a.r === "number" ? a.o[a.r] : a.z !== undefined ? zahlText(a.z) : "");
-
-export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: string | null }) {
+export function KlausurAuswerten({ klausurId, start, html, uebenHref, partner }: { klausurId: string; start: Eintrag; html?: AufgabenHtml; uebenHref: string | null; partner: string | null }) {
+  const klausur = auswertKlausur(klausurId);
+  const gvwl = klausur.id === KLAUSUR_2026_ID;
+  const frage = (a: EchteAufgabe) => (html?.[a.id] ? <span dangerouslySetInnerHTML={{ __html: html[a.id].f }} /> : <FrageText text={a.f} />);
+  const option = (a: EchteAufgabe, j: number) => (html?.[a.id] ? <span dangerouslySetInnerHTML={{ __html: html[a.id].o[j] }} /> : a.o![j]);
+  // bei der Originalreihenfolge Nummer und Buchstaben zeigen, damit man vom Klausurbogen abschreiben kann
+  const kopf = (a: EchteAufgabe) => (klausur.original ? `Aufgabe ${a.id} · ${a.t}` : a.t);
+  const buchstabe = (j: number) => (klausur.original ? <b className="mr-1.5">{"ABCD"[j]}</b> : null);
+  const antwortText = (a: EchteAufgabe, x: EigeneAntwort | undefined) => {
+    if (!istEingetragen(x) || x === "leer") return "nichts eingetragen / leer gelassen";
+    if (a.o && typeof x === "number") return <>{buchstabe(x)}{option(a, x)}</>;
+    return String(x);
+  };
+  const loesungText = (a: EchteAufgabe) => (a.o && typeof a.r === "number" ? <>{buchstabe(a.r)}{option(a, a.r)}</> : a.z !== undefined ? zahlText(a.z) : "");
   const [antworten, setAntworten] = useState<Record<string, EigeneAntwort>>(start.a);
   const [ausgewertet, setAusgewertet] = useState(!!start.ausgewertet);
+  const [geteilt, setGeteilt] = useState(!!start.geteilt);
   // Rechenaufgaben: nach dem Auswerten selbst „gewusst / nicht gewusst“ (z. B. wenn man die eigene Zahl nicht mehr weiß)
   const [selbst, setSelbst] = useState<Record<string, Selbst>>(start.s ?? {});
   const [suche, setSuche] = useState("");
@@ -80,12 +85,12 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
     }
     setStatus("speichert");
     const id = setTimeout(() => {
-      klausurEintragSpeichern({ a: antworten, s: selbst, ausgewertet })
+      klausurEintragSpeichern(klausurId, { a: antworten, s: selbst, ausgewertet, geteilt })
         .then((r) => setStatus(r.ok ? "gespeichert" : "fehler"))
         .catch(() => setStatus("fehler"));
     }, 600);
     return () => clearTimeout(id);
-  }, [antworten, selbst, ausgewertet]);
+  }, [klausurId, antworten, selbst, ausgewertet, geteilt]);
 
   const setze = (id: string, x: EigeneAntwort | undefined) =>
     setAntworten((alt) => {
@@ -95,7 +100,7 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
       return neu;
     });
 
-  const erg = useMemo(() => auswerten(antworten, undefined, selbst), [antworten, selbst]);
+  const erg = useMemo(() => werteAus(klausur, antworten, selbst), [klausur, antworten, selbst]);
   const selbstSetzen = (id: string, x: Selbst | undefined) =>
     setSelbst((alt) => {
       const neu = { ...alt };
@@ -105,10 +110,10 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
     });
   const nachId = useMemo(() => new Map(erg.aufgaben.map((x) => [x.id, x])), [erg]);
   const max = erg.max;
-  const fehlend = GVWL_KLAUSUR_2026.length - erg.eingetragen;
+  const fehlend = klausur.aufgaben.length - erg.eingetragen;
   const anzahlSelbst = erg.aufgaben.filter((x) => x.selbst).length;
 
-  const sichtbar = GVWL_KLAUSUR_2026.filter((a) => {
+  const sichtbar = klausur.aufgaben.filter((a) => {
     if (!passtSuche(a, suche)) return false;
     if (ausgewertet) return ergFilter === "alle" || nachId.get(a.id)?.status === ergFilter;
     if (filter === "mikro") return a.t.startsWith("Mikro");
@@ -149,7 +154,7 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
         {erg.teile.map((t) => (
           <div key={t.teil} className="rounded-xl bg-zinc-50 px-3 py-2.5 dark:bg-zinc-800/60">
             <div className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="font-medium">{TEIL_NAME[t.teil]}</span>
+              <span className="font-medium">{klausur.teile.find((x) => x.id === t.teil)?.name}</span>
               <span className="tabular-nums text-zinc-600 dark:text-zinc-300">
                 <b className="text-zinc-900 dark:text-zinc-100">{t.punkte}</b> / {t.max}
               </span>
@@ -179,7 +184,7 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                 className={`absolute inset-y-0 left-0 rounded-full ${erg.bestanden ? "bg-emerald-500" : "bg-amber-500"}`}
                 style={{ width: `${Math.min(100, erg.prozent)}%` }}
               />
-              <span className="absolute inset-y-0 w-0.5 bg-zinc-500/70" style={{ left: `${KLAUSUR_2026_BESTEHEN}%` }} aria-hidden />
+              <span className="absolute inset-y-0 w-0.5 bg-zinc-500/70" style={{ left: `${(klausur.bestehenPunkte / max) * 100}%` }} aria-hidden />
             </span>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
               {erg.bestanden ? (
@@ -188,11 +193,11 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                 </>
               ) : (
                 <>
-                  <b className="text-amber-700 dark:text-amber-400">{erg.prozent >= KLAUSUR_2026_BESTEHEN - 10 ? "Knapp unter der Grenze." : "Unter der Bestehensgrenze."}</b>{" "}
+                  <b className="text-amber-700 dark:text-amber-400">{erg.punkte >= klausur.bestehenPunkte - 3 ? "Knapp unter der Grenze." : "Unter der Bestehensgrenze."}</b>{" "}
                 </>
               )}
-              Sicher bestanden ab {KLAUSUR_2026_BESTEHEN} %, also {max * (KLAUSUR_2026_BESTEHEN / 100)} Punkten (laut Altklausur 2024). Jede Aufgabe zählt 1 Punkt,
-              falsche Kreuze geben keine Minuspunkte. Einen Notenschlüssel für GVWL kennen wir nicht, deshalb steht hier keine Note.
+              {gvwl ? "Sicher bestanden ab 50 %, also 15 Punkten (laut Altklausur 2024)." : `Sicher bestanden ab ${klausur.bestehenPunkte} Punkten (laut Deckblatt).`} Jede Aufgabe zählt 1 Punkt,
+              falsche Kreuze geben keine Minuspunkte. Einen Notenschlüssel für {klausur.fach} kennen wir nicht, deshalb steht hier keine Note.
               {fehlend > 0 ? ` ${fehlend} Aufgaben ohne Eintrag zählen als 0 Punkte.` : ""}
               {" "}Bei jeder Aufgabe kannst du unten nach dem Blick auf die Lösung selbst „Gewusst“ oder „Nicht gewusst“ wählen
               {anzahlSelbst > 0 ? ` (${anzahlSelbst} selbst bewertet)` : ""}.
@@ -203,15 +208,29 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
             <button type="button" className="knopf-2" onClick={() => (setAusgewertet(false), nachOben())}>
               Antworten ändern
             </button>
-            <a href={`/lernen/kalibrierung?klausur=${KLAUSUR_2026_ID}`} className="knopf-2">
+            <a href={`/lernen/kalibrierung?klausur=${klausur.id}`} className="knopf-2">
               Vorbereitung vs. Klausur
             </a>
-            {kursId && (
-              <a href={`/lernen/altklausuren?kurs=${kursId}&termin=echt-2026`} className="knopf-2">
+            {uebenHref && (
+              <a href={uebenHref} className="knopf-2">
                 Klausur nochmal üben
               </a>
             )}
+            {partner && (
+              <a href={`/lernen/klausur-vergleich?klausur=${klausur.id}`} className="knopf-2">
+                Vergleich mit {partner}
+              </a>
+            )}
           </div>
+          {partner && (
+            <div>
+              <Schalter an={geteilt} onChange={setGeteilt} text={`${partner} darf mein Ergebnis im Vergleich sehen`} />
+              <p className="px-1.5 text-xs text-zinc-500">
+                Sichtbar sind deine Punkte und welche Aufgaben richtig oder falsch waren, nicht was du angekreuzt hast.
+                {status === "speichert" ? " Speichert …" : status === "gespeichert" ? " Gespeichert." : status === "fehler" ? " Nicht gespeichert." : ""}
+              </p>
+            </div>
+          )}
         </section>
 
         <div className="flex flex-col gap-2">
@@ -243,14 +262,14 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
             return (
               <li key={a.id} className="karte flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-500">{a.t}</span>
+                  <span className="text-xs font-medium text-zinc-500">{kopf(a)}</span>
                   <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${farbe}`}>
                     {x.status === "richtig" ? <Haken /> : x.status === "falsch" ? <Kreuz /> : null}
                     {x.status === "richtig" ? "Richtig, 1 Punkt" : x.status === "falsch" ? "Falsch, 0 Punkte" : "Leer, 0 Punkte"}
                   </span>
                 </div>
                 <p className="text-[15px] leading-relaxed">
-                  <FrageText text={a.f} />
+                  {frage(a)}
                 </p>
                 <dl className="flex flex-col gap-1.5 text-sm">
                   <div className="rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-800/60">
@@ -291,7 +310,7 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                   </div>
                 <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
                   <span className="font-medium text-zinc-800 dark:text-zinc-100">Warum: </span>
-                  {a.e}
+                  {html?.[a.id] ? <span dangerouslySetInnerHTML={{ __html: html[a.id].e }} /> : a.e}
                 </p>
               </li>
             );
@@ -318,13 +337,12 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
             onChange={(w) => setFilter(w as Filter)}
             optionen={[
               { wert: "alle", text: "Alle" },
-              { wert: "mikro", text: "Mikro" },
-              { wert: "makro", text: "Makro" },
+              ...(gvwl ? [{ wert: "mikro", text: "Mikro" }, { wert: "makro", text: "Makro" }] : []),
               { wert: "offen", text: "Noch offen", anzahl: fehlend },
             ]}
           />
           <span className="ml-auto text-xs tabular-nums text-zinc-500" aria-live="polite">
-            {erg.eingetragen} / {GVWL_KLAUSUR_2026.length} eingetragen
+            {erg.eingetragen} / {klausur.aufgaben.length} eingetragen
             {status === "speichert" ? " · speichert …" : status === "gespeichert" ? " · gespeichert" : status === "fehler" ? " · nicht gespeichert" : ""}
           </span>
         </div>
@@ -337,15 +355,15 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
           return (
             <li key={a.id} className="karte flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-zinc-500">{a.t}</span>
-                <span className="chip">{teilVon(a.id).endsWith("rechnen") ? "Rechnen" : "Multiple Choice"}</span>
+                <span className="text-xs font-medium text-zinc-500">{kopf(a)}</span>
+                <span className="chip">{a.z !== undefined ? "Rechnen" : "Multiple Choice"}</span>
               </div>
               <p className="text-[15px] leading-relaxed">
-                <FrageText text={a.f} />
+                {frage(a)}
               </p>
               {a.o ? (
                 <div className="flex flex-col gap-2" role="radiogroup" aria-label="Deine Antwort">
-                  {a.o.map((text, j) => {
+                  {a.o.map((_, j) => {
                     const an = x === j;
                     return (
                       <button
@@ -366,7 +384,7 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
                         >
                           {an && <span className="h-2 w-2 rounded-full bg-accent-600 dark:bg-accent-400" />}
                         </span>
-                        <span>{text}</span>
+                        <span>{buchstabe(j)}{option(a, j)}</span>
                       </button>
                     );
                   })}
@@ -400,7 +418,7 @@ export function KlausurAuswerten({ start, kursId }: { start: Eintrag; kursId: st
 
       <div className="karte flex flex-wrap items-center gap-3">
         <p className="flex-1 text-sm text-zinc-500">
-          {fehlend ? `${fehlend} Aufgaben noch ohne Eintrag. Sie zählen sonst als 0 Punkte.` : "Alle 30 Aufgaben eingetragen."}
+          {fehlend ? `${fehlend} Aufgaben noch ohne Eintrag. Sie zählen sonst als 0 Punkte.` : `Alle ${max} Aufgaben eingetragen.`}
         </p>
         <button type="button" className="knopf !px-5 !py-2.5" onClick={auswertenKlick}>
           Auswerten

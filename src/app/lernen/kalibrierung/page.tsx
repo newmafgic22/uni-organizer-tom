@@ -5,7 +5,7 @@ import { besitzerVon } from "@/lib/allowed";
 import { echteKlausur } from "@/lib/echteKlausuren";
 import { kalibrierungAus, ladeFachMaterial, ladeKalibrierungsStand } from "@/lib/kalibrierungDaten";
 import { QUELLE_NAME, type AufgabenAbgleich, type Quelle } from "@/lib/kalibrierung";
-import { KLAUSUR_2026_ID, auswerten, eintragSaeubern } from "@/lib/gvwlKlausur2026";
+import { AUSWERT_KLAUSUREN, leseEintrag, werteAus } from "@/lib/klausurAuswertung";
 import { ladeWiederholen } from "@/lib/wiederholen";
 import { kursFarbe } from "@/lib/farben";
 
@@ -56,8 +56,9 @@ export default async function Kalibrierung({ searchParams }: { searchParams: Pro
   const k = kalibrierungAus(klausur, kurse, themen);
 
   // eigenes Ergebnis (falls eingetragen) gegen eigene Probeklausuren/Simulationen vor der Klausur
-  const eintrag = eintragSaeubern(((einst?.notenrechner ?? {}) as Record<string, unknown>)[`_klausur:${klausur.id}`]);
-  const erg = klausur.id === KLAUSUR_2026_ID && new Set([...Object.keys(eintrag.a), ...Object.keys(eintrag.s ?? {})]).size >= 10 ? auswerten(eintrag.a, undefined, eintrag.s) : null;
+  const auswertbar = AUSWERT_KLAUSUREN.find((x) => x.id === klausur.id);
+  const eintrag = auswertbar ? leseEintrag(auswertbar, einst?.notenrechner) : { a: {} };
+  const erg = auswertbar && new Set([...Object.keys(eintrag.a), ...Object.keys(eintrag.s ?? {})]).size >= 10 ? werteAus(auswertbar, eintrag.a, eintrag.s) : null;
   const status = new Map(erg?.aufgaben.map((x) => [x.id, x.status]) ?? []);
   const kursIds = kurse.map((x) => x.id);
   const bis = `${klausur.datum}T23:59:59Z`;

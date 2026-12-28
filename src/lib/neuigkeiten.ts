@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-28c",
+    datum: "2026-12-28",
+    titel: "QM und Analysis: Karten, Formeln und Übungsaufgaben geprüft",
+    punkte: [
+      "Alle Karteikarten, Formelsammlungen, Übungsaufgaben und der QM-Spickzettel sind durchgesehen.",
+      "QM: Die Übungsaufgabe zum Schaufenster hat jetzt die richtige Lösung (Gewinn 380), und bei einer Karte zu min und max stimmt das Beispiel wieder.",
+      "QM: Formelsammlung und Spickzettel sagen jetzt klar, dass die rechten Seiten beim Standardmaximierungsproblem nicht negativ sein dürfen. Wer den Spickzettel schon abgeschrieben hat: kurz ergänzen.",
+      "Analysis: Bei der Nutzenmaximierung steht jetzt dabei, welches λ zu √(xy) gehört.",
+    ],
+  },
+  {
     id: "2026-12-28b",
     datum: "2026-12-28",
     titel: "Fit für die 2. Termine: QM und Analysis",

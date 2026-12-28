@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
-import { korrigiere } from "@/lib/korrekturen";
+import { korrigiere, korrigiereFach } from "@/lib/korrekturen";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
 import { altklausurTermine, ausschnittMarke, istAltklausur, istCotutor, istKlausurFragenFolie, klausurFragenTitel, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
@@ -148,18 +148,25 @@ export async function POST(req: NextRequest) {
 
   // Von Hand geprüfte Korrekturen eintragen (modus=korrigieren, siehe src/lib/korrekturen.ts); mehrfach ausführen schadet nicht
   if (body?.aktion === "korrigieren") {
-    const { data: kurse } = await db.from("courses").select("id, name");
+    const { data: kurse } = await db.from("courses").select("id, name, formeln, spickzettel");
     const name = new Map((kurse ?? []).map((k) => [k.id as string, k.name as string]));
-    const { data: themen, error } = await db.from("lernthemen").select("id, course_id, titel, zusammenfassung, katalog").eq("status", "fertig").limit(2000);
+    const { data: themen, error } = await db.from("lernthemen").select("id, course_id, titel, zusammenfassung, katalog, aufgaben, karten").eq("status", "fertig").limit(2000);
     if (error) return NextResponse.json({ fehler: error.message }, { status: 500 });
     const geaendert: { titel: string; anzahl: number; fehler?: string }[] = [];
     for (const t of themen ?? []) {
-      const neu = korrigiere({ kurs: name.get(t.course_id) ?? "", titel: t.titel, zusammenfassung: t.zusammenfassung, katalog: t.katalog as KatalogFrage[] | null });
+      const neu = korrigiere({ kurs: name.get(t.course_id) ?? "", titel: t.titel, zusammenfassung: t.zusammenfassung, katalog: t.katalog as KatalogFrage[] | null, aufgaben: t.aufgaben as Aufgabe[] | null, karten: t.karten });
       if (!neu) continue;
       const { anzahl, ...felder } = neu;
       const { error: f } = await db.from("lernthemen").update(felder).eq("id", t.id);
       geaendert.push({ titel: neu.titel, anzahl, ...(f ? { fehler: f.message } : {}) });
     }
+    for (const k of kurse ?? [])
+      for (const feld of ["formeln", "spickzettel"] as const) {
+        const neu = korrigiereFach(k.name, k[feld]);
+        if (!neu) continue;
+        const { error: f } = await db.from("courses").update({ [feld]: neu.inhalt }).eq("id", k.id);
+        geaendert.push({ titel: `${k.name}, ${feld}`, anzahl: neu.anzahl, ...(f ? { fehler: f.message } : {}) });
+      }
     return NextResponse.json({ geaendert });
   }
 

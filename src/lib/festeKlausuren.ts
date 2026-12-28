@@ -5,6 +5,7 @@ import { GVWL_BESTEHEN, GVWL_MINUTEN, GVWL_PROBEKLAUSUREN, type ProbeKlausurFest
 import { BP_PROBEKLAUSUREN } from "./bpProbeklausuren.ts";
 import { COTUTOR_KLAUSUREN } from "./bp/cotutorKlausuren.ts";
 import { ANA_PROBEKLAUSUREN } from "./anaProbeklausuren.ts";
+import { ANA_KLAUSUR_2026_FEST } from "./ana/klausur2026.ts";
 import { QM_PROBEKLAUSUREN } from "./qmProbeklausuren.ts";
 import { GVWL_KLAUSUR_2026_FEST } from "./gvwlKlausur2026.ts";
 import { WIP_PROBEKLAUSUREN } from "./wipProbeklausuren.ts";
@@ -52,7 +53,8 @@ const FAECHER: FestesFach[] = [
     passt: /analysis/i,
     minuten: 90,
     bestehen: 50,
-    klausuren: ANA_PROBEKLAUSUREN,
+    // Nr. 6 ist die echte Klausur vom 17.12.2026 (zum Nachüben, zählt wie normale Fragen)
+    klausuren: [...ANA_PROBEKLAUSUREN, ANA_KLAUSUR_2026_FEST],
     format: "25 Multiple-Choice-Aufgaben quer durch alle Themen, je 4 Antworten, genau eine ist richtig. Jede Aufgabe 1 Punkt",
   },
   {

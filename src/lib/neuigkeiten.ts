@@ -13,6 +13,16 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-28a",
+    datum: "2026-12-28",
+    titel: "Analysis: die echte Klausur vom 17.12. zum Üben",
+    punkte: [
+      "Die Analysis-Klausur vom 17.12.2026 (Ersttermin, Version B) ist drin: 25 Aufgaben im Original mit den offiziellen Lösungen und einer Erklärung zu jeder Aufgabe.",
+      "Du findest sie bei Analysis unter Altklausuren, Probeklausur und Prüfungs-Simulation. Deine Antworten zählen wie normale Fragen.",
+      "Unter „Vorbereitung vs. Klausur“ siehst du beim Fach Analysis, wie nah unser Material an der echten Klausur war.",
+    ],
+  },
+  {
     id: "2026-12-20a",
     datum: "2026-12-20",
     titel: "WiPäd: echte Übungsklausur als Probeklausur",

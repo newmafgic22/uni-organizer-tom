@@ -34,7 +34,8 @@ export function kalibrierungAus(klausur: EchteKlausur, kurse: KursZeile[], theme
   const fest = kurse.map((k) => festesFach(k.name)).find(Boolean);
   // die echte Klausur selbst steht auch unter den festen Klausuren: nicht gegen sich selbst vergleichen
   const probe = (fest?.klausuren ?? []).filter((k) => k.nr !== klausur.festNr);
-  return kalibrieren(klausur.fach, klausur.titel, klausur.aufgaben, materialAus(themen, probe));
+  const vorher = themen.filter((t) => !(t.art === "altklausur" && klausur.imMaterial?.test(t.titel.trim())));
+  return kalibrieren(klausur.fach, klausur.titel, klausur.aufgaben, materialAus(vorher, probe));
 }
 
 export type KalibrierungsStand = {
@@ -65,7 +66,7 @@ export const ladeKalibrierungsStand = (datenId: string): Promise<KalibrierungsSt
         return { regeln: START_FAUSTREGELN, jeKlausur: [] };
       }
     },
-    ["kalibrierung-v1", datenId, ECHTE_KLAUSUREN.map((k) => k.id).join(",")],
+    ["kalibrierung-v2", datenId, ECHTE_KLAUSUREN.map((k) => k.id).join(",")],
     { revalidate: 6 * 3600 },
   )();
 

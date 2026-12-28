@@ -19,6 +19,11 @@ export type EchteKlausur = {
   aufgaben: EchteKlausurAufgabe[];
   /** Nummer dieser Klausur unter den festen Klausuren (wird beim Abgleich nicht als Probeklausur gezählt) */
   festNr?: number;
+  /**
+   * erkennt dieselbe Klausur im aufbereiteten Material (Titel des Lernthemas): zählt beim Abgleich nicht als
+   * Vorbereitung und steht unter „Altklausuren üben“ nur einmal
+   */
+  imMaterial?: RegExp;
   /** Seite zum Eintragen der eigenen Antworten */
   eintragen?: string;
 };
@@ -81,6 +86,8 @@ export const ECHTE_KLAUSUREN: EchteKlausur[] = [
     titel: ANA_2026_TITEL,
     datum: "2026-12-17",
     festNr: ANA_2026_NR,
+    // Version A und B kamen automatisch aus den Kursdateien, beide heißen „Altklausur 2026“
+    imMaterial: /^Altklausur 2026$/,
     // Vorlesung je Aufgabe wird über die ähnlichsten Fragen geschätzt
     aufgaben: ANA_KLAUSUR_2026.map((a, i) => ({ id: String(i + 1), text: [a.f, ...(a.o ?? [])].join(" "), typ: "mc", thema: a.t })),
   },

@@ -53,9 +53,10 @@ export default async function Altklausuren({ searchParams }: { searchParams: Pro
       kursId: kurs,
     })),
   );
-  // Die echte Klausur 2026 steht im Code (wie die Probeklausuren) und zählt wie normale Fragen
+  // Die echte Klausur 2026 steht im Code (wie die Probeklausuren) und zählt wie normale Fragen;
+  // ist sie schon als Altklausur aufbereitet (Analysis), kommt sie hier nicht doppelt
   const fest = festesFach(k.name);
-  const echte = uebung ? undefined : echteKlausurenFuer(k.name).find((e) => e.festNr);
+  const echte = uebung ? undefined : echteKlausurenFuer(k.name).find((e) => e.festNr && !fertig.some((t) => e.imMaterial?.test(t.titel.trim())));
   const echt: Karte[] = fest && echte?.festNr
     ? festeKarten(fest, echte.festNr, kurs).map((x) => ({ ...x, quelle: `${echte.titel}, ${x.quelle}` }))
     : [];

@@ -4,8 +4,8 @@ import katex from "katex";
 import { QM_PROBEKLAUSUREN } from "../src/lib/qmProbeklausuren.ts";
 import { festeKarten, festesFach } from "../src/lib/festeKlausuren.ts";
 
-test("5 Probeklausuren QM: 5 Aufgaben mit je 9 Punkten, zusammen 45 Punkte", () => {
-  assert.equal(QM_PROBEKLAUSUREN.length, 5);
+test("7 Probeklausuren QM: 5 Aufgaben mit je 9 Punkten, zusammen 45 Punkte", () => {
+  assert.equal(QM_PROBEKLAUSUREN.length, 7);
   for (const k of QM_PROBEKLAUSUREN) {
     const jeAufgabe = new Map<string, number>();
     for (const x of k.aufgaben) {

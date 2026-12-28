@@ -145,6 +145,13 @@ if (process.argv.includes("--pruefen")) {
     }
     anzahl = 0;
   }
+  if (process.env.MODUS === "korrigieren") {
+    // geprüfte Korrekturen aus src/lib/korrekturen.ts eintragen, sonst nichts bearbeiten
+    const { geaendert } = await app({ aktion: "korrigieren" });
+    for (const g of geaendert ?? []) console.log(`KORRIGIERT ${g.titel}: ${g.anzahl}${g.fehler ? ` FEHLER ${g.fehler}` : ""}`);
+    console.log(`${geaendert?.length ?? 0} Themen korrigiert.`);
+    anzahl = 0;
+  }
   if ((process.env.MODUS ?? "").startsWith("export:")) {
     // Lernstoff und Altklausur-Aufgaben eines Fachs ins Protokoll schreiben (gepackt, in Zeilen "EXPORT <nr> <base64>"), nichts bearbeiten
     // "export:<Fach>" oder "export:<Fach>::<Suchmuster>" (Textstellen aus den Original-Dateien)

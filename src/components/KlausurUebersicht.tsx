@@ -67,6 +67,7 @@ export function KlausurHero({ s }: { s?: KlausurStand }) {
             {fmtDatum(s.klausur.start)}
             {s.klausur.ganztags ? "" : `, ${fmtZeit(s.klausur.start)} Uhr`}
             {s.klausur.ort ? ` · ${s.klausur.ort}` : ""}
+            {s.klausur.hinweis ? ` · ${s.klausur.hinweis}` : ""}
           </div>
         </div>
         {s.kursId && s.fragen > 0 && (

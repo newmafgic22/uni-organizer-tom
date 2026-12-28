@@ -2,6 +2,7 @@
 // Nicht gewusst → heute nochmal, teilweise → morgen, gewusst → 1, 3, 7, 14 Tage (je öfter in Folge gewusst).
 // Vor der Klausur wird der Abstand gedeckelt, damit jede Frage bis zur Klausur mindestens noch einmal drankommt.
 
+import { klausurDatumMitZweit, schautMitglied } from "./zweittermine.ts";
 import { erledigteIds, ladeErledigt } from "./erledigt.ts";
 
 export type Antwort = { thema_id: string; nr: number; bewertung: string; created_at: string };
@@ -83,17 +84,18 @@ export async function ladeWiederholen(supabase: Db, kursId?: string | string[], 
   // Ohne Katalog reicht die Anzahl der Fragen (spart viele Daten auf Start- und Lernseite)
   let q = supabase
     .from("lernthemen")
-    .select(`id, titel, art, fertig_at, klausur_am, katalog_anzahl, course_id${mitKatalog ? ", katalog" : ""}`)
+    .select(`id, titel, art, fertig_at, klausur_am, katalog_anzahl, course_id, courses(name)${mitKatalog ? ", katalog" : ""}`)
     .eq("status", "fertig")
     .order("titel");
   if (Array.isArray(kursId)) q = q.in("course_id", kursId);
   else if (kursId) q = q.eq("course_id", kursId);
   if (datenId) q = q.eq("user_id", datenId);
   // Themen und Antworten parallel laden
-  const [{ data: themen }, antworten, erledigt] = await Promise.all([
+  const [{ data: themen }, antworten, erledigt, mitglied] = await Promise.all([
     q,
     ladeAntworten(supabase, userId),
     ohneErledigte ? ladeErledigt(supabase, userId, datenId).then(erledigteIds).catch(() => new Set<string>()) : new Set<string>(),
+    schautMitglied(supabase, userId, datenId),
   ]);
   const liste = ((themen ?? []) as { course_id: string }[]).filter((t) => !erledigt.has(t.course_id)) as {
     id: string;
@@ -104,7 +106,10 @@ export async function ladeWiederholen(supabase: Db, kursId?: string | string[], 
     katalog?: unknown[] | null;
     katalog_anzahl: number | null;
     course_id: string;
+    courses?: { name: string } | null;
   }[];
+  // Ist der erste Termin vorbei, zählen Reihenfolge und Abstände bis zum Zweittermin
+  for (const t of liste) t.klausur_am = klausurDatumMitZweit(t.courses?.name ?? "", t.klausur_am, mitglied);
   const infos = liste.map((t) => ({ id: t.id, fertig_at: t.fertig_at, klausur_am: t.klausur_am, anzahl: t.katalog_anzahl ?? 0 }));
   const status = fragenStatus(infos, antworten);
   return { themen: liste, status, antworten, infos };

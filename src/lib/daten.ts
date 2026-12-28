@@ -2,6 +2,7 @@ import { decrypt } from "@/lib/crypto";
 import { holeAlle, istKlausur, type Quelle, type Termin } from "@/lib/ical";
 import { klausurFuer } from "@/lib/lernen";
 import { tagStart, plusTage } from "@/lib/zeit";
+import { schautMitglied, zweittermine } from "@/lib/zweittermine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type QuelleZeile = { id: string; name: string; kind: Quelle; url_encrypted: string };
@@ -19,17 +20,19 @@ export async function ladeQuellen(supabase: SupabaseClient, userId?: string) {
 export async function ladeTermine(supabase: SupabaseClient, von: Date, bis: Date, userId?: string, datenId = userId) {
   const quellen = await ladeQuellen(supabase, userId);
   const entschl = quellen.map((q) => ({ name: q.name, kind: q.kind, url: decrypt(q.url_encrypted) }));
-  const [r, manuell, angemeldet] = await Promise.all([
+  const [r, manuell, angemeldet, mitglied] = await Promise.all([
     holeAlle(entschl, von, bis),
     ladeManuelleKlausuren(supabase, datenId),
     ladeAngemeldetePruefungen(supabase, datenId),
+    schautMitglied(supabase, userId, datenId),
   ]);
-  // Reihenfolge: Portal2-Kalender, dann Prüfungsanmeldungen aus Portal2 (Sync), dann von Hand eingetragene Termine
+  // Reihenfolge: Portal2-Kalender, dann Prüfungsanmeldungen aus Portal2 (Sync), dann von Hand eingetragene Termine, dann Zweittermine
   const portal = r.termine.filter(istKlausur);
   const ausAnmeldung = angemeldet.filter((k) => k.start >= von && k.start < bis && !klausurFuer(k.titel.replace(/^Klausur /, ""), portal));
   const bekannt = [...portal, ...ausAnmeldung];
   const vonHand = manuell.filter((k) => k.start >= von && k.start < bis && !klausurFuer(k.titel, bekannt));
-  const termine = [...r.termine, ...ausAnmeldung, ...vonHand].sort((a, b) => a.start.getTime() - b.start.getTime());
+  const zweite = zweittermine(mitglied, [...portal, ...angemeldet, ...manuell]).filter((k) => k.start >= von && k.start < bis);
+  const termine = [...r.termine, ...ausAnmeldung, ...vonHand, ...zweite].sort((a, b) => a.start.getTime() - b.start.getTime());
   return { ...r, termine, anzahlQuellen: quellen.length };
 }
 

@@ -5,6 +5,8 @@ import { ladeFaecher } from "@/lib/gliederung";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { GESAMT_ECTS, PO_REGELN, steckbriefFuer, type Steckbrief } from "@/lib/steckbrief";
 import { fmtDatum, fmtZeit } from "@/lib/zeit";
+import { naechstePruefung } from "@/lib/zweittermine";
+import { istMitglied } from "@/lib/allowed";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,7 @@ export default async function Fakten() {
   const zeilen = faecher
     .map((f) => ({ f, s: steckbriefFuer(f.name) }))
     .filter((x): x is { f: (typeof faecher)[number]; s: Steckbrief } => !!x.s)
-    .map((x) => ({ ...x, t: ((termine ?? []) as Termin[]).find((p) => x.s.portal2.test(p.titel)) ?? null }))
+    .map((x) => ({ ...x, t: naechstePruefung(x.f.name, x.s.portal2, (termine ?? []) as Termin[], istMitglied(user)) }))
     .sort((a, b) => (a.t?.beginn ?? "9999").localeCompare(b.t?.beginn ?? "9999"));
 
   const bestanden = ((noten ?? []) as { titel: string; note: number | null; ects: number | null }[]).filter(
@@ -64,7 +66,7 @@ export default async function Fakten() {
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: kursFarbe(f.name) }} aria-hidden />
                       <span className="truncate font-medium">{kurz(f.name)}</span>
                     </span>
-                    <span className="text-sm text-zinc-500 sm:w-48">{start ? `${fmtDatum(start)}, ${fmtZeit(start)}` : bestanden.some((n) => s.portal2.test(n.titel)) ? "schon bestanden ✓" : "Termin unbekannt"}</span>
+                    <span className="text-sm text-zinc-500 sm:w-48">{start ? (t?.hinweis ? `${fmtDatum(start)} (${t.hinweis})` : `${fmtDatum(start)}, ${fmtZeit(start)}`) : bestanden.some((n) => s.portal2.test(n.titel)) ? "schon bestanden ✓" : "Termin unbekannt"}</span>
                     <span className="text-sm text-zinc-500">
                       {s.ects} ECTS · {s.klausurMinuten} Min. · {s.punkte ?? "Punkte unbekannt"}
                     </span>

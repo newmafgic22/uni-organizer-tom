@@ -14,6 +14,10 @@ export type Termin = {
   quelle: Quelle;
   /** Erinnerungen im Abo-Kalender (feste Zeitpunkte), kommen als Mitteilung auf iPhone/iPad */
   alarme?: { wann: Date; text: string }[];
+  /** kurzer Zusatz zum Termin, z. B. "2. Termin, Uhrzeit noch offen" */
+  hinweis?: string;
+  /** der Tag steht noch nicht fest (start = frühestmöglicher Tag): keine Mitteilung "Morgen: Klausur" */
+  tagOffen?: boolean;
 };
 
 export const TZ = "Europe/Berlin";

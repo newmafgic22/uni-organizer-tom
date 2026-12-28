@@ -47,7 +47,7 @@ test("Rechenaufgaben nachgerechnet", () => {
 
 test("steht als Klausur Nr. 6 bei Analysis und im Abgleich Vorbereitung vs. Klausur", () => {
   const fach = festesFach(KURS)!;
-  assert.deepEqual(fach.klausuren.map((k) => k.nr), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(fach.klausuren.map((k) => k.nr), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.equal(festNachThema(`ana:${ANA_2026_NR}`)?.klausur, ANA_KLAUSUR_2026_FEST);
   const karten = festeKarten(fach, ANA_2026_NR, "kurs");
   assert.ok(karten.length === 25 && karten.every((k) => k.festKlausur === "ana:6"));
@@ -55,6 +55,7 @@ test("steht als Klausur Nr. 6 bei Analysis und im Abgleich Vorbereitung vs. Klau
   assert.equal(echt.festNr, ANA_2026_NR);
   // dieselbe Klausur im Material (Version A/B) zählt nicht als Vorbereitung, ältere schon
   assert.ok(echt.imMaterial!.test("Altklausur 2026"));
+  assert.ok(echt.imMaterial!.test("Altklausur 2026 (Version A)"));
   assert.ok(!echt.imMaterial!.test("Altklausur HWS 2025 T2 (03.02.2026)"));
   assert.equal(echt.aufgaben.length, 25);
   assert.equal(new Set(echt.aufgaben.map((x) => x.id)).size, 25);

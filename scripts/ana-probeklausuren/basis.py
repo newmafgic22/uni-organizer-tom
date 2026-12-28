@@ -1,5 +1,5 @@
 # Erzeugt src/lib/ana/klausurN.ts und rechnet dabei jede Rechenaufgabe mit sympy nach.
-# Aufruf: pip install sympy, dann in diesem Ordner "python3 k1.py" bis "python3 k5.py".
+# Aufruf: pip install sympy, dann in diesem Ordner "python3 k1.py" bis "python3 k8.py" (Nr. 6 ist die echte Klausur und hat kein Skript).
 import json, os
 from sympy import *
 x, y, z, t, s, a, lam = symbols("x y z t s a lambda", real=True)

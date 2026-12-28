@@ -11,6 +11,7 @@ import { anzeigeName } from "@/lib/lernen";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { plusTage, tagKey, wochenStart } from "@/lib/zeit";
+import { zweittermine } from "@/lib/zweittermine";
 import {
   aktuelleSaison,
   bossFuer,
@@ -399,7 +400,9 @@ export async function tagesquizFragen(supabase: SupabaseClient, besitzer: string
   type T = { id: string; course_id: string; katalog: { frage?: string; optionen?: unknown[] }[] | null; courses: { name: string } | null };
   const themen = (th ?? []) as unknown as T[];
   const termine = ((pt ?? []) as { titel: string; beginn: string | null }[]).filter((p) => p.beginn && tagKey(new Date(p.beginn)) >= heute).sort((a, b) => a.beginn!.localeCompare(b.beginn!));
-  const naechste = termine.slice(0, 2);
+  // dazu die Zweittermine (das Quiz ist für die ganze Gruppe gleich, also auch die von Mitgliedern)
+  const zweite = zweittermine(true, termine.map((p) => ({ titel: p.titel, start: new Date(p.beginn!) }))).filter((z) => tagKey(z.start) >= heute);
+  const naechste = [...termine, ...zweite].slice(0, 2);
   const passt = (t: T) => {
     const s = t.courses ? steckbriefFuer(anzeigeName(t.courses.name)) : null;
     return !!s && naechste.some((p) => s.portal2.test(p.titel));

@@ -12,7 +12,7 @@ def schatten(preis, delta, grenze, richtung="erhöht"):
                rf"Der Schattenpreis gibt die Änderung des Zielfunktionswerts je Einheit der rechten Seite an, solange die Änderung im zulässigen Bereich bleibt (${delta}\le{grenze}$). Änderung: ${num(preis)}\cdot{'(-' if d < 0 else ''}{delta}{')' if d < 0 else ''}={num(d)}$.")
     return f
 
-K = [Klausur(i) for i in range(1, 6)]
+K = [Klausur(i) for i in range(1, 8)]
 
 # ================= Klausur 1 =================
 k = K[0]
@@ -160,5 +160,100 @@ k.mc(5, 2, r"Mit Binärvariablen $x_A,x_B,x_C\in\{0,1\}$: Welche Nebenbedingung 
 k.mc(5, 1, "Worin unterscheidet sich präskriptive von prädiktiver Analytics?", "Präskriptive Analytics empfiehlt eine Entscheidung, prädiktive Analytics liefert nur eine Vorhersage.", ["Präskriptive Analytics beschreibt die Vergangenheit, prädiktive Analytics die Gegenwart.", "Präskriptive Analytics kommt ohne Daten aus, prädiktive Analytics nicht."],
      "Prädiktiv: Was wird passieren? Präskriptiv: Was soll getan werden? Optimierungsmodelle gehören zur präskriptiven Analytics.")
 k.wf(5, 1, "Der zulässige Bereich eines linearen Optimierungsproblems ist immer beschränkt.", False, r"Er kann unbeschränkt sein, z. B. wenn nur Nebenbedingungen vom Typ $\ge$ vorkommen. Bei einer Minimierung kann es trotzdem ein Optimum geben.")
+
+# ================= Klausur 6 und 7: Aufgabentypen, die in den Altklausuren oft kamen und in 1 bis 5 fehlen =================
+# (Matrixgleichung, 3x3-Inverse, 4x4-Determinante, freie Variable, beta-Gewichte ausrechnen, quadrierter Fehler, Parameter im Tableau,
+#  Transportproblem, Fixkosten, Materialverflechtung, Bereich für c, unbeschränkt, Solver-Fehler, Sensitivitätsbericht)
+k = K[5]
+A, B = Matrix([[2,1,0],[1,0,3],[1,2,1]]), Matrix([[1,0,1],[0,1,2],[1,1,4]])
+C = A - 2*B.T
+k.zahl(1, 1, rf"Gegeben sind $A={pm(A.tolist())}$ und $B={pm(B.tolist())}$. Berechnen Sie das Element $c_{{23}}$ der Matrix $C=A-2\cdot B^T$.", int(C[1,2]),
+       rf"$B^T={pm(B.T.tolist())}$. Also $c_{{23}}=3-2\cdot1=1$. Gesamt: $C={pm(C.tolist())}$. Häufiger Fehler: das Transponieren vergessen, dann käme $3-2\cdot2=-1$ heraus.")
+Bi = B.inv(); assert B.det() == 1 and B*Bi == Matrix.eye(3)
+fal = [Bi.T, -Bi, Matrix(3, 3, lambda i, j: abs(Bi[i,j]))]
+k.mc(1, 3, rf"Gegeben ist $B={pm(B.tolist())}$. Berechnen Sie die Inverse $B^{{-1}}$. (Sie existiert.)", f"${pm(Bi.tolist())}$", [f"${pm(m.tolist())}$" for m in fal],
+     rf"$(B|E)$ mit Gauß-Jordan umformen: $III-I$ ergibt $(0;1;3\mid-1;0;1)$, dann $III-II$ ergibt $(0;0;1\mid-1;-1;1)$. Jetzt nach oben: $II-2\cdot III$ und $I-III$. Rechts steht $B^{{-1}}={pm(Bi.tolist())}$. Probe: $B\cdot B^{{-1}}=E$.")
+A2, B2, C2 = Matrix([[2,1],[5,3]]), Matrix([[1,1],[2,1]]), Matrix([[4,3],[9,8]])
+X = A2.inv()*(C2-B2); assert A2*X + B2 == C2
+k.mc(1, 2, rf"Gegeben sind $A={pm(A2.tolist())}$, $B={pm(B2.tolist())}$ und $C={pm(C2.tolist())}$. Bestimmen Sie die Matrix $X$ mit $A\cdot X+B=C$.", f"${pm(X.tolist())}$",
+     [f"${pm(m.tolist())}$" for m in ((C2-B2)*A2.inv(), A2.inv()*(C2+B2), A2.inv()*C2-B2)],
+     rf"Umstellen: $A\cdot X=C-B$, dann von links mit $A^{{-1}}$ multiplizieren: $X=A^{{-1}}(C-B)={pm(A2.inv().tolist())}\cdot{pm((C2-B2).tolist())}={pm(X.tolist())}$. Die Seite ist wichtig: $(C-B)A^{{-1}}$ ist etwas anderes.")
+D = Matrix([[1,2,1,0],[2,5,3,1],[0,1,4,2],[1,2,1,3]]); assert D.det() == 9
+k.zahl(1, 2, rf"Berechnen Sie die Determinante von $D={pm(D.tolist())}$.", 9,
+       r"Mit Zeilenumformungen auf Dreiecksform bringen (Vielfache einer anderen Zeile addieren ändert die Determinante nicht): $II-2\cdot I=(0;1;1;1)$, $IV-I=(0;0;0;3)$, $III-II_{neu}=(0;0;3;1)$. Produkt der Diagonale: $1\cdot1\cdot3\cdot3=9$.")
+k.wf(1, 1, r"Für zwei Matrizen $A$ und $B$ gleicher Größe gilt immer $A\le B$ oder $B\le A$.", False, r"Verglichen wird Eintrag für Eintrag. Ist ein Eintrag von $A$ größer und ein anderer kleiner als in $B$, gibt es keine Relation.")
+M = Matrix([[1,0,1,3],[2,1,3,8],[3,1,4,11]]); t = symbols("t")
+assert M[:, :3].rank() == 2 == M.rank() and all((M[:, :3]*Matrix([3-t,2-t,t]) - M[:, 3]).expand()[i] == 0 for i in range(3))
+k.mc(2, 3, r"Gegeben ist das LGS $x_1+x_3=3$, $2x_1+x_2+3x_3=8$, $3x_1+x_2+4x_3=11$. Bestimmen Sie die Lösungsmenge. Wählen Sie $x_3$ als freie Variable.", r"$x_1=3-x_3,\ x_2=2-x_3,\ x_3\in\mathbb{R}$",
+     [r"$x_1=3+x_3,\ x_2=2+x_3,\ x_3\in\mathbb{R}$", r"$x_1=3-x_3,\ x_2=8-3x_3,\ x_3\in\mathbb{R}$", r"Das LGS hat keine Lösung."],
+     r"$II-2\cdot I$: $x_2+x_3=2$. $III-3\cdot I$: $x_2+x_3=2$, also dieselbe Gleichung noch einmal (Nullzeile). Es bleiben 2 Gleichungen für 3 Unbekannte: $x_1=3-x_3$ und $x_2=2-x_3$. Probe mit $x_3=0$: $(3;2;0)$ erfüllt alle drei Gleichungen.")
+Xr, yr = Matrix([[1,0],[1,1],[1,2]]), Matrix([1,2,6]); be = (Xr.T*Xr).inv()*Xr.T*yr; assert list(be) == [Rational(1,2), Rational(5,2)]
+k.zahl(2, 2, r"Zu den Beobachtungen $(x;y)$: $(0;1)$, $(1;2)$, $(2;6)$ wird eine Regressionsgerade $\hat y=\beta_0+\beta_1x$ bestimmt. Es ist $X^TX=\begin{pmatrix}3&3\\3&5\end{pmatrix}$ und $X^Ty=\begin{pmatrix}9\\14\end{pmatrix}$. Berechnen Sie $\beta_1$.", Fr(5,2),
+       r"$\beta^*=(X^TX)^{-1}X^Ty$ mit $\det(X^TX)=15-9=6$ und $(X^TX)^{-1}=\frac16\begin{pmatrix}5&-3\\-3&3\end{pmatrix}$. $\beta_1=\frac16(-3\cdot9+3\cdot14)=\frac{15}6=2{,}5$ (und $\beta_0=\frac16(45-42)=0{,}5$).")
+k.zahl(2, 1, r"Eine Regressionsgerade lautet $\hat y=0{,}5+2{,}5x$. Mit welchem Wert geht die Beobachtung $(1;2)$ in die Summe der quadrierten Fehler ein?", 1,
+       r"Vorhersage: $\hat y=0{,}5+2{,}5\cdot1=3$. Fehler: $2-3=-1$, quadriert $1$.")
+a_ = symbols("a"); assert solve(Matrix([[1,2],[2,a_]]).det(), a_) == [4] and Matrix([[1,2,3],[2,4,7]]).rank() == 2
+k.zahl(2, 2, r"Für welchen Wert von $a$ hat das LGS $x_1+2x_2=3$, $2x_1+ax_2=7$ keine Lösung?", 4,
+       r"$II-2\cdot I$: $(a-4)x_2=1$. Für $a=4$ steht dort $0=1$, ein Widerspruch. Für jedes andere $a$ gibt es genau eine Lösung.")
+k.wf(2, 1, r"Ist $\det(A)=0$, dann hat das LGS $A\cdot x=b$ (mit quadratischer Matrix $A$) nie eine Lösung.", False, r"Es gibt dann keine eindeutige Lösung. Möglich sind keine Lösung oder unendlich viele, das hängt von $b$ ab.")
+k.lp("max", (4,3), [(2,1,"<=",10),(1,2,"<=",11),(0,1,"<=",5)], [["I","III"],["II","III"],["II"]])
+def param(k):
+    k.zahl(4, 2, r"In der Spalte von $x_3$ stehen im Starttableau die Einträge $1$ (Zeile $s_1$, rechte Seite $8$) und $2$ (Zeile $s_2$, rechte Seite $b\ge0$). $x_3$ ist die Pivotspalte. Bis zu welchem Wert von $b$ kann die Zeile $s_2$ Pivotzeile sein?", 16,
+           r"Quotienten: $8/1=8$ und $b/2$. Die Pivotzeile ist die mit dem kleinsten Quotienten: $\frac b2\le8$, also $b\le16$ (bei $b=16$ sind beide Zeilen möglich).")
+k.simplex(["x_1","x_2","x_3","s_1","s_2"], [("s_1",[1,2,1,1,0,8]),("s_2",[1,1,2,0,1,10])], [-2,-3,-5,0,0,0], ("s_1","RS"), "optimal", param)
+k.offen(5, 5, "Ein Händler beliefert aus zwei Lagern drei Filialen. In Lager 1 liegen 60 Paletten, in Lager 2 liegen 80 Paletten. Filiale 1 braucht mindestens 40, Filiale 2 mindestens 50 und Filiale 3 mindestens 30 Paletten. Die Transportkosten je Palette betragen von Lager 1 zu den Filialen 1, 2 und 3: 6 €, 4 € und 9 €, von Lager 2: 5 €, 7 € und 3 €. Die Kosten sollen minimal werden. Formulieren Sie das Optimierungsmodell (Entscheidungsvariablen, Zielfunktion, Nebenbedingungen). Sie müssen es nicht lösen.",
+        r"Entscheidungsvariablen: $x_{ij}$ = Paletten von Lager $i$ ($i=1,2$) zu Filiale $j$ ($j=1,2,3$). Zielfunktion: $\min z=6x_{11}+4x_{12}+9x_{13}+5x_{21}+7x_{22}+3x_{23}$. Nebenbedingungen: Lager $x_{11}+x_{12}+x_{13}\le60$ und $x_{21}+x_{22}+x_{23}\le80$. Bedarf $x_{11}+x_{21}\ge40$, $x_{12}+x_{22}\ge50$, $x_{13}+x_{23}\ge30$. Dazu $x_{ij}\ge0$. Je 1 Punkt für Variablen (mit Beschreibung), Zielfunktion, Lager, Bedarf und Nichtnegativität.")
+k.mc(5, 2, r"Lager 1 kostet zusätzlich 500 € Miete, aber nur, wenn es benutzt wird. In die Zielfunktion kommt dafür $+500y$ mit $y\in\{0,1\}$. Wie muss die Nebenbedingung für Lager 1 (Bestand 60) jetzt lauten?", r"$x_{11}+x_{12}+x_{13}\le60y$",
+     [r"$x_{11}+x_{12}+x_{13}\le60+y$", r"$x_{11}+x_{12}+x_{13}\ge60y$", r"$y\cdot(x_{11}+x_{12}+x_{13})\le60$"],
+     r"Bei $y=0$ steht rechts 0, dann darf nichts aus Lager 1 kommen. Bei $y=1$ gilt der normale Bestand 60. Die Variante $y\cdot(\dots)$ wäre nicht linear, weil zwei Variablen multipliziert werden.")
+k.mc(5, 1, "Es sollen nur ganze Paletten transportiert werden. Was ändert sich am Modell?", r"Statt $x_{ij}\ge0$ gilt $x_{ij}\in\mathbb{N}_0$ (ganzzahlig).", [r"Statt $x_{ij}\ge0$ gilt $x_{ij}\in\{0,1\}$.", "Die Zielfunktion wird gerundet.", "Nichts, lineare Modelle liefern immer ganze Zahlen."],
+     r"Nur der Wertebereich der Variablen ändert sich. $\{0,1\}$ wäre eine Ja/Nein-Entscheidung, dann käme höchstens eine Palette an.")
+k.wf(5, 1, "Fordert man in einem Maximierungsproblem zusätzlich Ganzzahligkeit, kann der optimale Zielfunktionswert dadurch steigen.", False, "Es kommen weniger Lösungen infrage als vorher. Der beste Wert bleibt also gleich oder wird schlechter, nie besser.")
+
+k = K[6]
+Mz, N = Matrix([[2,1],[1,3]]), Matrix([[1,2],[3,1]]); R_ = Mz*N; best_ = Matrix([10,20]); bed = R_*best_
+assert R_ == Matrix([[5,5],[10,5]]) and list(bed) == [150, 200]
+mv = rf"Aus zwei Rohstoffen werden zwei Zwischenprodukte und daraus zwei Endprodukte hergestellt. Rohstoffe (Zeilen) je Zwischenprodukt (Spalten): $M={pm(Mz.tolist())}$. Zwischenprodukte (Zeilen) je Endprodukt (Spalten): $N={pm(N.tolist())}$. Es sollen 10 Stück von Endprodukt 1 und 20 Stück von Endprodukt 2 hergestellt werden."
+k.zahl(1, 2, mv + " Wie viele Einheiten von Rohstoff 2 werden gebraucht?", 200,
+       rf"Rohstoffe je Endprodukt: $M\cdot N={pm(R_.tolist())}$. Mal Auftrag $\begin{{pmatrix}}10\\20\end{{pmatrix}}$: ${pm(bed.tolist())}$. Von Rohstoff 2 braucht man also $10\cdot10+5\cdot20=200$ Einheiten.")
+k.zahl(1, 2, mv + " Rohstoff 1 kostet 2 € und Rohstoff 2 kostet 1 € je Einheit. Endprodukt 1 wird für 60 € verkauft, Endprodukt 2 für 40 €. Wie hoch ist der Gewinn (Erlös minus Rohstoffkosten) in Euro?", 60*10+40*20-(2*150+200),
+       r"Rohstoffbedarf: $150$ Einheiten Rohstoff 1 und $200$ Einheiten Rohstoff 2. Kosten: $2\cdot150+1\cdot200=500$. Erlös: $60\cdot10+40\cdot20=1400$. Gewinn: $1400-500=900$.")
+assert (2*Matrix([[1,0,0],[0,3,0],[5,2,1]])).det() == 24
+k.zahl(1, 2, r"$A$ ist eine $3\times3$-Matrix mit $\det(A)=3$. Berechnen Sie $\det(2\cdot A)$.", 24,
+       r"Jede der drei Zeilen wird mit 2 multipliziert, und jede Zeile bringt den Faktor 2 in die Determinante: $\det(2A)=2^3\cdot3=24$. Häufiger Fehler: $2\cdot3=6$.")
+A3, B3 = Matrix([[3,1],[5,4]]), Matrix([[1,2],[2,5]]); E2 = Matrix.eye(2); X = (A3-E2).inv()*B3; assert A3*X == B3 + X
+k.mc(1, 2, rf"Gegeben sind $A={pm(A3.tolist())}$ und $B={pm(B3.tolist())}$. Bestimmen Sie die Matrix $X$ mit $A\cdot X=B+X$.", f"${pm(X.tolist())}$",
+     [f"${pm(m.tolist())}$" for m in (B3*(A3-E2).inv(), (A3-E2).inv(), (A3-E2)*B3)],
+     rf"$A\cdot X-X=B$, also $(A-E)\cdot X=B$ und $X=(A-E)^{{-1}}\cdot B$. $A-E={pm((A3-E2).tolist())}$ hat die Determinante $1$ und die Inverse ${pm((A3-E2).inv().tolist())}$. $X={pm(X.tolist())}$. Beim Ausklammern wird aus $X$ die Einheitsmatrix $E$, nicht die Zahl 1.")
+k.wf(1, 1, r"Für jede invertierbare Matrix $A$ gilt $(A^T)^{-1}=(A^{-1})^T$.", True, "Transponieren und Invertieren darf man vertauschen.")
+P = Matrix([[1,2,3],[2,5,a_],[1,3,4]]); assert solve(P.det(), a_) == [7] and P.subs(a_, 7).rank() == 2
+k.zahl(2, 3, r"Gegeben ist $A=\begin{pmatrix}1&2&3\\2&5&a\\1&3&4\end{pmatrix}$. Für welchen Wert von $a$ hat $A$ nur den Rang 2?", 7,
+       r"$II-2\cdot I=(0;1;a-6)$ und $III-I=(0;1;1)$. Der Rang ist nur 2, wenn diese beiden Zeilen gleich sind: $a-6=1$, also $a=7$. Für jedes andere $a$ ist der Rang 3.")
+k.lgs([[1,2,0,1,3],[0,0,1,2,4],[0,0,0,0,0]], "Die Nullzeile fällt weg, es bleiben 2 Gleichungen für 4 Unbekannte. Zwei Variablen sind frei wählbar, zum Beispiel $x_2$ und $x_4$.")
+k.zahl(2, 2, r"Eine Regression mit zwei erklärenden Größen ergibt $\hat y=4+1{,}5x_1-2x_2$. Mit welchem Wert geht die Beobachtung $x_1=6$, $x_2=3$, $y=10$ in die Summe der quadrierten Fehler ein?", 9,
+       r"Vorhersage: $\hat y=4+1{,}5\cdot6-2\cdot3=7$. Fehler: $10-7=3$, quadriert $9$.")
+k.wf(2, 1, r"Ein homogenes LGS $A\cdot x=0$ hat immer mindestens eine Lösung.", True, r"$x=0$ löst das System immer. Hat $A$ nicht den vollen Spaltenrang, gibt es sogar unendlich viele Lösungen.")
+k.wf(2, 1, r"Die Matrix $X^TX$ aus der Regressionsformel ist immer quadratisch.", True, r"$X$ hat $n$ Zeilen und $m$ Spalten, also ist $X^TX$ eine $m\times m$-Matrix. Deshalb kann man sie (bei vollem Spaltenrang) invertieren, $X$ selbst meist nicht.")
+def bereich(problem, ecken, o, best, bindend):
+    assert (int(o[0]), int(o[1])) == (3, 4) and bindend == ["I", "II"]
+    for c, drin in ((Fr(19,10), False), (2, True), (3, True), (4, True), (Fr(41,10), False)):
+        assert (max(c*p[0] + 2*p[1] for p in ecken) == c*3 + 8) == drin
+    k.mc(3, 2, rf"Zum selben Problem ({problem}): Die Zielfunktion wird zu $z=c\cdot x_1+2x_2$ geändert. Für welche Werte von $c$ bleibt die Ecke $(3;4)$ optimal?", r"$2\le c\le4$", [r"$1\le c\le2$", r"$c\ge2$", r"$0\le c\le4$"],
+         r"Die Ecke $(3;4)$ liegt auf (I) und (II). Sie bleibt optimal, solange die Zielfunktionsgerade nicht flacher als (I) und nicht steiler als (II) ist. Verhältnis der Koeffizienten: bei (I) $\frac11=1$, bei (II) $\frac21=2$, bei der Zielfunktion $\frac c2$. Also $1\le\frac c2\le2$ und damit $2\le c\le4$. An den Grenzen gibt es unendlich viele Lösungen.")
+k.lp("max", (3,2), [(1,1,"<=",7),(2,1,"<=",10),(0,1,"<=",6)], [], bereich)
+def unbeschraenkt(k):
+    k.mc(4, 2, "In einem Simplextableau (Maximierung) steht in der Zielfunktionszeile bei $x_2$ der Wert $-3$. In der Spalte von $x_2$ stehen darüber die Einträge $-1$, $0$ und $-2$. Was bedeutet das?", "Das Problem ist unbeschränkt, der Zielfunktionswert kann beliebig groß werden.",
+         ["Die optimale Lösung ist erreicht.", "Es gibt keine zulässige Lösung.", "Es gibt unendlich viele optimale Lösungen mit gleichem Zielfunktionswert."],
+         "Der negative Wert sagt: Mehr von $x_2$ verbessert den Zielfunktionswert. Weil in der Spalte kein positiver Eintrag steht, begrenzt keine Nebenbedingung $x_2$, es gibt keine Pivotzeile. Unendlich viele Lösungen erkennt man dagegen im optimalen Tableau an einer 0 in der Zielfunktionszeile bei einer Nichtbasisvariablen.")
+k.simplex(["x_1","x_2","s_1","s_2","s_3"], [("s_1",[2,1,1,0,0,12]),("s_2",[1,2,0,1,0,9]),("s_3",[1,0,0,0,1,7])], [-4,-3,0,0,0,0], ("s_2","x_2"), "basis", unbeschraenkt)
+k.offen(5, 5, "Ein Hersteller mischt 100 kg Müsli aus Haferflocken, Nüssen und Trockenfrüchten. Ein kg kostet 2 € (Haferflocken), 9 € (Nüsse) und 6 € (Trockenfrüchte). Der Eiweißanteil beträgt 12 %, 20 % und 3 %, der Zuckeranteil 1 %, 4 % und 60 %. Die Mischung soll mindestens 12 kg Eiweiß und höchstens 15 kg Zucker enthalten. Es sollen mindestens halb so viele Nüsse wie Trockenfrüchte enthalten sein. Die Kosten sollen minimal werden. Formulieren Sie das Optimierungsmodell (Entscheidungsvariablen, Zielfunktion, Nebenbedingungen). Sie müssen es nicht lösen.",
+        r"Entscheidungsvariablen: $x_1,x_2,x_3$ = kg Haferflocken, Nüsse, Trockenfrüchte. Zielfunktion: $\min z=2x_1+9x_2+6x_3$. Nebenbedingungen: (I) Menge $x_1+x_2+x_3=100$, (II) Eiweiß $0{,}12x_1+0{,}2x_2+0{,}03x_3\ge12$, (III) Zucker $0{,}01x_1+0{,}04x_2+0{,}6x_3\le15$, (IV) $x_2\ge0{,}5x_3$, dazu $x_1,x_2,x_3\ge0$. Je 1 Punkt für Variablen mit Nichtnegativität, Zielfunktion, (I), (II) und (III) zusammen, (IV).")
+k.mc(5, 2, r"Das Modell $\max z=5x_1+4x_2$ mit $2x_1+x_2\le100$ (I), $x_1+3x_2\le150$ (II) und $x_1,x_2\ge0$ wurde in den Excel-Solver eingegeben. In B2:C2 stehen die Variablen, in D5 und D6 die linken Seiten von (I) und (II), in E5 und E6 die rechten. Einstellungen: Ziel „Max“, Variablenzellen B2:C2, Nebenbedingungen D5 <= E5 und D6 >= E6, Haken bei „Nicht eingeschränkte Variablen als nicht-negativ festlegen“, Methode Simplex-LP. Wo steckt der Fehler?", "Bei Nebenbedingung (II) ist das Zeichen falsch, es muss D6 <= E6 heißen.",
+     ["Das Ziel muss auf „Min“ stehen.", "Der Haken bei den nicht-negativen Variablen muss weg.", "Statt Simplex-LP muss eine nichtlineare Methode gewählt werden."],
+     r"Im Modell ist (II) eine $\le$-Bedingung, im Solver steht $\ge$. Ziel, Variablenzellen, Nichtnegativität und Methode passen (das Modell ist linear).")
+k.mc(5, 1, "Im Sensitivitätsbericht hat $x_1$ den Zielfunktionskoeffizienten 5 und eine zulässige Erhöhung von 3. Der Koeffizient steigt auf 7. Was passiert?", "Die optimalen Werte der Variablen bleiben gleich, der Zielfunktionswert steigt (wenn $x_1>0$).",
+     ["Die optimale Lösung ändert sich auf jeden Fall.", "Weder die Lösung noch der Zielfunktionswert ändern sich.", "Das Problem wird unzulässig."],
+     r"Die Erhöhung um 2 liegt im zulässigen Bereich ($2\le3$), also bleibt dieselbe Ecke optimal. Jede Einheit $x_1$ bringt aber jetzt 7 statt 5.")
+k.wf(5, 1, "Liegt die Zielfunktionsgerade parallel zu einer im Optimum bindenden Nebenbedingung, kann es unendlich viele optimale Lösungen geben.", True, "Dann ist oft eine ganze Kante des zulässigen Bereichs optimal, alle Punkte darauf haben denselben Zielfunktionswert.")
 
 schreiben(K)

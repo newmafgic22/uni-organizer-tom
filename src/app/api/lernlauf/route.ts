@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createAdminClient } from "@/lib/supabase/server";
+import { korrigiere } from "@/lib/korrekturen";
 import { ladeTermine } from "@/lib/daten";
 import { istKlausur } from "@/lib/ical";
 import { altklausurTermine, ausschnittMarke, istAltklausur, istCotutor, istKlausurFragenFolie, klausurFragenTitel, istNebenmaterial, istLoesung, istUebungsblatt, istUebungsLoesung, istUebungsTitel, uebungsTermine, vorlesungFinden } from "@/lib/altklausur";
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest) {
     } catch {
       return NextResponse.json({ fehler: "kurs ist kein gültiges Muster" }, { status: 400 });
     }
-    const { data: kurse } = await db.from("courses").select("id, name, klausur_info").order("name");
+    const { data: kurse } = await db.from("courses").select("id, name, klausur_info, formeln, spickzettel").order("name");
     const passend = (kurse ?? []).filter((k) => muster.test(k.name));
     if (body.suche) {
       // Textstellen aus den Original-Dateien (z. B. Hinweise zum Klausurformat in den Folien)
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
     }
     const { data: themen } = await db
       .from("lernthemen")
-      .select("course_id, titel, art, zusammenfassung, katalog")
+      .select("course_id, titel, art, zusammenfassung, katalog, aufgaben, karten")
       .in("course_id", passend.map((k) => k.id))
       .eq("status", "fertig")
       .order("titel")
@@ -138,9 +139,28 @@ export async function POST(req: NextRequest) {
       kurse: passend.map((k) => ({
         name: k.name,
         klausur_info: k.klausur_info,
-        themen: (themen ?? []).filter((t) => t.course_id === k.id).map((t) => ({ titel: t.titel, art: t.art, zusammenfassung: t.art === "altklausur" ? undefined : t.zusammenfassung, katalog: t.katalog })),
+        formeln: k.formeln,
+        spickzettel: k.spickzettel,
+        themen: (themen ?? []).filter((t) => t.course_id === k.id).map((t) => ({ titel: t.titel, art: t.art, zusammenfassung: t.art === "altklausur" ? undefined : t.zusammenfassung, katalog: t.katalog, aufgaben: t.aufgaben, karten: t.karten })),
       })),
     });
+  }
+
+  // Von Hand geprüfte Korrekturen eintragen (modus=korrigieren, siehe src/lib/korrekturen.ts); mehrfach ausführen schadet nicht
+  if (body?.aktion === "korrigieren") {
+    const { data: kurse } = await db.from("courses").select("id, name");
+    const name = new Map((kurse ?? []).map((k) => [k.id as string, k.name as string]));
+    const { data: themen, error } = await db.from("lernthemen").select("id, course_id, titel, zusammenfassung, katalog").eq("status", "fertig").limit(2000);
+    if (error) return NextResponse.json({ fehler: error.message }, { status: 500 });
+    const geaendert: { titel: string; anzahl: number; fehler?: string }[] = [];
+    for (const t of themen ?? []) {
+      const neu = korrigiere({ kurs: name.get(t.course_id) ?? "", titel: t.titel, zusammenfassung: t.zusammenfassung, katalog: t.katalog as KatalogFrage[] | null });
+      if (!neu) continue;
+      const { anzahl, ...felder } = neu;
+      const { error: f } = await db.from("lernthemen").update(felder).eq("id", t.id);
+      geaendert.push({ titel: neu.titel, anzahl, ...(f ? { fehler: f.message } : {}) });
+    }
+    return NextResponse.json({ geaendert });
   }
 
   if (body?.aktion === "holen") {

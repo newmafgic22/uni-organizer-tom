@@ -1,4 +1,4 @@
-# Erzeugt src/lib/qm/klausuren.ts (5 Probeklausuren Quantitative Methoden) und rechnet dabei alles nach:
+# Erzeugt src/lib/qm/klausuren.ts (7 Probeklausuren Quantitative Methoden) und rechnet dabei alles nach:
 # Matrizen mit sympy, lineare Programme über alle Ecken, Simplex-Schritte mit Brüchen.
 # Aufruf: pip install sympy, dann in diesem Ordner "python3 erzeugen.py".
 import json, os, random, itertools

@@ -2,7 +2,7 @@ import type { Fakt, Steckbrief as SB } from "@/lib/steckbrief";
 import { PO_REGELN, GESAMT_ECTS, prozentVonGesamt } from "@/lib/steckbrief";
 import { fmtDatum, fmtZeit, tagKey } from "@/lib/zeit";
 
-export type PruefungInfo = { beginn: string | null; ende: string | null; raum: string | null; form: string | null; versuch?: number | null };
+export type PruefungInfo = { beginn: string | null; ende: string | null; raum: string | null; form: string | null; versuch?: number | null; hinweis?: string };
 
 function Zeile({ f }: { f: Fakt }) {
   const unbekannt = f.wert === "unbekannt" || f.wert.startsWith("unbekannt ");
@@ -46,8 +46,8 @@ export function Steckbrief({ s, pruefung, themen, prozent }: { s: SB; pruefung: 
     start
       ? {
           label: "Termin",
-          wert: `${fmtDatum(start)}, ${fmtZeit(start)}${ende ? `–${fmtZeit(ende)}` : ""} Uhr${tage !== null && tage >= 0 ? (tage === 0 ? " · heute!" : ` · in ${tage} ${tage === 1 ? "Tag" : "Tagen"}`) : ""}`,
-          quelle: "Portal2",
+          wert: `${pruefung?.hinweis ? `${fmtDatum(start)} (${pruefung.hinweis})` : `${fmtDatum(start)}, ${fmtZeit(start)}${ende ? `–${fmtZeit(ende)}` : ""} Uhr`}${tage !== null && tage >= 0 ? (tage === 0 ? " · heute!" : ` · in ${tage} ${tage === 1 ? "Tag" : "Tagen"}`) : ""}`,
+          quelle: pruefung?.hinweis ? "Prüfungszeitraum der Uni bzw. QM Orga Slides, bitte in Portal2 prüfen" : "Portal2",
         }
       : { label: "Termin", wert: "unbekannt" },
     ...(pruefung?.raum ? [{ label: "Raum", wert: pruefung.raum, quelle: "Portal2" }] : []),

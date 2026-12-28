@@ -5,6 +5,8 @@ import { ladeFaecher } from "@/lib/gliederung";
 import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { NotenRechner, type FachZeile } from "@/components/NotenRechner";
+import { naechstePruefung } from "@/lib/zweittermine";
+import { istMitglied } from "@/lib/allowed";
 import type { NotenEinstellung } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +25,7 @@ export default async function Noten() {
     .map((f) => {
       const s = steckbriefFuer(f.name);
       if (!s || /finanzmathematik/i.test(f.name)) return null;
-      const t = ((termine ?? []) as { titel: string; beginn: string | null }[]).find((p) => s.portal2.test(p.titel));
+      const t = naechstePruefung(f.name, s.portal2, (termine ?? []) as { titel: string; beginn: string | null }[], istMitglied(user));
       const max = Number(s.punkte?.match(/^(\d+)/)?.[1]) || null;
       const bonusFakt = s.klausur.find((k) => k.label === "Bonus")?.wert ?? null;
       const sim = ((sims ?? []) as { course_id: string; note: number; punkte: number; gesamt: number; created_at: string }[]).filter((x) => f.kursIds.includes(x.course_id));

@@ -13,6 +13,17 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-28b",
+    datum: "2026-12-28",
+    titel: "Fit für die 2. Termine: QM und Analysis",
+    punkte: [
+      "Die 2. Termine sind eingetragen: QM am 08.02.2027. Fynn sieht dazu Analysis (zwischen 06.02. und 13.02., der genaue Tag steht in Portal2). Countdown, Lernplan und Wiederholen rechnen damit.",
+      "Vier neue Probeklausuren mit Rechenweg: QM 6 und 7 mit Aufgabentypen aus den Altklausuren, Analysis 7 im Stil der echten Klausur mit neuen Zahlen und Analysis 8 mit Themen, die im ersten Termin nicht dran waren.",
+      "Das ganze Material beider Fächer ist mit den offiziellen Lösungen abgeglichen. Falsche oder unklare Lösungen sind korrigiert, zum Beispiel das Schaufenster-Problem in QM.",
+      "Im Analysis-Steckbrief stehen jetzt Punkte, Bestehensgrenze (13 von 25) und die Regeln vom Deckblatt.",
+    ],
+  },
+  {
     id: "2026-12-28a",
     datum: "2026-12-28",
     titel: "Analysis: die echte Klausur vom 17.12. zum Üben",

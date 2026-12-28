@@ -52,10 +52,10 @@ const FAECHER: FestesFach[] = [
     kuerzel: "ana",
     passt: /analysis/i,
     minuten: 90,
-    bestehen: 50,
+    bestehen: 52, // sicher bestanden ab 13 von 25 Punkten (Deckblatt der echten Klausur)
     // Nr. 6 ist die echte Klausur vom 17.12.2026 (zum Nachüben, zählt wie normale Fragen)
-    klausuren: [...ANA_PROBEKLAUSUREN, ANA_KLAUSUR_2026_FEST],
-    format: "25 Multiple-Choice-Aufgaben quer durch alle Themen, je 4 Antworten, genau eine ist richtig. Jede Aufgabe 1 Punkt",
+    klausuren: [...ANA_PROBEKLAUSUREN, ANA_KLAUSUR_2026_FEST].sort((a, b) => a.nr - b.nr),
+    format: "25 Multiple-Choice-Aufgaben quer durch alle Themen, je 4 Antworten, genau eine ist richtig. Jede Aufgabe 1 Punkt, sicher bestanden ab 13 Punkten",
   },
   {
     kuerzel: "qm",

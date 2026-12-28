@@ -18,6 +18,7 @@ import { fachVon, ladeFaecher } from "@/lib/gliederung";
 import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { hatFormeln } from "@/lib/formeln";
 import { hatSpickzettel } from "@/lib/spickzettel";
+import { klausurDatumMitZweit } from "@/lib/zweittermine";
 import { PartnerLernt, TimerKnopf } from "@/components/LernHinweise";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +57,11 @@ export default async function Lernen({ searchParams }: { searchParams: Promise<{
   const themen = (data ?? []) as unknown as Zeile[];
   // alte Dateinamen-Titel einmalig aufräumen
   const neueTitel = mitglied ? new Map<string, string>() : await titelAufraeumen(supabase, themen).catch(() => new Map<string, string>());
-  for (const t of themen) t.titel = neueTitel.get(t.id) ?? t.titel;
+  for (const t of themen) {
+    t.titel = neueTitel.get(t.id) ?? t.titel;
+    // erster Termin vorbei: bis zum Zweittermin zählen
+    t.klausur_am = klausurDatumMitZweit(t.courses?.name ?? "", t.klausur_am, mitglied);
+  }
   const altOffen = new Map<string, number>();
   const themenMaterial = new Set(themen.map((t) => `${t.course_id}`));
   for (const kid of new Set((kmats ?? []).map((m) => m.course_id))) {

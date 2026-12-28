@@ -5,6 +5,7 @@ import { ladeMitglieder } from "@/lib/gruppeDaten";
 import { kurz } from "@/lib/farben";
 import { kurzTitel } from "@/lib/lernen";
 import { kartenStatus, schluesselBegriff, schluesselEigen, schluesselKi, type KarteiKarte, type KartenAntwort, type KartenStatus } from "@/lib/karteikarten";
+import { klausurDatumMitZweit, schautMitglied } from "@/lib/zweittermine";
 import type { FachTag } from "@/lib/glossar";
 
 export type EigeneKarte = { id: string; user_id: string; course_id: string | null; vorne: string; hinten: string; created_at: string };
@@ -19,13 +20,14 @@ export type KarteiDaten = {
 };
 
 export async function ladeKartei(supabase: SupabaseClient, userId: string): Promise<KarteiDaten> {
-  const [faecher, themenRes, glossarRes, eigeneRes, mitglieder, antworten] = await Promise.all([
+  const [faecher, themenRes, glossarRes, eigeneRes, mitglieder, antworten, mitglied] = await Promise.all([
     ladeFaecher(supabase),
     supabase.from("lernthemen").select("id, titel, course_id, klausur_am, karten, karten_at").eq("status", "fertig").neq("art", "altklausur").limit(2000),
     supabase.from("glossar").select("slug, begriff, kurz, faecher, themen").limit(5000),
     supabase.from("eigene_karten").select("id, user_id, course_id, vorne, hinten, created_at").order("created_at", { ascending: false }).limit(5000),
     ladeMitglieder(supabase, userId),
     ladeKartenAntworten(supabase, userId),
+    schautMitglied(supabase),
   ]);
   const themen = (themenRes.data ?? []) as { id: string; titel: string; course_id: string; klausur_am: string | null; karten: { vorne: string; hinten: string }[] | null; karten_at: string | null }[];
   const fachVonKurs = new Map<string, Fach>();
@@ -35,8 +37,9 @@ export async function ladeKartei(supabase: SupabaseClient, userId: string): Prom
   const klausurFach = new Map<string, number>();
   for (const t of themen) {
     const f = fachVonKurs.get(t.course_id);
-    if (!f || !t.klausur_am) continue;
-    const ms = Date.parse(t.klausur_am);
+    const am = f && klausurDatumMitZweit(f.name, t.klausur_am, mitglied);
+    if (!f || !am) continue;
+    const ms = Date.parse(am);
     klausurFach.set(f.id, Math.min(klausurFach.get(f.id) ?? Infinity, ms));
   }
   const klausur = (fachIds: string[]) => Math.min(Infinity, ...fachIds.map((id) => klausurFach.get(id) ?? Infinity));

@@ -37,7 +37,7 @@ export function anstehend(termine: Termin[], jetzt = new Date(), tageKlausur = 3
   const gesehen = new Set<string>();
   for (const t of termine) {
     const klausur = istKlausur(t);
-    if (!klausur && !istFrist(t)) continue;
+    if ((!klausur && !istFrist(t)) || t.tagOffen) continue;
     const { tag, wann } = klausur ? { tag: tagKey(t.start), wann: t.start } : fristEnde(t);
     const n = tageZwischen(heute, tag);
     // vorbei: Klausur hat begonnen bzw. Frist ist abgelaufen (ganztags: der Tag ist vorbei)
@@ -61,7 +61,7 @@ export function klausurWecker(termine: Termin[], jetzt = new Date()): Termin[] {
   const out: Termin[] = [];
   const gesehen = new Set<string>();
   for (const t of termine) {
-    if (!istKlausur(t) || t.start.getTime() <= jetzt.getTime()) continue;
+    if (!istKlausur(t) || t.tagOffen || t.start.getTime() <= jetzt.getTime()) continue;
     const name = ohneKlausur(t.titel);
     const tag = tagKey(t.start);
     if (gesehen.has(name + tag)) continue;

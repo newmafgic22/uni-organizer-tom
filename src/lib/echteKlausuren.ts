@@ -62,6 +62,16 @@ const GVWL_VL: Record<string, string> = {
   "4.4": "Kapitel 28 – Arbeitslosigkeit",
 };
 
+// Vorlesung je Aufgabe der Analysis-Klausur: erster Teil des Themas → Titel des Lernthemas
+const ANA_VL: Record<string, string> = {
+  "Aussagenlogik": "Foliensatz 0 – Aussagenlogik",
+  "Mengen und Funktionen": "Foliensatz 1 – Mengen und Funktionen",
+  "Grenzwerte und Stetigkeit": "Foliensatz 2 – Funktionale Grenzwerte",
+  "Handwerkszeug": "Foliensatz 3 – Mathematisches Handwerkszeug",
+  "Optimierung ohne Nebenbedingungen": "Foliensatz 4 – Multivariate Optimierung ohne Nebenbedingungen",
+  "Optimierung mit Nebenbedingungen": "Foliensatz 5 – Optimierung mit Gleichungsnebenbedingungen",
+};
+
 export const ECHTE_KLAUSUREN: EchteKlausur[] = [
   {
     id: KLAUSUR_2026_ID,
@@ -86,10 +96,9 @@ export const ECHTE_KLAUSUREN: EchteKlausur[] = [
     titel: ANA_2026_TITEL,
     datum: "2026-12-17",
     festNr: ANA_2026_NR,
-    // Version A und B kamen automatisch aus den Kursdateien, beide heißen „Altklausur 2026“
-    imMaterial: /^Altklausur 2026$/,
-    // Vorlesung je Aufgabe wird über die ähnlichsten Fragen geschätzt
-    aufgaben: ANA_KLAUSUR_2026.map((a, i) => ({ id: String(i + 1), text: [a.f, ...(a.o ?? [])].join(" "), typ: "mc", thema: a.t })),
+    // Version A und B kamen automatisch aus den Kursdateien, als „Altklausur 2026 (Version A)“ und „(Version B)“
+    imMaterial: /^Altklausur 2026( \(Version [AB]\))?$/,
+    aufgaben: ANA_KLAUSUR_2026.map((a, i) => ({ id: String(i + 1), text: [a.f, ...(a.o ?? [])].join(" "), typ: "mc", thema: a.t, vorlesung: ANA_VL[a.t.split(" · ")[0]] })),
   },
 ];
 

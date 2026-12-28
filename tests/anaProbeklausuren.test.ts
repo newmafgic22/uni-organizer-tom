@@ -4,8 +4,8 @@ import katex from "katex";
 import { ANA_PROBEKLAUSUREN } from "../src/lib/anaProbeklausuren.ts";
 import { festeKarten, festesFach } from "../src/lib/festeKlausuren.ts";
 
-test("5 Probeklausuren Analysis: je 25 Aufgaben, 4 Antworten, genau eine richtig", () => {
-  assert.equal(ANA_PROBEKLAUSUREN.length, 5);
+test("7 Probeklausuren Analysis: je 25 Aufgaben, 4 Antworten, genau eine richtig", () => {
+  assert.equal(ANA_PROBEKLAUSUREN.length, 7);
   const alle = new Set<string>();
   for (const k of ANA_PROBEKLAUSUREN) {
     assert.equal(k.aufgaben.length, 25, k.titel);

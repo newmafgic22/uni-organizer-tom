@@ -33,7 +33,7 @@ export async function ladeFachMaterial(db: Db, klausur: EchteKlausur, datenId?: 
 export function kalibrierungAus(klausur: EchteKlausur, kurse: KursZeile[], themen: ThemaZeile[]): Kalibrierung {
   const fest = kurse.map((k) => festesFach(k.name)).find(Boolean);
   // die echte Klausur selbst steht auch unter den festen Klausuren: nicht gegen sich selbst vergleichen
-  const probe = (fest?.klausuren ?? []).filter((k) => k.nr !== klausur.festNr);
+  const probe = (fest?.klausuren ?? []).filter((k) => !klausur.festNr || k.nr < klausur.festNr);
   const vorher = themen.filter((t) => !(t.art === "altklausur" && klausur.imMaterial?.test(t.titel.trim())));
   return kalibrieren(klausur.fach, klausur.titel, klausur.aufgaben, materialAus(vorher, probe));
 }

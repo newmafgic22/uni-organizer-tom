@@ -13,6 +13,8 @@ import { kurz, kursFarbe } from "@/lib/farben";
 import { steckbriefFuer } from "@/lib/steckbrief";
 import { Steckbrief, type PruefungInfo } from "@/components/Steckbrief";
 import { ladeVerlinker } from "@/lib/glossarDaten";
+import { naechstePruefung } from "@/lib/zweittermine";
+import { istMitglied } from "@/lib/allowed";
 import { hatFormeln } from "@/lib/formeln";
 import { hatSpickzettel } from "@/lib/spickzettel";
 import { fachDurchsuchen } from "@/lib/fachSucheDaten";
@@ -37,9 +39,9 @@ export default async function FachSeite({ params, searchParams }: { params: Prom
   const steckbrief = steckbriefFuer(fach.name);
   let pruefung: PruefungInfo | null = null;
   if (steckbrief) {
-    const t = ((termine.data ?? []) as { titel: string; beginn: string | null; ende: string | null; raum: string | null; form: string | null }[]).find((p) => steckbrief.portal2.test(p.titel));
+    const t = naechstePruefung(fach.name, steckbrief.portal2, (termine.data ?? []) as { titel: string; beginn: string | null; ende: string | null; raum: string | null; form: string | null }[], istMitglied(user));
     const e = ((eigene.data ?? []) as { titel: string; versuch: number | null }[]).find((p) => steckbrief.portal2.test(p.titel));
-    if (t) pruefung = { ...t, versuch: e?.versuch ?? null };
+    if (t) pruefung = { ende: null, raum: null, form: null, ...t, versuch: t.hinweis ? null : (e?.versuch ?? null) };
   }
   const farbe = kursFarbe(fach.name);
   const alle = [...fach.kapitel.flatMap((k) => k.liste), ...fach.rest];

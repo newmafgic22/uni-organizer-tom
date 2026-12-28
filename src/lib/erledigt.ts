@@ -5,6 +5,7 @@
 // Klausurtermine der Lernthemen. Steht noch ein späterer Termin an (Nachklausur), bleibt das Fach aktiv.
 import { klausurFuer } from "./lernen.ts";
 import type { Termin } from "./ical.ts";
+import { schautMitglied, zweitBeginn, zweitEnde, zweitterminFuer } from "./zweittermine.ts";
 
 /** Von Hand gesetzt, je Kurs-id (gespeichert in user_settings.notenrechner unter "_faecher") */
 export type FachSchalter = Record<string, "aktiv" | "erledigt">;
@@ -55,17 +56,22 @@ export async function ladeErledigt(
     pq = pq.eq("user_id", datenId);
     lq = lq.eq("user_id", datenId);
   }
-  const [{ data: einst }, { data: kurse }, { data: pruef }, { data: lt }] = await Promise.all([
+  const [{ data: einst }, { data: kurse }, { data: pruef }, { data: lt }, mitglied] = await Promise.all([
     userId ? sq.eq("user_id", userId).maybeSingle() : sq.maybeSingle(),
     kq,
     pq,
     lq,
+    schautMitglied(supabase, userId, datenId),
   ]);
   const schalter = (((einst?.notenrechner ?? {}) as Record<string, unknown>)[SCHALTER_KEY] ?? {}) as FachSchalter;
   const daten: KlausurDatum[] = [
     ...((pruef ?? []) as { titel: string; beginn: string | null; ende: string | null }[]),
     ...((kurse ?? []) as { id: string; klausur_datum: string | null }[]).filter((k) => k.klausur_datum).map((k) => ({ course_id: k.id, beginn: k.klausur_datum })),
     ...((lt ?? []) as { course_id: string; klausur_am: string }[]).map((t) => ({ course_id: t.course_id, beginn: t.klausur_am })),
+    ...((kurse ?? []) as { id: string; name: string }[]).flatMap((k) => {
+      const z = zweitterminFuer(k.name, mitglied);
+      return z ? [{ course_id: k.id, beginn: zweitBeginn(z).toISOString(), ende: zweitEnde(z).toISOString() }] : [];
+    }),
   ];
   const out = new Map<string, ErledigtInfo>();
   for (const k of (kurse ?? []) as { id: string; name: string }[]) out.set(k.id, erledigtStatus(k, daten, schalter));

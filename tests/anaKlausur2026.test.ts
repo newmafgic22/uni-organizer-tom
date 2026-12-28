@@ -53,6 +53,9 @@ test("steht als Klausur Nr. 6 bei Analysis und im Abgleich Vorbereitung vs. Klau
   assert.ok(karten.length === 25 && karten.every((k) => k.festKlausur === "ana:6"));
   const [echt] = echteKlausurenFuer(KURS);
   assert.equal(echt.festNr, ANA_2026_NR);
+  // dieselbe Klausur im Material (Version A/B) zählt nicht als Vorbereitung, ältere schon
+  assert.ok(echt.imMaterial!.test("Altklausur 2026"));
+  assert.ok(!echt.imMaterial!.test("Altklausur HWS 2025 T2 (03.02.2026)"));
   assert.equal(echt.aufgaben.length, 25);
   assert.equal(new Set(echt.aufgaben.map((x) => x.id)).size, 25);
 });
